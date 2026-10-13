@@ -1,0 +1,25 @@
+<?php
+/**
+ * Fired when the plugin is uninstalled.
+ *
+ * @package DearContentica
+ */
+
+if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+	exit; // Exit if accessed directly.
+}
+
+global $wpdb;
+
+$dearc_table_name = $wpdb->prefix . 'dearc_related';
+
+if ( is_multisite() ) {
+	$dearc_blog_ids = $wpdb->get_col( "SELECT blog_id FROM {$wpdb->blogs}" );
+	foreach ( $dearc_blog_ids as $dearc_blog_id ) {
+		switch_to_blog( (int) $dearc_blog_id );
+		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_related" );
+		restore_current_blog();
+	}
+} else {
+	$wpdb->query( "DROP TABLE IF EXISTS {$dearc_table_name}" );
+}
