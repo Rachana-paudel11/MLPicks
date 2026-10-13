@@ -1,0 +1,104 @@
+/* DearContentica - Read Next Box Styles */
+.dearc-related-container {
+	margin-top: 2.5rem;
+	margin-bottom: 2.5rem;
+	padding-top: 1.5rem;
+	border-top: 1px solid rgba(0, 0, 0, 0.1);
+	font-family: inherit;
+	color: inherit;
+	clear: both;
+}
+
+.dearc-heading {
+	margin: 0 0 1.25rem 0;
+	font-size: 1.25rem;
+	font-weight: 700;
+	line-height: 1.3;
+	font-family: inherit;
+	color: inherit;
+}
+
+.dearc-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+	gap: 1.25rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.dearc-card {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 0;
+}
+
+.dearc-thumb-wrap {
+	display: block;
+	position: relative;
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	overflow: hidden;
+	border-radius: 6px;
+	margin-bottom: 0.75rem;
+	background-color: rgba(0, 0, 0, 0.05);
+}
+
+.dearc-thumb {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	transition: transform 0.2s ease;
+}
+
+.dearc-thumb-wrap:hover .dearc-thumb,
+.dearc-card:hover .dearc-thumb {
+	transform: scale(1.03);
+}
+
+.dearc-card-title {
+	margin: 0;
+	font-size: 0.95rem;
+	font-weight: 600;
+	line-height: 1.4;
+	font-family: inherit;
+}
+
+.dearc-title-link {
+	color: inherit;
+	text-decoration: none;
+	transition: opacity 0.2s ease;
+}
+
+.dearc-title-link:hover,
+.dearc-title-link:focus {
+	text-decoration: underline;
+	opacity: 0.85;
+}
+
+@media (max-width: 600px) {
+	.dearc-grid {
+		grid-template-columns: 1fr;
+		gap: 1rem;
+	}
+
+	.dearc-card {
+		flex-direction: row;
+		align-items: center;
+		gap: 0.875rem;
+	}
+
+	.dearc-thumb-wrap {
+		width: 90px;
+		height: 60px;
+		min-width: 90px;
+		margin-bottom: 0;
+		aspect-ratio: auto;
+	}
+
+	.dearc-card-title {
+		font-size: 0.9rem;
+	}
+}
