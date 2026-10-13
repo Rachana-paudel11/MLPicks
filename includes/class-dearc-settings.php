@@ -132,13 +132,13 @@ function dearc_sanitize_settings( $input ): array {
 	$sanitized = array();
 
 	// 1. Suggestion count (1 to 12).
-	$count = isset( $input['suggestion_count'] ) ? absint( $input['suggestion_count'] ) : 4;
+	$count                         = isset( $input['suggestion_count'] ) ? absint( $input['suggestion_count'] ) : 4;
 	$sanitized['suggestion_count'] = max( 1, min( 12, $count ) );
 
 	// 2. Enabled post types.
-	$all_post_types = get_post_types( array( 'public' => true ), 'names' );
+	$all_post_types  = get_post_types( array( 'public' => true ), 'names' );
 	$submitted_types = isset( $input['enabled_post_types'] ) && is_array( $input['enabled_post_types'] ) ? $input['enabled_post_types'] : array( 'post' );
-	$valid_types = array();
+	$valid_types     = array();
 	foreach ( $submitted_types as $type ) {
 		$clean_type = sanitize_key( $type );
 		if ( isset( $all_post_types[ $clean_type ] ) ) {
@@ -151,7 +151,7 @@ function dearc_sanitize_settings( $input ): array {
 	$sanitized['auto_placement'] = ! empty( $input['auto_placement'] ) ? 1 : 0;
 
 	// 4. Heading text.
-	$heading = isset( $input['heading_text'] ) ? sanitize_text_field( wp_unslash( $input['heading_text'] ) ) : '';
+	$heading                   = isset( $input['heading_text'] ) ? sanitize_text_field( wp_unslash( $input['heading_text'] ) ) : '';
 	$sanitized['heading_text'] = '' !== $heading ? $heading : __( 'Read next', 'dearcontentica' );
 
 	// 5. Excluded categories.
@@ -241,16 +241,20 @@ function dearc_render_suggestion_count_field(): void {
 	<?php
 }
 
+/**
+ * Renders the post types setting field.
+ *
+ * @return void
+ */
 function dearc_render_post_types_field(): void {
 	$settings        = dearc_get_settings();
 	$available_types = get_post_types( array( 'public' => true ), 'objects' );
 	unset( $available_types['attachment'] );
 
 	foreach ( $available_types as $pt => $obj ) {
-		$checked = in_array( $pt, $settings['enabled_post_types'], true ) ? 'checked="checked"' : '';
 		?>
 		<label style="display: block; margin-bottom: 4px;">
-			<input type="checkbox" name="dearc_settings[enabled_post_types][]" value="<?php echo esc_attr( $pt ); ?>" <?php echo $checked; ?> />
+			<input type="checkbox" name="dearc_settings[enabled_post_types][]" value="<?php echo esc_attr( $pt ); ?>" <?php checked( in_array( $pt, $settings['enabled_post_types'], true ) ); ?> />
 			<?php echo esc_html( $obj->labels->name ?? $pt ); ?> (<code><?php echo esc_html( $pt ); ?></code>)
 		</label>
 		<?php
@@ -260,6 +264,11 @@ function dearc_render_post_types_field(): void {
 	<?php
 }
 
+/**
+ * Renders the auto placement setting field.
+ *
+ * @return void
+ */
 function dearc_render_auto_placement_field(): void {
 	$settings = dearc_get_settings();
 	?>
@@ -270,6 +279,11 @@ function dearc_render_auto_placement_field(): void {
 	<?php
 }
 
+/**
+ * Renders the heading text setting field.
+ *
+ * @return void
+ */
 function dearc_render_heading_text_field(): void {
 	$settings = dearc_get_settings();
 	?>
@@ -278,6 +292,11 @@ function dearc_render_heading_text_field(): void {
 	<?php
 }
 
+/**
+ * Renders the excluded categories setting field.
+ *
+ * @return void
+ */
 function dearc_render_excluded_categories_field(): void {
 	$settings   = dearc_get_settings();
 	$categories = get_categories( array( 'hide_empty' => false ) );
@@ -289,10 +308,9 @@ function dearc_render_excluded_categories_field(): void {
 
 	echo '<div style="max-height: 180px; overflow-y: auto; border: 1px solid #ccd0d4; padding: 8px; max-width: 380px; border-radius: 4px; background: #fff;">';
 	foreach ( $categories as $cat ) {
-		$checked = in_array( (int) $cat->term_id, $settings['excluded_categories'], true ) ? 'checked="checked"' : '';
 		?>
 		<label style="display: block; margin-bottom: 4px;">
-			<input type="checkbox" name="dearc_settings[excluded_categories][]" value="<?php echo esc_attr( $cat->term_id ); ?>" <?php echo $checked; ?> />
+			<input type="checkbox" name="dearc_settings[excluded_categories][]" value="<?php echo esc_attr( $cat->term_id ); ?>" <?php checked( in_array( (int) $cat->term_id, $settings['excluded_categories'], true ) ); ?> />
 			<?php echo esc_html( $cat->name ); ?>
 		</label>
 		<?php
@@ -303,6 +321,11 @@ function dearc_render_excluded_categories_field(): void {
 	<?php
 }
 
+/**
+ * Renders the excluded post IDs setting field.
+ *
+ * @return void
+ */
 function dearc_render_excluded_post_ids_field(): void {
 	$settings = dearc_get_settings();
 	$val      = ! empty( $settings['excluded_post_ids'] ) ? implode( ', ', $settings['excluded_post_ids'] ) : '';

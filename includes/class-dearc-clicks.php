@@ -134,6 +134,7 @@ function dearc_handle_click_tracking( WP_REST_Request $request ): WP_REST_Respon
 	global $wpdb;
 	$table_related = $wpdb->prefix . 'dearc_related';
 
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Querying custom table.
 	$is_valid_suggestion = (bool) $wpdb->get_var(
 		$wpdb->prepare(
 			"SELECT 1 FROM {$table_related} WHERE post_id = %d AND related_post_id = %d LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -152,6 +153,7 @@ function dearc_handle_click_tracking( WP_REST_Request $request ): WP_REST_Respon
 
 	if ( ! $is_valid_suggestion ) {
 		// Check fallback: if the post has no saved rows, published posts of same type are valid suggestions.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Querying custom table.
 		$has_saved = (bool) $wpdb->get_var(
 			$wpdb->prepare(
 				"SELECT 1 FROM {$table_related} WHERE post_id = %d LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -171,16 +173,19 @@ function dearc_handle_click_tracking( WP_REST_Request $request ): WP_REST_Respon
 	$table_clicks = $wpdb->prefix . 'dearc_clicks';
 	$today        = current_time( 'Y-m-d', true );
 
+	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name cannot be prepared with %s.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table write.
 	$wpdb->query(
 		$wpdb->prepare(
 			"INSERT INTO {$table_clicks} (post_id, related_post_id, day, clicks) 
 			VALUES (%d, %d, %s, 1) 
-			ON DUPLICATE KEY UPDATE clicks = clicks + 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			ON DUPLICATE KEY UPDATE clicks = clicks + 1",
 			$post_id,
 			$related_post_id,
 			$today
 		)
 	);
+	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 	return new WP_REST_Response( array( 'success' => true ), 200 );
 }

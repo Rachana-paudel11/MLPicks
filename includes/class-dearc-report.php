@@ -62,25 +62,32 @@ function dearc_render_report_page(): void {
 	$cutoff_30d    = gmdate( 'Y-m-d', strtotime( '-30 days' ) );
 
 	// 1. Overall Click Metrics.
-	$total_clicks = (int) $wpdb->get_var( "SELECT COALESCE(SUM(clicks), 0) FROM {$table_clicks}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name cannot be prepared with %s.
+	$total_clicks = (int) $wpdb->get_var( "SELECT COALESCE(SUM(clicks), 0) FROM {$table_clicks}" );
 
+	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name cannot be prepared with %s.
 	$sql_30d_clicks = $wpdb->prepare(
-		"SELECT COALESCE(SUM(clicks), 0) FROM {$table_clicks} WHERE day >= %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		"SELECT COALESCE(SUM(clicks), 0) FROM {$table_clicks} WHERE day >= %s",
 		$cutoff_30d
 	);
-	$clicks_30d = (int) $wpdb->get_var( $sql_30d_clicks ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- $sql_30d_clicks is prepared above.
+	$clicks_30d = (int) $wpdb->get_var( $sql_30d_clicks );
 
 	// 2. Top 20 Clicked Pairs for Last 30 Days.
+	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name cannot be prepared with %s.
 	$sql_top_pairs = $wpdb->prepare(
 		"SELECT post_id, related_post_id, SUM(clicks) AS pair_clicks 
 		FROM {$table_clicks} 
 		WHERE day >= %s 
 		GROUP BY post_id, related_post_id 
 		ORDER BY pair_clicks DESC 
-		LIMIT 20", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		LIMIT 20",
 		$cutoff_30d
 	);
-	$top_pairs = $wpdb->get_results( $sql_top_pairs ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- $sql_top_pairs is prepared above.
+	$top_pairs = $wpdb->get_results( $sql_top_pairs );
 
 	// 3. Paginated list of published posts that have never been suggested.
 	$enabled_types = dearc_get_enabled_post_types();
@@ -90,6 +97,9 @@ function dearc_render_report_page(): void {
 
 	$type_placeholders = implode( ',', array_fill( 0, count( $enabled_types ), '%s' ) );
 
+	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name and IN clause cannot be prepared with %s.
+	// phpcs:disable WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Dynamic IN placeholders.
+	// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $enabled_types unpacked dynamically.
 	$sql_count_unmatched = $wpdb->prepare(
 		"SELECT COUNT(DISTINCT p.ID) 
 		FROM {$wpdb->posts} p 
@@ -97,12 +107,18 @@ function dearc_render_report_page(): void {
 		WHERE p.post_status = 'publish' 
 		AND p.post_password = '' 
 		AND p.post_type IN ($type_placeholders) 
-		AND r.related_post_id IS NULL", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$enabled_types
+		AND r.related_post_id IS NULL",
+		...$enabled_types
 	);
-	$total_unmatched = (int) $wpdb->get_var( $sql_count_unmatched ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+	// phpcs:enable WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- $sql_count_unmatched is prepared above.
+	$total_unmatched = (int) $wpdb->get_var( $sql_count_unmatched );
 
 	$unmatched_params = array_merge( $enabled_types, array( $per_page, $offset ) );
+	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name and IN clause cannot be prepared with %s.
+	// phpcs:disable WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Dynamic IN placeholders.
+	// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $unmatched_params unpacked dynamically.
 	$sql_unmatched_posts = $wpdb->prepare(
 		"SELECT p.ID, p.post_title, p.post_date, p.post_type 
 		FROM {$wpdb->posts} p 
@@ -113,10 +129,13 @@ function dearc_render_report_page(): void {
 		AND r.related_post_id IS NULL 
 		GROUP BY p.ID 
 		ORDER BY p.post_date DESC 
-		LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$unmatched_params
+		LIMIT %d OFFSET %d",
+		...$unmatched_params
 	);
-	$unmatched_posts = $wpdb->get_results( $sql_unmatched_posts ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+	// phpcs:enable WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- $sql_unmatched_posts is prepared above.
+	$unmatched_posts = $wpdb->get_results( $sql_unmatched_posts );
 	$total_pages     = (int) ceil( $total_unmatched / $per_page );
 	?>
 	<div class="wrap">

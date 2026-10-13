@@ -11,29 +11,36 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 
 global $wpdb;
 
-$dearc_table_name = $wpdb->prefix . 'dearc_related';
-
 if ( is_multisite() ) {
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Needed for uninstallation cleanup.
 	$dearc_blog_ids = $wpdb->get_col( "SELECT blog_id FROM {$wpdb->blogs}" );
 	foreach ( $dearc_blog_ids as $dearc_blog_id ) {
 		switch_to_blog( (int) $dearc_blog_id );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Drops plugin custom table on uninstall.
 		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_related" );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Drops plugin custom table on uninstall.
 		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_clicks" );
 		wp_clear_scheduled_hook( 'dearc_process_backfill_batch' );
+		wp_clear_scheduled_hook( 'dearc_compute_related' );
+		delete_transient( 'dearc_click_ratelimit_bucket' );
 		delete_option( 'dearc_backfill_state' );
 		delete_option( 'dearc_settings' );
 		delete_option( 'dearc_db_version' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Bulk meta cleanup on uninstall.
 		$wpdb->delete( $wpdb->postmeta, array( 'meta_key' => '_dearc_hand_picked' ) );
 		restore_current_blog();
 	}
 } else {
-	$wpdb->query( "DROP TABLE IF EXISTS {$dearc_table_name}" );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Drops plugin custom table on uninstall.
+	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_related" );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Drops plugin custom table on uninstall.
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_clicks" );
 	wp_clear_scheduled_hook( 'dearc_process_backfill_batch' );
+	wp_clear_scheduled_hook( 'dearc_compute_related' );
+	delete_transient( 'dearc_click_ratelimit_bucket' );
 	delete_option( 'dearc_backfill_state' );
 	delete_option( 'dearc_settings' );
 	delete_option( 'dearc_db_version' );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Bulk meta cleanup on uninstall.
 	$wpdb->delete( $wpdb->postmeta, array( 'meta_key' => '_dearc_hand_picked' ) );
 }
-
-

@@ -3,13 +3,14 @@
  * Plugin Name:       DearContentica
  * Plugin URI:        https://example.com/dearcontentica
  * Description:       Related content manager for WordPress.
- * Version:           1.0.0
+ * Version:           1.1.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            DearContentica Team
  * License:           GPL v2 or later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       dearcontentica
+ * Domain Path:       /languages
  *
  * @package           DearContentica
  */
@@ -26,6 +27,16 @@ require_once plugin_dir_path( __FILE__ ) . 'includes/class-dearc-background.php'
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-dearc-display.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-dearc-meta-box.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-dearc-report.php';
+
+/**
+ * Public template function to get related posts HTML.
+ *
+ * @param int $post_id Post ID.
+ * @return string Escaped HTML markup.
+ */
+function dearc_get_related_html( int $post_id ): string {
+	return DearC_Display::get_related_html( $post_id );
+}
 
 /**
  * Creates or updates the plugin database tables on activation.
@@ -111,4 +122,3 @@ function dearc_handle_admin_debug() {
 	exit;
 }
 add_action( 'admin_init', 'dearc_handle_admin_debug' );
-

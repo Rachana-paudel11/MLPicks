@@ -102,7 +102,7 @@ class DearC_Matcher {
 			if ( ! empty( $candidate_term_sets[ $cid ] ) && ! empty( $source_term_set ) ) {
 				foreach ( $candidate_term_sets[ $cid ] as $tid => $dummy ) {
 					if ( isset( $source_term_set[ $tid ] ) ) {
-						$shared_terms++;
+						++$shared_terms;
 					}
 				}
 			}
@@ -120,8 +120,8 @@ class DearC_Matcher {
 			$freshness_score = $freshness_weight / ( 1.0 + ( $age_days / 180.0 ) );
 
 			// Total score.
-			$total_score     = round( $term_score + $text_score + $freshness_score, 4 );
-			$scores[ $cid ]  = $total_score;
+			$total_score    = round( $term_score + $text_score + $freshness_score, 4 );
+			$scores[ $cid ] = $total_score;
 		}
 
 		// Sort descending by score.
@@ -201,6 +201,7 @@ class DearC_Matcher {
 				'post_status'            => 'publish',
 				'has_password'           => false,
 				'post__not_in'           => $exclude_post_ids,
+				// phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page -- Up to 200 candidates per Task 2 design.
 				'posts_per_page'         => 200,
 				'orderby'                => 'date',
 				'order'                  => 'DESC',
@@ -208,6 +209,7 @@ class DearC_Matcher {
 				'no_found_rows'          => true,
 				'update_post_meta_cache' => false,
 				'update_post_term_cache' => false,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Required to match posts sharing taxonomy terms.
 				'tax_query'              => $primary_tax_query,
 			);
 
@@ -219,9 +221,9 @@ class DearC_Matcher {
 
 		// If fewer than 20 candidates, top up with the most recent posts of the same type.
 		if ( count( $candidate_ids ) < 20 ) {
-			$needed             = 20 - count( $candidate_ids );
-			$topup_exclude_ids  = array_unique( array_merge( $exclude_post_ids, $candidate_ids ) );
-			$topup_tax_query    = ! empty( $cat_exclusion_clause ) ? array( $cat_exclusion_clause ) : array();
+			$needed            = 20 - count( $candidate_ids );
+			$topup_exclude_ids = array_unique( array_merge( $exclude_post_ids, $candidate_ids ) );
+			$topup_tax_query   = ! empty( $cat_exclusion_clause ) ? array( $cat_exclusion_clause ) : array();
 
 			$topup_args = array(
 				'post_type'              => $candidate_post_types,
@@ -238,6 +240,7 @@ class DearC_Matcher {
 			);
 
 			if ( ! empty( $topup_tax_query ) ) {
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Excluded categories filter in candidate top-up.
 				$topup_args['tax_query'] = $topup_tax_query;
 			}
 
@@ -267,14 +270,20 @@ class DearC_Matcher {
 		$placeholders = implode( ',', array_fill( 0, count( $post_ids ), '%d' ) );
 
 		// Select only title, excerpt, first 1500 chars of content, and date.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- IN clause placeholders cannot be prepared.
+		// phpcs:disable WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $placeholders is dynamically generated %d list.
+		// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $post_ids unpacked dynamically.
 		$sql = $wpdb->prepare(
 			"SELECT ID, post_title, post_excerpt, LEFT(post_content, 1500) AS post_content, post_date_gmt 
 			FROM {$wpdb->posts} 
-			WHERE ID IN ($placeholders)", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$post_ids
+			WHERE ID IN ($placeholders)",
+			...$post_ids
 		);
+		// phpcs:enable WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
-		$results = $wpdb->get_results( $sql ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- $sql is prepared above.
+		$results = $wpdb->get_results( $sql );
 		if ( empty( $results ) ) {
 			return array();
 		}
@@ -308,8 +317,8 @@ class DearC_Matcher {
 		$term_sets = array();
 		if ( ! empty( $terms ) && ! is_wp_error( $terms ) ) {
 			foreach ( $terms as $term ) {
-				$object_id = (int) $term->object_id;
-				$term_id   = (int) $term->term_id;
+				$object_id                           = (int) $term->object_id;
+				$term_id                             = (int) $term->term_id;
 				$term_sets[ $object_id ][ $term_id ] = true;
 			}
 		}
@@ -351,11 +360,9 @@ class DearC_Matcher {
 						$tokens[] = mb_substr( $token, $i, 2, 'UTF-8' );
 					}
 				}
-			} else {
+			} elseif ( mb_strlen( $token, 'UTF-8' ) >= 3 ) {
 				// Non-CJK: ignore tokens with length < 3.
-				if ( mb_strlen( $token, 'UTF-8' ) >= 3 ) {
-					$tokens[] = $token;
-				}
+				$tokens[] = $token;
 			}
 		}
 

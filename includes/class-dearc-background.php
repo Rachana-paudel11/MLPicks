@@ -97,6 +97,7 @@ function dearc_delete_post_related_rows( int $post_id ): void {
 	global $wpdb;
 	$table_name = $wpdb->prefix . 'dearc_related';
 
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table operations.
 	$wpdb->query(
 		$wpdb->prepare(
 			"DELETE FROM {$table_name} WHERE post_id = %d OR related_post_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -151,6 +152,7 @@ function dearc_compute_and_save_matches( int $post_id ): void {
 	$table_name = $wpdb->prefix . 'dearc_related';
 
 	// 1. Delete old rows where this post is the source post_id.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table operations.
 	$wpdb->query(
 		$wpdb->prepare(
 			"DELETE FROM {$table_name} WHERE post_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -165,6 +167,7 @@ function dearc_compute_and_save_matches( int $post_id ): void {
 	// 2. Insert newly computed matches.
 	$updated_at = current_time( 'mysql', true );
 	foreach ( $related as $related_post_id => $score ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table operations.
 		$wpdb->query(
 			$wpdb->prepare(
 				"INSERT INTO {$table_name} (post_id, related_post_id, score, updated_at) VALUES (%d, %d, %f, %s)", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -232,6 +235,7 @@ function dearc_cron_process_backfill_batch(): void {
 	$type_placeholders = implode( ',', array_fill( 0, count( $enabled_types ), '%s' ) );
 	$query_params      = array_merge( $enabled_types, array( $last_post_id ) );
 
+	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- IN clause placeholders cannot be prepared.
 	$sql = $wpdb->prepare(
 		"SELECT ID FROM {$wpdb->posts} 
 		WHERE post_status = 'publish' 
@@ -239,11 +243,13 @@ function dearc_cron_process_backfill_batch(): void {
 		AND post_type IN ($type_placeholders) 
 		AND ID > %d 
 		ORDER BY ID ASC 
-		LIMIT 20", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$query_params
+		LIMIT 20",
+		...$query_params
 	);
+	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
-	$post_ids = $wpdb->get_col( $sql ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- $sql is prepared above.
+	$post_ids = $wpdb->get_col( $sql );
 
 	if ( empty( $post_ids ) ) {
 		// Completed all published posts.

@@ -1,0 +1,93 @@
+=== DearContentica ===
+Contributors: dearcontentica
+Donate link: https://example.com/dearcontentica
+Tags: related posts, related content, read next, internal links, recommendations
+Requires at least: 5.8
+Tested up to: 6.7
+Requires PHP: 7.4
+Stable tag: 1.1.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+High-performance, privacy-first related content recommendations computed in the background and served with zero overhead.
+
+== Description ==
+
+DearContentica automatically recommends your most relevant published posts in a lightweight "Read next" box. Designed from the ground up for lightning-fast site speed and total visitor privacy.
+
+Unlike traditional related posts plugins that perform expensive database queries or full-text scans while a visitor is waiting for the page to load, DearContentica computes all match candidates in the background using asynchronous WP-Cron jobs. On normal visitor page views, it executes only a single fast lookup against precomputed rows, making it 100% compatible with page caching plugins and high-traffic sites.
+
+= Key Features =
+* **Instant Page Loads:** Matches are precomputed in the background whenever content is published or updated. Never calculates suggestions during a visitor page request.
+* **Smart Matching Algorithm:** Multi-factor scoring based on shared taxonomy terms, Unicode-safe text overlap (with automatic CJK bigram tokenization), and freshness decay bonuses.
+* **Total Visitor Privacy:** Collects zero personal data. Never records IP addresses, user agents, user IDs, cookies, or referrers.
+* **Page-Cache Friendly:** Uses HTML data attributes and `navigator.sendBeacon` for daily click aggregation without dynamic per-visitor PHP rendering.
+* **Hand-Picked Overrides:** Editors can manually choose specific suggestions on any post to override or prioritize specific recommendations.
+* **Customizable Settings:** Easily configure suggestion counts, eligible post types, heading text, and category or post ID exclusions.
+* **Comprehensive Analytics:** View top-performing suggestion pairs and discover posts that have never been recommended.
+* **Clean Uninstallation:** Completely drops all custom tables, options, scheduled cron events, and post metadata upon deletion.
+
+== Installation ==
+
+1. Upload the `dearcontentica` directory to the `/wp-content/plugins/` directory, or install directly through the WordPress Plugins screen.
+2. Activate the plugin through the **Plugins** screen in WordPress.
+3. Upon activation, an initial asynchronous backfill processes existing published posts in small background batches.
+4. Go to **Settings > DearContentica** to customize the number of suggestions, enabled post types, heading, and exclusions.
+5. (Optional) Insert the `[dearcontentica]` shortcode in any post or template, or leave Automatic Placement enabled to append the box automatically.
+
+== Frequently Asked Questions ==
+
+= Does DearContentica slow down my website? =
+No. DearContentica never computes suggestions when a visitor visits your site. All matching logic runs strictly in the background via WP-Cron on post save or activation. On front-end page views, it simply retrieves already saved suggestion IDs in a single query.
+
+= Does it work with page caching plugins (WP Rocket, W3 Total Cache, Cloudflare, etc.)? =
+Yes. Because the rendered HTML box contains no visitor-specific PHP output, it can be cached indefinitely by any caching solution. Suggestion click metrics use asynchronous JavaScript beacons that work seamlessly across cached pages.
+
+= How does the matching algorithm work? =
+DearContentica analyzes published posts of the same post type that share categories or tags. Candidates are scored using a weighted combination of:
+1. Shared taxonomy terms (weight 3 each).
+2. Title, excerpt, and content text overlap (weight 2).
+3. A freshness bonus favoring newer content (weight 0.5, decaying smoothly over time).
+
+= Does it support non-English languages and CJK characters? =
+Yes. All text processing is fully Unicode-safe. For Chinese, Japanese, and Korean (CJK) characters that do not use spaces, DearContentica splits text into character bigrams. Frequency-based term damping prevents ubiquitous site terms from skewing match scores without hardcoded language dictionaries.
+
+= Can I select hand-picked suggestions for specific posts? =
+Yes. On the post editing screen, use the "Hand-picked suggestions" meta box to specify up to 6 published post IDs. These will always appear first, with any remaining slots filled by automatic recommendations.
+
+= How do I display the box manually? =
+You can disable automatic placement in **Settings > DearContentica** and place the `[dearcontentica]` shortcode anywhere in your content, or call `<?php echo dearc_get_related_html( get_the_ID() ); ?>` in your theme template.
+
+== Privacy ==
+
+DearContentica is built with a strict privacy-first architecture:
+* **No Personal Data:** We never collect, store, or transmit personally identifiable information (PII).
+* **No IP Addresses:** The visitor's IP address is never captured, inspected, logged, or hashed.
+* **No User Tracking:** We do not track user IDs, session cookies, browser user agents, or HTTP referrers.
+* **First-Party Storage:** All data remains exclusively on your own site's database. No data is sent to external servers or third-party APIs.
+* **Aggregated Clicks Only:** The click counting mechanism records only the daily aggregate count of clicks between a source post and a suggested post pair (`post_id`, `related_post_id`, `day`, `clicks`).
+
+== Screenshots ==
+
+1. Front-end "Read next" responsive recommendation box.
+2. Plugin settings page under Settings > DearContentica.
+3. Hand-picked suggestions meta box on the post editor screen.
+4. Click & suggestion analytics report with all-time and 30-day metrics under Tools > DearContentica Report.
+
+== Changelog ==
+
+= 1.1.0 =
+* Added privacy-friendly suggestion click tracking table and REST route with rate limiting.
+* Added admin analytics report under Tools > DearContentica Report showing top-clicked suggestion pairs and unrecommended posts.
+* Added native WordPress privacy policy guide content via `wp_add_privacy_policy_content`.
+* Optimized visitor query execution and primed post caches.
+* Verified full compliance with WordPress Coding Standards (WPCS).
+* Added complete localization support and `.pot` template.
+
+= 1.0.0 =
+* Initial release.
+* Asynchronous WP-Cron suggestion generation and candidate caching.
+* Unicode-safe weighted matching engine with taxonomy, text overlap, and freshness decay.
+* Responsive front-end card display and `[dearcontentica]` shortcode.
+* Settings panel and editor hand-picked overrides meta box.
+* Automated database migration and multisite uninstallation routine.
