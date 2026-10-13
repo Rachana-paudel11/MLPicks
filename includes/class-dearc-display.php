@@ -65,6 +65,14 @@ function dearc_register_display_assets(): void {
 		array(),
 		'1.0.0'
 	);
+
+	wp_register_script(
+		'dearcontentica',
+		plugins_url( 'assets/js/dearcontentica.js', dirname( __FILE__ ) ),
+		array(),
+		'1.1.0',
+		true
+	);
 }
 add_action( 'wp_enqueue_scripts', 'dearc_register_display_assets' );
 
@@ -231,20 +239,22 @@ function dearc_get_related_html( int $post_id ): string {
 		return '';
 	}
 
-	// 4. Enqueue stylesheet.
+	// 4. Enqueue stylesheet and script (only when the box is actually rendered).
 	wp_enqueue_style( 'dearcontentica' );
+	wp_enqueue_script( 'dearcontentica' );
 
-	// 5. Build escaped HTML markup.
-	$output  = '<section class="dearc-related-container" aria-label="' . esc_attr__( 'Related content', 'dearcontentica' ) . '">';
-	$output .= '<h3 class="dearc-heading">' . esc_html( $heading ) . '</h3>';
-	$output .= '<div class="dearc-grid">';
+	// 5. Build escaped HTML markup with cache-friendly data attributes.
+	$endpoint = rest_url( 'dearcontentica/v1/click' );
+	$output   = '<section class="dearc-related-container" data-post-id="' . esc_attr( $post_id ) . '" data-endpoint="' . esc_url( $endpoint ) . '" aria-label="' . esc_attr__( 'Related content', 'dearcontentica' ) . '">';
+	$output  .= '<h3 class="dearc-heading">' . esc_html( $heading ) . '</h3>';
+	$output  .= '<div class="dearc-grid">';
 
 	foreach ( $chosen_ids as $rel_id ) {
 		$rel_id    = (int) $rel_id;
 		$title     = get_the_title( $rel_id );
 		$permalink = get_permalink( $rel_id );
 
-		$output .= '<article class="dearc-card">';
+		$output .= '<article class="dearc-card" data-related-id="' . esc_attr( $rel_id ) . '">';
 
 		if ( has_post_thumbnail( $rel_id ) ) {
 			$thumb = get_the_post_thumbnail(
@@ -256,11 +266,11 @@ function dearc_get_related_html( int $post_id ): string {
 					'loading' => 'lazy',
 				)
 			);
-			$output .= '<a href="' . esc_url( $permalink ) . '" class="dearc-thumb-wrap" tabindex="-1" aria-hidden="true">' . $thumb . '</a>';
+			$output .= '<a href="' . esc_url( $permalink ) . '" class="dearc-thumb-wrap" tabindex="-1" aria-hidden="true" data-related-id="' . esc_attr( $rel_id ) . '">' . $thumb . '</a>';
 		}
 
 		$output .= '<h4 class="dearc-card-title">';
-		$output .= '<a href="' . esc_url( $permalink ) . '" class="dearc-title-link">' . esc_html( $title ) . '</a>';
+		$output .= '<a href="' . esc_url( $permalink ) . '" class="dearc-title-link" data-related-id="' . esc_attr( $rel_id ) . '">' . esc_html( $title ) . '</a>';
 		$output .= '</h4>';
 		$output .= '</article>';
 	}
