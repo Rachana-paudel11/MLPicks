@@ -215,7 +215,10 @@ function dearc_render_settings_page(): void {
 	}
 	?>
 	<div class="wrap">
-		<h1><?php echo esc_html__( 'DearContentica Settings', 'dearcontentica' ); ?></h1>
+		<h1>
+			<?php echo esc_html__( 'DearContentica Settings', 'dearcontentica' ); ?>
+			<a href="<?php echo esc_url( admin_url( 'tools.php?page=dearcontentica-report' ) ); ?>" class="page-title-action"><?php echo esc_html__( 'View Click Report', 'dearcontentica' ); ?></a>
+		</h1>
 		<form action="options.php" method="post">
 			<?php
 			settings_fields( 'dearc_settings_group' );
