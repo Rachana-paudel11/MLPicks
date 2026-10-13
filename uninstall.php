@@ -20,11 +20,16 @@ if ( is_multisite() ) {
 		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_related" );
 		wp_clear_scheduled_hook( 'dearc_process_backfill_batch' );
 		delete_option( 'dearc_backfill_state' );
+		delete_option( 'dearc_settings' );
+		$wpdb->delete( $wpdb->postmeta, array( 'meta_key' => '_dearc_hand_picked' ) );
 		restore_current_blog();
 	}
 } else {
 	$wpdb->query( "DROP TABLE IF EXISTS {$dearc_table_name}" );
 	wp_clear_scheduled_hook( 'dearc_process_backfill_batch' );
 	delete_option( 'dearc_backfill_state' );
+	delete_option( 'dearc_settings' );
+	$wpdb->delete( $wpdb->postmeta, array( 'meta_key' => '_dearc_hand_picked' ) );
 }
+
 

@@ -1,0 +1,310 @@
+<?php
+/**
+ * Settings administration page and Settings API handling.
+ *
+ * @package DearContentica
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; // Exit if accessed directly.
+}
+
+/**
+ * Retrieve plugin settings with sensible defaults.
+ *
+ * @return array<string, mixed> Settings array.
+ */
+function dearc_get_settings(): array {
+	$defaults = array(
+		'suggestion_count'    => 4,
+		'enabled_post_types'  => array( 'post' ),
+		'auto_placement'      => 1,
+		'heading_text'        => __( 'Read next', 'dearcontentica' ),
+		'excluded_categories' => array(),
+		'excluded_post_ids'   => array(),
+	);
+
+	$settings = get_option( 'dearc_settings', array() );
+	if ( ! is_array( $settings ) ) {
+		$settings = array();
+	}
+
+	$merged = wp_parse_args( $settings, $defaults );
+
+	// Ensure correct types.
+	$merged['suggestion_count']    = max( 1, min( 12, (int) $merged['suggestion_count'] ) );
+	$merged['enabled_post_types']  = is_array( $merged['enabled_post_types'] ) ? array_values( array_unique( $merged['enabled_post_types'] ) ) : array( 'post' );
+	$merged['auto_placement']      = ! empty( $merged['auto_placement'] ) ? 1 : 0;
+	$merged['heading_text']        = ! empty( $merged['heading_text'] ) ? (string) $merged['heading_text'] : __( 'Read next', 'dearcontentica' );
+	$merged['excluded_categories'] = is_array( $merged['excluded_categories'] ) ? array_map( 'absint', $merged['excluded_categories'] ) : array();
+	$merged['excluded_post_ids']   = is_array( $merged['excluded_post_ids'] ) ? array_map( 'absint', $merged['excluded_post_ids'] ) : array();
+
+	return $merged;
+}
+
+/**
+ * Register DearContentica settings and fields via Settings API.
+ *
+ * @return void
+ */
+function dearc_register_settings(): void {
+	register_setting(
+		'dearc_settings_group',
+		'dearc_settings',
+		array(
+			'type'              => 'array',
+			'sanitize_callback' => 'dearc_sanitize_settings',
+			'default'           => array(
+				'suggestion_count'    => 4,
+				'enabled_post_types'  => array( 'post' ),
+				'auto_placement'      => 1,
+				'heading_text'        => __( 'Read next', 'dearcontentica' ),
+				'excluded_categories' => array(),
+				'excluded_post_ids'   => array(),
+			),
+		)
+	);
+
+	add_settings_section(
+		'dearc_main_section',
+		'',
+		'__return_null',
+		'dearcontentica'
+	);
+
+	add_settings_field(
+		'dearc_suggestion_count',
+		__( 'Number of suggestions', 'dearcontentica' ),
+		'dearc_render_suggestion_count_field',
+		'dearcontentica',
+		'dearc_main_section'
+	);
+
+	add_settings_field(
+		'dearc_enabled_post_types',
+		__( 'Enabled post types', 'dearcontentica' ),
+		'dearc_render_post_types_field',
+		'dearcontentica',
+		'dearc_main_section'
+	);
+
+	add_settings_field(
+		'dearc_auto_placement',
+		__( 'Automatic placement', 'dearcontentica' ),
+		'dearc_render_auto_placement_field',
+		'dearcontentica',
+		'dearc_main_section'
+	);
+
+	add_settings_field(
+		'dearc_heading_text',
+		__( 'Heading text', 'dearcontentica' ),
+		'dearc_render_heading_text_field',
+		'dearcontentica',
+		'dearc_main_section'
+	);
+
+	add_settings_field(
+		'dearc_excluded_categories',
+		__( 'Categories to exclude', 'dearcontentica' ),
+		'dearc_render_excluded_categories_field',
+		'dearcontentica',
+		'dearc_main_section'
+	);
+
+	add_settings_field(
+		'dearc_excluded_post_ids',
+		__( 'Post IDs to exclude', 'dearcontentica' ),
+		'dearc_render_excluded_post_ids_field',
+		'dearcontentica',
+		'dearc_main_section'
+	);
+}
+add_action( 'admin_init', 'dearc_register_settings' );
+
+/**
+ * Sanitize all submitted settings.
+ *
+ * @param mixed $input Raw form input.
+ * @return array<string, mixed> Sanitized options.
+ */
+function dearc_sanitize_settings( $input ): array {
+	$sanitized = array();
+
+	// 1. Suggestion count (1 to 12).
+	$count = isset( $input['suggestion_count'] ) ? absint( $input['suggestion_count'] ) : 4;
+	$sanitized['suggestion_count'] = max( 1, min( 12, $count ) );
+
+	// 2. Enabled post types.
+	$all_post_types = get_post_types( array( 'public' => true ), 'names' );
+	$submitted_types = isset( $input['enabled_post_types'] ) && is_array( $input['enabled_post_types'] ) ? $input['enabled_post_types'] : array( 'post' );
+	$valid_types = array();
+	foreach ( $submitted_types as $type ) {
+		$clean_type = sanitize_key( $type );
+		if ( isset( $all_post_types[ $clean_type ] ) ) {
+			$valid_types[] = $clean_type;
+		}
+	}
+	$sanitized['enabled_post_types'] = ! empty( $valid_types ) ? array_values( array_unique( $valid_types ) ) : array( 'post' );
+
+	// 3. Auto placement.
+	$sanitized['auto_placement'] = ! empty( $input['auto_placement'] ) ? 1 : 0;
+
+	// 4. Heading text.
+	$heading = isset( $input['heading_text'] ) ? sanitize_text_field( wp_unslash( $input['heading_text'] ) ) : '';
+	$sanitized['heading_text'] = '' !== $heading ? $heading : __( 'Read next', 'dearcontentica' );
+
+	// 5. Excluded categories.
+	$cat_ids = array();
+	if ( ! empty( $input['excluded_categories'] ) && is_array( $input['excluded_categories'] ) ) {
+		foreach ( $input['excluded_categories'] as $cat_id ) {
+			$cid = absint( $cat_id );
+			if ( $cid > 0 && term_exists( $cid, 'category' ) ) {
+				$cat_ids[] = $cid;
+			}
+		}
+	}
+	$sanitized['excluded_categories'] = array_values( array_unique( $cat_ids ) );
+
+	// 6. Excluded post IDs (from comma/space separated input or array).
+	$post_ids = array();
+	if ( isset( $input['excluded_post_ids'] ) ) {
+		if ( is_array( $input['excluded_post_ids'] ) ) {
+			$raw_ids = $input['excluded_post_ids'];
+		} else {
+			$raw_ids = preg_split( '/[\s,]+/', (string) $input['excluded_post_ids'], -1, PREG_SPLIT_NO_EMPTY );
+		}
+		if ( is_array( $raw_ids ) ) {
+			foreach ( $raw_ids as $pid ) {
+				$pid_int = absint( $pid );
+				if ( $pid_int > 0 ) {
+					$post_ids[] = $pid_int;
+				}
+			}
+		}
+	}
+	$sanitized['excluded_post_ids'] = array_values( array_unique( $post_ids ) );
+
+	return $sanitized;
+}
+
+/**
+ * Register settings menu under Settings > DearContentica.
+ *
+ * @return void
+ */
+function dearc_add_settings_menu(): void {
+	add_options_page(
+		__( 'DearContentica Settings', 'dearcontentica' ),
+		__( 'DearContentica', 'dearcontentica' ),
+		'manage_options',
+		'dearcontentica',
+		'dearc_render_settings_page'
+	);
+}
+add_action( 'admin_menu', 'dearc_add_settings_menu' );
+
+/**
+ * Render the settings page.
+ *
+ * @return void
+ */
+function dearc_render_settings_page(): void {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( esc_html__( 'Unauthorized access.', 'dearcontentica' ), 403 );
+	}
+	?>
+	<div class="wrap">
+		<h1><?php echo esc_html__( 'DearContentica Settings', 'dearcontentica' ); ?></h1>
+		<form action="options.php" method="post">
+			<?php
+			settings_fields( 'dearc_settings_group' );
+			do_settings_sections( 'dearcontentica' );
+			submit_button();
+			?>
+		</form>
+	</div>
+	<?php
+}
+
+/**
+ * Field renderers.
+ */
+function dearc_render_suggestion_count_field(): void {
+	$settings = dearc_get_settings();
+	?>
+	<input type="number" name="dearc_settings[suggestion_count]" id="dearc_suggestion_count" min="1" max="12" value="<?php echo esc_attr( $settings['suggestion_count'] ); ?>" class="small-text" />
+	<p class="description"><?php echo esc_html__( 'Number of related posts to display (1 to 12, default: 4).', 'dearcontentica' ); ?></p>
+	<?php
+}
+
+function dearc_render_post_types_field(): void {
+	$settings        = dearc_get_settings();
+	$available_types = get_post_types( array( 'public' => true ), 'objects' );
+	unset( $available_types['attachment'] );
+
+	foreach ( $available_types as $pt => $obj ) {
+		$checked = in_array( $pt, $settings['enabled_post_types'], true ) ? 'checked="checked"' : '';
+		?>
+		<label style="display: block; margin-bottom: 4px;">
+			<input type="checkbox" name="dearc_settings[enabled_post_types][]" value="<?php echo esc_attr( $pt ); ?>" <?php echo $checked; ?> />
+			<?php echo esc_html( $obj->labels->name ?? $pt ); ?> (<code><?php echo esc_html( $pt ); ?></code>)
+		</label>
+		<?php
+	}
+	?>
+	<p class="description"><?php echo esc_html__( 'Post types eligible for related content matching and auto-placement.', 'dearcontentica' ); ?></p>
+	<?php
+}
+
+function dearc_render_auto_placement_field(): void {
+	$settings = dearc_get_settings();
+	?>
+	<label>
+		<input type="checkbox" name="dearc_settings[auto_placement]" value="1" <?php checked( 1, $settings['auto_placement'] ); ?> />
+		<?php echo esc_html__( 'Automatically append the Read next box at the end of post content.', 'dearcontentica' ); ?>
+	</label>
+	<?php
+}
+
+function dearc_render_heading_text_field(): void {
+	$settings = dearc_get_settings();
+	?>
+	<input type="text" name="dearc_settings[heading_text]" id="dearc_heading_text" value="<?php echo esc_attr( $settings['heading_text'] ); ?>" class="regular-text" />
+	<p class="description"><?php echo esc_html__( 'Heading displayed above the cards (default: "Read next").', 'dearcontentica' ); ?></p>
+	<?php
+}
+
+function dearc_render_excluded_categories_field(): void {
+	$settings   = dearc_get_settings();
+	$categories = get_categories( array( 'hide_empty' => false ) );
+
+	if ( empty( $categories ) ) {
+		echo '<p>' . esc_html__( 'No categories found.', 'dearcontentica' ) . '</p>';
+		return;
+	}
+
+	echo '<div style="max-height: 180px; overflow-y: auto; border: 1px solid #ccd0d4; padding: 8px; max-width: 380px; border-radius: 4px; background: #fff;">';
+	foreach ( $categories as $cat ) {
+		$checked = in_array( (int) $cat->term_id, $settings['excluded_categories'], true ) ? 'checked="checked"' : '';
+		?>
+		<label style="display: block; margin-bottom: 4px;">
+			<input type="checkbox" name="dearc_settings[excluded_categories][]" value="<?php echo esc_attr( $cat->term_id ); ?>" <?php echo $checked; ?> />
+			<?php echo esc_html( $cat->name ); ?>
+		</label>
+		<?php
+	}
+	echo '</div>';
+	?>
+	<p class="description"><?php echo esc_html__( 'Posts in these categories will not appear as suggestions or fallbacks.', 'dearcontentica' ); ?></p>
+	<?php
+}
+
+function dearc_render_excluded_post_ids_field(): void {
+	$settings = dearc_get_settings();
+	$val      = ! empty( $settings['excluded_post_ids'] ) ? implode( ', ', $settings['excluded_post_ids'] ) : '';
+	?>
+	<input type="text" name="dearc_settings[excluded_post_ids]" id="dearc_excluded_post_ids" value="<?php echo esc_attr( $val ); ?>" class="regular-text" placeholder="e.g. 12, 45, 88" />
+	<p class="description"><?php echo esc_html__( 'Comma-separated post IDs to exclude from suggestions and fallback.', 'dearcontentica' ); ?></p>
+	<?php
+}

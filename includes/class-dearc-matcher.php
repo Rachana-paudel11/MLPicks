@@ -145,7 +145,24 @@ class DearC_Matcher {
 		$taxonomies    = get_object_taxonomies( $post_type, 'names' );
 		$source_terms  = wp_get_object_terms( $post_id, $taxonomies, array( 'fields' => 'all' ) );
 
-		$tax_query = array();
+		// Load exclusions from settings.
+		$settings      = function_exists( 'dearc_get_settings' ) ? dearc_get_settings() : array();
+		$excluded_pids = ! empty( $settings['excluded_post_ids'] ) ? array_map( 'intval', $settings['excluded_post_ids'] ) : array();
+		$excluded_cats = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
+
+		$exclude_post_ids = array_unique( array_merge( array( $post_id ), $excluded_pids ) );
+
+		$cat_exclusion_clause = array();
+		if ( ! empty( $excluded_cats ) ) {
+			$cat_exclusion_clause = array(
+				'taxonomy' => 'category',
+				'field'    => 'term_id',
+				'terms'    => $excluded_cats,
+				'operator' => 'NOT IN',
+			);
+		}
+
+		$term_query_clause = array();
 		if ( ! empty( $source_terms ) && ! is_wp_error( $source_terms ) ) {
 			$grouped_terms = array();
 			foreach ( $source_terms as $term ) {
@@ -153,9 +170,9 @@ class DearC_Matcher {
 			}
 
 			if ( ! empty( $grouped_terms ) ) {
-				$tax_query = array( 'relation' => 'OR' );
+				$term_query_clause = array( 'relation' => 'OR' );
 				foreach ( $grouped_terms as $taxonomy => $term_ids ) {
-					$tax_query[] = array(
+					$term_query_clause[] = array(
 						'taxonomy' => $taxonomy,
 						'field'    => 'term_id',
 						'terms'    => $term_ids,
@@ -164,13 +181,26 @@ class DearC_Matcher {
 			}
 		}
 
+		$primary_tax_query = array();
+		if ( ! empty( $term_query_clause ) && ! empty( $cat_exclusion_clause ) ) {
+			$primary_tax_query = array(
+				'relation' => 'AND',
+				$term_query_clause,
+				$cat_exclusion_clause,
+			);
+		} elseif ( ! empty( $term_query_clause ) ) {
+			$primary_tax_query = $term_query_clause;
+		} elseif ( ! empty( $cat_exclusion_clause ) ) {
+			$primary_tax_query = array( $cat_exclusion_clause );
+		}
+
 		// Query up to 200 posts sharing at least one term.
-		if ( ! empty( $tax_query ) ) {
+		if ( ! empty( $primary_tax_query ) ) {
 			$args = array(
 				'post_type'              => $candidate_post_types,
 				'post_status'            => 'publish',
 				'has_password'           => false,
-				'post__not_in'           => array( $post_id ),
+				'post__not_in'           => $exclude_post_ids,
 				'posts_per_page'         => 200,
 				'orderby'                => 'date',
 				'order'                  => 'DESC',
@@ -178,7 +208,7 @@ class DearC_Matcher {
 				'no_found_rows'          => true,
 				'update_post_meta_cache' => false,
 				'update_post_term_cache' => false,
-				'tax_query'              => $tax_query,
+				'tax_query'              => $primary_tax_query,
 			);
 
 			$query = new WP_Query( $args );
@@ -189,13 +219,15 @@ class DearC_Matcher {
 
 		// If fewer than 20 candidates, top up with the most recent posts of the same type.
 		if ( count( $candidate_ids ) < 20 ) {
-			$needed       = 20 - count( $candidate_ids );
-			$exclude_ids  = array_merge( array( $post_id ), $candidate_ids );
-			$topup_args   = array(
+			$needed             = 20 - count( $candidate_ids );
+			$topup_exclude_ids  = array_unique( array_merge( $exclude_post_ids, $candidate_ids ) );
+			$topup_tax_query    = ! empty( $cat_exclusion_clause ) ? array( $cat_exclusion_clause ) : array();
+
+			$topup_args = array(
 				'post_type'              => $candidate_post_types,
 				'post_status'            => 'publish',
 				'has_password'           => false,
-				'post__not_in'           => $exclude_ids,
+				'post__not_in'           => $topup_exclude_ids,
 				'posts_per_page'         => $needed,
 				'orderby'                => 'date',
 				'order'                  => 'DESC',
@@ -204,6 +236,10 @@ class DearC_Matcher {
 				'update_post_meta_cache' => false,
 				'update_post_term_cache' => false,
 			);
+
+			if ( ! empty( $topup_tax_query ) ) {
+				$topup_args['tax_query'] = $topup_tax_query;
+			}
 
 			$topup_query = new WP_Query( $topup_args );
 			if ( ! empty( $topup_query->posts ) ) {

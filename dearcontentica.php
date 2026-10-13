@@ -19,9 +19,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Load classes and background processing.
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-dearc-settings.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-dearc-matcher.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-dearc-background.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-dearc-display.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-dearc-meta-box.php';
 
 /**
  * Creates or updates the plugin database table on activation.
