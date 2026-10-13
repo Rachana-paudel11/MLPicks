@@ -11,3 +11,4 @@ Rules:
 - No machine learning in the core plugin yet. Meaning matching (embeddings) is an optional add-on later.
 - One small task at a time. Show a plan first. Do not add features I did not ask for.
 Table: dearc_related(post_id, related_post_id, score, updated_at).
+Git rules: commit after every task that passes its checks, with a message in the form 'Task N: short description'. Allowed git commands without asking: status, add, commit, log, diff. Ask me before anything else. Never run reset --hard, push --force, clean -f, or any command that deletes history or work. Never run git push; I do that myself. Never commit secrets or API keys.

@@ -18,6 +18,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 
+// Load classes and background processing.
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-dearc-matcher.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-dearc-background.php';
+
 /**
  * Creates or updates the plugin database table on activation.
  *
@@ -44,12 +48,12 @@ function dearc_activate() {
 
 	require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 	dbDelta( $sql );
+
+	// Queue one-time backfill of existing published posts.
+	dearc_start_backfill();
 }
 
 register_activation_hook( __FILE__, 'dearc_activate' );
-
-// Load classes.
-require_once plugin_dir_path( __FILE__ ) . 'includes/class-dearc-matcher.php';
 
 /**
  * Print top related matches for a given post ID (admin only).

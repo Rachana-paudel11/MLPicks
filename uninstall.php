@@ -18,8 +18,13 @@ if ( is_multisite() ) {
 	foreach ( $dearc_blog_ids as $dearc_blog_id ) {
 		switch_to_blog( (int) $dearc_blog_id );
 		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_related" );
+		wp_clear_scheduled_hook( 'dearc_process_backfill_batch' );
+		delete_option( 'dearc_backfill_state' );
 		restore_current_blog();
 	}
 } else {
 	$wpdb->query( "DROP TABLE IF EXISTS {$dearc_table_name}" );
+	wp_clear_scheduled_hook( 'dearc_process_backfill_batch' );
+	delete_option( 'dearc_backfill_state' );
 }
+
