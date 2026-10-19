@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 if ( ! defined( 'DEARC_DB_VERSION' ) ) {
-	define( 'DEARC_DB_VERSION', '1.1.0' );
+	define( 'DEARC_DB_VERSION', '1.1.1' );
 }
 
 /**
@@ -33,7 +33,7 @@ function dearc_install_tables(): void {
 		post_id bigint(20) unsigned NOT NULL,
 		related_post_id bigint(20) unsigned NOT NULL,
 		score float NOT NULL DEFAULT 0,
-		updated_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+		updated_at datetime NOT NULL,
 		PRIMARY KEY  (post_id, related_post_id),
 		KEY related_post_id (related_post_id)
 	) {$charset_collate};
