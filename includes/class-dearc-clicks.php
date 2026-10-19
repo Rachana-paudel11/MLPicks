@@ -63,7 +63,10 @@ function dearc_check_db_version(): void {
 		if ( version_compare( (string) $installed_version, '1.1.1', '<' ) ) {
 			global $wpdb;
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Migration: drop MySQL automatic timestamp triggers on updated_at.
-			$wpdb->query( "ALTER TABLE {$wpdb->prefix}dearc_related MODIFY updated_at datetime NOT NULL" );
+			$alter_result = $wpdb->query( "ALTER TABLE {$wpdb->prefix}dearc_related MODIFY updated_at datetime NOT NULL" );
+			if ( false === $alter_result ) {
+				return;
+			}
 		}
 
 		update_option( 'dearc_db_version', DEARC_DB_VERSION );
