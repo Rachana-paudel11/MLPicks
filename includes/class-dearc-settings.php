@@ -227,12 +227,62 @@ function dearc_render_settings_page(): void {
 	if ( ! current_user_can( 'manage_options' ) ) {
 		wp_die( esc_html__( 'Unauthorized access.', 'dearcontentica' ), 403 );
 	}
+
+	$settings          = dearc_get_settings();
+	$excluded_cats     = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
+	$enabled_types     = ! empty( $settings['enabled_post_types'] ) ? $settings['enabled_post_types'] : array( 'post' );
+	$total_published   = 0;
+	$excluded_coverage = 0;
+
+	if ( ! empty( $excluded_cats ) ) {
+		foreach ( $enabled_types as $pt ) {
+			$counts           = wp_count_posts( $pt );
+			$total_published += (int) ( $counts->publish ?? 0 );
+		}
+
+		if ( $total_published > 0 ) {
+			$tax_query_args    = array(
+				'post_type'              => $enabled_types,
+				'post_status'            => 'publish',
+				'posts_per_page'         => 1,
+				'fields'                 => 'ids',
+				'no_found_rows'          => false,
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+				'tax_query'              => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+					array(
+						'taxonomy' => 'category',
+						'field'    => 'term_id',
+						'terms'    => $excluded_cats,
+						'operator' => 'IN',
+					),
+				),
+			);
+			$cov_query         = new WP_Query( $tax_query_args );
+			$excluded_coverage = (int) $cov_query->found_posts;
+		}
+	}
 	?>
 	<div class="wrap">
 		<h1>
 			<?php echo esc_html__( 'DearContentica Settings', 'dearcontentica' ); ?>
 			<a href="<?php echo esc_url( admin_url( 'tools.php?page=dearcontentica-report' ) ); ?>" class="page-title-action"><?php echo esc_html__( 'View Click Report', 'dearcontentica' ); ?></a>
 		</h1>
+		<?php if ( $total_published > 0 && $excluded_coverage > ( $total_published / 2 ) ) : ?>
+			<div class="notice notice-warning">
+				<p>
+					<?php
+					printf(
+						/* translators: 1: number of excluded posts, 2: total published posts, 3: percentage */
+						esc_html__( 'Warning: The selected excluded categories cover %1$d of %2$d (%3$d%%) published posts. This may severely limit suggestion quality and candidate availability.', 'dearcontentica' ),
+						(int) $excluded_coverage,
+						(int) $total_published,
+						(int) round( ( $excluded_coverage / $total_published ) * 100 )
+					);
+					?>
+				</p>
+			</div>
+		<?php endif; ?>
 		<form action="options.php" method="post">
 			<?php
 			settings_fields( 'dearc_settings_group' );

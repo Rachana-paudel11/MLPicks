@@ -384,18 +384,42 @@ function dearc_handle_impression_tracking( WP_REST_Request $request ): WP_REST_R
 		}
 	}
 
-	// Include fallback if post has no saved rows.
-	if ( empty( $saved_ids ) ) {
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$fallback_ids = $wpdb->get_col(
-			$wpdb->prepare(
-				"SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND post_status = 'publish' AND post_password = '' AND ID != %d ORDER BY post_date DESC LIMIT 12",
-				$source_post->post_type,
-				$post_id
-			)
+	// Include recent fallback posts if saved + hand-picked suggestions are fewer than 12.
+	if ( count( $valid_suggestion_ids ) < 12 ) {
+		$needed_fallback  = 12 - count( $valid_suggestion_ids );
+		$fallback_exclude = array_unique( array_merge( array( $post_id ), $valid_suggestion_ids ) );
+		$settings         = function_exists( 'dearc_get_settings' ) ? dearc_get_settings() : array();
+		$excluded_cats    = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
+
+		$fb_args = array(
+			'post_type'              => $source_post->post_type,
+			'post_status'            => 'publish',
+			'has_password'           => false,
+			'post__not_in'           => $fallback_exclude,
+			'posts_per_page'         => $needed_fallback,
+			'orderby'                => 'date',
+			'order'                  => 'DESC',
+			'fields'                 => 'ids',
+			'no_found_rows'          => true,
+			'update_post_meta_cache' => false,
+			'update_post_term_cache' => false,
 		);
-		if ( ! empty( $fallback_ids ) ) {
-			$valid_suggestion_ids = array_unique( array_merge( $valid_suggestion_ids, array_map( 'intval', $fallback_ids ) ) );
+
+		if ( ! empty( $excluded_cats ) ) {
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Excluded categories in impression fallback alignment.
+			$fb_args['tax_query'] = array(
+				array(
+					'taxonomy' => 'category',
+					'field'    => 'term_id',
+					'terms'    => $excluded_cats,
+					'operator' => 'NOT IN',
+				),
+			);
+		}
+
+		$fb_query = new WP_Query( $fb_args );
+		if ( ! empty( $fb_query->posts ) ) {
+			$valid_suggestion_ids = array_unique( array_merge( $valid_suggestion_ids, array_map( 'intval', $fb_query->posts ) ) );
 		}
 	}
 

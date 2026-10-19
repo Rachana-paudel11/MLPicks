@@ -88,12 +88,29 @@ class DearC_Matcher {
 		 */
 		$term_weight      = (float) apply_filters( 'dearc_matcher_term_weight', 3.0, $post_id );
 		$text_weight      = (float) apply_filters( 'dearc_matcher_text_weight', 2.0, $post_id );
-		$freshness_weight = (float) apply_filters( 'dearc_matcher_freshness_weight', 0.5, $post_id );
+		$freshness_weight = (float) apply_filters( 'dearc_matcher_freshness_weight', 0.15, $post_id );
+		$freshness_weight = min( 0.15, max( 0.0, $freshness_weight ) );
+
+		/**
+		 * Filter whether to allow suggestions with duplicate titles.
+		 *
+		 * @param bool $allow   Whether to allow duplicate titles. Default false.
+		 * @param int  $post_id Source post ID.
+		 */
+		$allow_duplicate_titles = (bool) apply_filters( 'dearc_matcher_allow_duplicate_titles', false, $post_id );
+		$source_norm_title      = trim( mb_strtolower( (string) ( $source_record->post_title ?? '' ), 'UTF-8' ) );
 
 		$scores = array();
 
 		foreach ( $candidate_ids as $cid ) {
 			if ( ! isset( $post_records[ $cid ] ) ) {
+				continue;
+			}
+
+			// Skip candidate if normalized title equals source post title.
+			$cand_title      = (string) ( $post_records[ $cid ]->post_title ?? '' );
+			$cand_norm_title = trim( mb_strtolower( $cand_title, 'UTF-8' ) );
+			if ( ! $allow_duplicate_titles && '' !== $source_norm_title && $cand_norm_title === $source_norm_title ) {
 				continue;
 			}
 
@@ -113,21 +130,49 @@ class DearC_Matcher {
 			$text_sim    = $this->calculate_text_similarity( $filtered_source_tokens, $cand_tokens );
 			$text_score  = $text_sim * $text_weight;
 
-			// (C) Freshness bonus (smooth age decay).
+			$base_score = $term_score + $text_score;
+
+			// Drop candidates with zero taxonomy overlap AND zero text overlap.
+			if ( $base_score <= 0.0 ) {
+				continue;
+			}
+
+			// (C) Freshness bonus: tie-breaker only (max 0.15), applied only when base_score > 0.
 			$cand_time       = strtotime( $post_records[ $cid ]->post_date_gmt );
 			$age_seconds     = max( 0, time() - (int) $cand_time );
 			$age_days        = $age_seconds / DAY_IN_SECONDS;
 			$freshness_score = $freshness_weight / ( 1.0 + ( $age_days / 180.0 ) );
 
 			// Total score.
-			$total_score    = round( $term_score + $text_score + $freshness_score, 4 );
+			$total_score    = round( $base_score + $freshness_score, 4 );
 			$scores[ $cid ] = $total_score;
 		}
 
 		// Sort descending by score.
 		arsort( $scores, SORT_NUMERIC );
 
-		return array_slice( $scores, 0, $limit, true );
+		if ( $allow_duplicate_titles ) {
+			return array_slice( $scores, 0, $limit, true );
+		}
+
+		// Keep only the single best-scoring post per normalized title.
+		$final_scores = array();
+		$seen_titles  = array();
+		foreach ( $scores as $cid => $score ) {
+			$cand_norm_title = trim( mb_strtolower( (string) ( $post_records[ $cid ]->post_title ?? '' ), 'UTF-8' ) );
+			if ( '' !== $cand_norm_title && isset( $seen_titles[ $cand_norm_title ] ) ) {
+				continue;
+			}
+			if ( '' !== $cand_norm_title ) {
+				$seen_titles[ $cand_norm_title ] = true;
+			}
+			$final_scores[ $cid ] = $score;
+			if ( count( $final_scores ) >= $limit ) {
+				break;
+			}
+		}
+
+		return $final_scores;
 	}
 
 	/**
@@ -219,9 +264,9 @@ class DearC_Matcher {
 			}
 		}
 
-		// If fewer than 20 candidates, top up with the most recent posts of the same type.
-		if ( count( $candidate_ids ) < 20 ) {
-			$needed            = 20 - count( $candidate_ids );
+		// If fewer than 200 candidates, top up with the most recent posts of the same type.
+		if ( count( $candidate_ids ) < 200 ) {
+			$needed            = 200 - count( $candidate_ids );
 			$topup_exclude_ids = array_unique( array_merge( $exclude_post_ids, $candidate_ids ) );
 			$topup_tax_query   = ! empty( $cat_exclusion_clause ) ? array( $cat_exclusion_clause ) : array();
 
