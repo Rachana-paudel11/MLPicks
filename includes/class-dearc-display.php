@@ -73,14 +73,14 @@ class DearC_Display {
 			'dearcontentica',
 			plugins_url( 'assets/css/dearcontentica.css', dirname( __DIR__ ) . '/dearcontentica.php' ),
 			array(),
-			'1.1.0'
+			'1.2.0'
 		);
 
 		wp_register_script(
 			'dearcontentica',
 			plugins_url( 'assets/js/dearcontentica.js', dirname( __DIR__ ) . '/dearcontentica.php' ),
 			array(),
-			'1.1.0',
+			'1.2.0',
 			true
 		);
 	}
@@ -258,10 +258,14 @@ class DearC_Display {
 		wp_enqueue_script( 'dearcontentica' );
 
 		// 5. Build escaped HTML markup with cache-friendly data attributes.
-		$endpoint = rest_url( 'dearcontentica/v1/click' );
-		$output   = '<section class="dearc-related-container" data-post-id="' . esc_attr( $post_id ) . '" data-endpoint="' . esc_url( $endpoint ) . '" aria-label="' . esc_attr__( 'Related content', 'dearcontentica' ) . '">';
-		$output  .= '<h3 class="dearc-heading">' . esc_html( $heading ) . '</h3>';
-		$output  .= '<div class="dearc-grid">';
+		$endpoint        = rest_url( 'dearcontentica/v1/click' );
+		$impression_attr = '';
+		if ( ! empty( $settings['track_impressions'] ) ) {
+			$impression_attr = ' data-impression-endpoint="' . esc_url( rest_url( 'dearcontentica/v1/impression' ) ) . '"';
+		}
+		$output  = '<section class="dearc-related-container" data-post-id="' . esc_attr( $post_id ) . '" data-endpoint="' . esc_url( $endpoint ) . '"' . $impression_attr . ' aria-label="' . esc_attr__( 'Related content', 'dearcontentica' ) . '">';
+		$output .= '<h3 class="dearc-heading">' . esc_html( $heading ) . '</h3>';
+		$output .= '<div class="dearc-grid">';
 
 		if ( function_exists( '_prime_post_caches' ) ) {
 			_prime_post_caches( $chosen_ids, false, true );

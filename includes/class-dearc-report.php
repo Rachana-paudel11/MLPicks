@@ -37,7 +37,7 @@ function dearc_add_privacy_policy_content(): void {
 
 	$content = sprintf(
 		'<p>%s</p><p>%s</p>',
-		__( 'DearContentica records anonymous, aggregated daily click counts when visitors navigate between related content suggestions. This data is stored entirely on your local WordPress database and is used solely to calculate suggestion performance.', 'dearcontentica' ),
+		__( 'DearContentica records anonymous, aggregated daily click and impression counts when visitors view or navigate between related content suggestions. This data is stored entirely on your local WordPress database and is used solely to measure recommendation performance and click-through rates.', 'dearcontentica' ),
 		__( 'DearContentica does NOT collect, store, or transmit any personal data. It does not log IP addresses, user accounts, cookies, browser user agents, or HTTP referrers.', 'dearcontentica' )
 	);
 

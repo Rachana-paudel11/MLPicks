@@ -5,7 +5,7 @@ Tags: related posts, related content, read next, internal links, recommendations
 Requires at least: 5.8
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -58,6 +58,9 @@ Yes. On the post editing screen, use the "Hand-picked suggestions" meta box to s
 = How do I display the box manually? =
 You can disable automatic placement in **Settings > DearContentica** and place the `[dearcontentica]` shortcode anywhere in your content, or call `<?php echo dearc_get_related_html( get_the_ID() ); ?>` in your theme template.
 
+= How are impressions tracked, and is CTR exact? =
+Impressions are counted per page load when the suggestions box enters the viewport. Because counts are per page load, browser reloads and some automated crawlers or bots may inflate impressions, meaning click-through rate (CTR) is approximate.
+
 == Privacy ==
 
 DearContentica is built with a strict privacy-first architecture:
@@ -65,7 +68,7 @@ DearContentica is built with a strict privacy-first architecture:
 * **No IP Addresses:** The visitor's IP address is never captured, inspected, logged, or hashed.
 * **No User Tracking:** We do not track user IDs, session cookies, browser user agents, or HTTP referrers.
 * **First-Party Storage:** All data remains exclusively on your own site's database. No data is sent to external servers or third-party APIs.
-* **Aggregated Clicks Only:** The click counting mechanism records only the daily aggregate count of clicks between a source post and a suggested post pair (`post_id`, `related_post_id`, `day`, `clicks`).
+* **Aggregated Clicks & Impressions Only:** The analytics mechanism records only anonymous daily aggregate counts of clicks and viewport impressions between a source post and a suggested post pair (`post_id`, `related_post_id`, `day`, `clicks`, `impressions`).
 
 == Screenshots ==
 
@@ -75,6 +78,12 @@ DearContentica is built with a strict privacy-first architecture:
 4. Click & suggestion analytics report with all-time and 30-day metrics under Tools > DearContentica Report.
 
 == Changelog ==
+
+= 1.2.0 =
+* Added anonymous viewport impression tracking using IntersectionObserver with fallback.
+* Added "Track impressions" toggle in Settings > DearContentica.
+* Added multi-row atomic impression recording route with dedicated filterable rate limiting.
+* Updated database schema to version 1.2.0 with dbDelta and automated upgrade migration.
 
 = 1.1.0 =
 * Added privacy-friendly suggestion click tracking table and REST route with rate limiting.

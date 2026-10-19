@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 if ( ! defined( 'DEARC_DB_VERSION' ) ) {
-	define( 'DEARC_DB_VERSION', '1.1.1' );
+	define( 'DEARC_DB_VERSION', '1.2.0' );
 }
 
 /**
@@ -41,7 +41,8 @@ function dearc_install_tables(): void {
 		post_id bigint(20) unsigned NOT NULL,
 		related_post_id bigint(20) unsigned NOT NULL,
 		day date NOT NULL,
-		clicks int(11) unsigned NOT NULL DEFAULT 1,
+		clicks int(10) unsigned NOT NULL DEFAULT 0,
+		impressions int(10) unsigned NOT NULL DEFAULT 0,
 		PRIMARY KEY  (post_id, related_post_id, day),
 		KEY day (day)
 	) {$charset_collate};";
@@ -60,12 +61,26 @@ function dearc_check_db_version(): void {
 	if ( version_compare( (string) $installed_version, DEARC_DB_VERSION, '<' ) ) {
 		dearc_install_tables();
 
+		global $wpdb;
+
 		if ( version_compare( (string) $installed_version, '1.1.1', '<' ) ) {
-			global $wpdb;
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Migration: drop MySQL automatic timestamp triggers on updated_at.
 			$alter_result = $wpdb->query( "ALTER TABLE {$wpdb->prefix}dearc_related MODIFY updated_at datetime NOT NULL" );
 			if ( false === $alter_result ) {
 				return;
+			}
+		}
+
+		if ( version_compare( (string) $installed_version, '1.2.0', '<' ) ) {
+			// Check if dbDelta added impressions column; if missing, add it via explicit ALTER.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$has_col = $wpdb->get_results( "SHOW COLUMNS FROM {$wpdb->prefix}dearc_clicks LIKE 'impressions'" );
+			if ( empty( $has_col ) ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$alter_imp = $wpdb->query( "ALTER TABLE {$wpdb->prefix}dearc_clicks ADD COLUMN impressions int(10) unsigned NOT NULL DEFAULT 0 AFTER clicks" );
+				if ( false === $alter_imp ) {
+					return;
+				}
 			}
 		}
 
@@ -89,14 +104,35 @@ function dearc_register_click_route(): void {
 			'permission_callback' => '__return_true',
 			'args'                => array(
 				'post_id'         => array(
-					'required'          => true,
+					'required'          => false,
 					'type'              => 'integer',
 					'sanitize_callback' => 'absint',
 				),
 				'related_post_id' => array(
-					'required'          => true,
+					'required'          => false,
 					'type'              => 'integer',
 					'sanitize_callback' => 'absint',
+				),
+			),
+		)
+	);
+
+	register_rest_route(
+		'dearcontentica/v1',
+		'/impression',
+		array(
+			'methods'             => WP_REST_Server::CREATABLE,
+			'callback'            => 'dearc_handle_impression_tracking',
+			'permission_callback' => '__return_true',
+			'args'                => array(
+				'post_id'     => array(
+					'required'          => false,
+					'type'              => 'integer',
+					'sanitize_callback' => 'absint',
+				),
+				'related_ids' => array(
+					'required' => false,
+					'type'     => 'array',
 				),
 			),
 		)
@@ -114,6 +150,33 @@ add_action( 'rest_api_init', 'dearc_register_click_route' );
 function dearc_handle_click_tracking( WP_REST_Request $request ): WP_REST_Response {
 	$post_id         = absint( $request->get_param( 'post_id' ) );
 	$related_post_id = absint( $request->get_param( 'related_post_id' ) );
+
+	if ( ! $post_id || ! $related_post_id ) {
+		$json = $request->get_json_params();
+		if ( ! empty( $json ) && is_array( $json ) ) {
+			if ( ! $post_id && isset( $json['post_id'] ) ) {
+				$post_id = absint( $json['post_id'] );
+			}
+			if ( ! $related_post_id && isset( $json['related_post_id'] ) ) {
+				$related_post_id = absint( $json['related_post_id'] );
+			}
+		}
+	}
+
+	if ( ! $post_id || ! $related_post_id ) {
+		$body = $request->get_body();
+		if ( ! empty( $body ) ) {
+			$decoded = json_decode( $body, true );
+			if ( is_array( $decoded ) ) {
+				if ( ! $post_id && isset( $decoded['post_id'] ) ) {
+					$post_id = absint( $decoded['post_id'] );
+				}
+				if ( ! $related_post_id && isset( $decoded['related_post_id'] ) ) {
+					$related_post_id = absint( $decoded['related_post_id'] );
+				}
+			}
+		}
+	}
 
 	if ( $post_id <= 0 || $related_post_id <= 0 || $post_id === $related_post_id ) {
 		return new WP_REST_Response( array( 'error' => 'invalid_ids' ), 400 );
@@ -170,16 +233,12 @@ function dearc_handle_click_tracking( WP_REST_Request $request ): WP_REST_Respon
 				$post_id
 			)
 		);
-		if ( ! $has_saved && $source_post->post_type === $related_post->post_type ) {
-			$is_valid_suggestion = true;
+		if ( ! self_or_parent_has_same_type( $has_saved, $source_post, $related_post ) ) {
+			return new WP_REST_Response( array( 'error' => 'not_a_suggestion' ), 400 );
 		}
 	}
 
-	if ( ! $is_valid_suggestion ) {
-		return new WP_REST_Response( array( 'error' => 'not_a_suggestion' ), 400 );
-	}
-
-	// 4. Increment today's counter atomically.
+	// 4. Increment today's counter atomically (only touches clicks).
 	$table_clicks = $wpdb->prefix . 'dearc_clicks';
 	$today        = current_time( 'Y-m-d', true );
 
@@ -187,8 +246,8 @@ function dearc_handle_click_tracking( WP_REST_Request $request ): WP_REST_Respon
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table write.
 	$wpdb->query(
 		$wpdb->prepare(
-			"INSERT INTO {$table_clicks} (post_id, related_post_id, day, clicks) 
-			VALUES (%d, %d, %s, 1) 
+			"INSERT INTO {$table_clicks} (post_id, related_post_id, day, clicks, impressions) 
+			VALUES (%d, %d, %s, 1, 0) 
 			ON DUPLICATE KEY UPDATE clicks = clicks + 1",
 			$post_id,
 			$related_post_id,
@@ -198,4 +257,188 @@ function dearc_handle_click_tracking( WP_REST_Request $request ): WP_REST_Respon
 	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 	return new WP_REST_Response( array( 'success' => true ), 200 );
+}
+
+/**
+ * Helper to check fallback validity for click tracking.
+ *
+ * @param bool    $has_saved    Whether source post has saved rows.
+ * @param WP_Post $source_post  Source post object.
+ * @param WP_Post $related_post Related post object.
+ * @return bool True if valid fallback suggestion.
+ */
+function self_or_parent_has_same_type( bool $has_saved, WP_Post $source_post, WP_Post $related_post ): bool {
+	if ( ! $has_saved && $source_post->post_type === $related_post->post_type ) {
+		return true;
+	}
+	return false;
+}
+
+/**
+ * Handle incoming impression tracking request.
+ * Strictly anonymous: does NOT read or store IP, cookies, user IDs, user agents, or referrers.
+ *
+ * @param WP_REST_Request $request Request object.
+ * @return WP_REST_Response Response object.
+ */
+function dearc_handle_impression_tracking( WP_REST_Request $request ): WP_REST_Response {
+	// 0. Setting check: if disabled, return 200 without reading or writing to database.
+	$settings = dearc_get_settings();
+	if ( empty( $settings['track_impressions'] ) ) {
+		return new WP_REST_Response( array( 'status' => 'disabled' ), 200 );
+	}
+
+	// 1. Separate rate limiting: default 1,200 per minute, filterable, independent from click limit.
+	$minute_bucket = (int) floor( time() / 60 );
+	$rate_key      = 'dearc_imp_rl_' . $minute_bucket;
+	$current_rate  = (int) get_transient( $rate_key );
+	$rate_limit    = (int) apply_filters( 'dearc_impression_rate_limit', 1200 );
+	if ( $current_rate >= $rate_limit ) {
+		return new WP_REST_Response( array( 'error' => 'rate_limited' ), 429 );
+	}
+	set_transient( $rate_key, $current_rate + 1, 60 );
+
+	// Parse parameters (supports both JSON body and parameters).
+	$post_id     = absint( $request->get_param( 'post_id' ) );
+	$related_ids = $request->get_param( 'related_ids' );
+
+	if ( ! $post_id || ! is_array( $related_ids ) ) {
+		$json = $request->get_json_params();
+		if ( ! empty( $json ) && is_array( $json ) ) {
+			if ( ! $post_id && isset( $json['post_id'] ) ) {
+				$post_id = absint( $json['post_id'] );
+			}
+			if ( ( ! is_array( $related_ids ) || empty( $related_ids ) ) && isset( $json['related_ids'] ) && is_array( $json['related_ids'] ) ) {
+				$related_ids = $json['related_ids'];
+			}
+		}
+	}
+
+	if ( ! $post_id || ! is_array( $related_ids ) ) {
+		$body = $request->get_body();
+		if ( ! empty( $body ) ) {
+			$decoded = json_decode( $body, true );
+			if ( is_array( $decoded ) ) {
+				if ( ! $post_id && isset( $decoded['post_id'] ) ) {
+					$post_id = absint( $decoded['post_id'] );
+				}
+				if ( ( ! is_array( $related_ids ) || empty( $related_ids ) ) && isset( $decoded['related_ids'] ) && is_array( $decoded['related_ids'] ) ) {
+					$related_ids = $decoded['related_ids'];
+				}
+			}
+		}
+	}
+
+	if ( $post_id <= 0 ) {
+		return new WP_REST_Response( array( 'error' => 'invalid_source_post' ), 400 );
+	}
+
+	// 2. Validate that source post is published and not password-protected.
+	$source_post = get_post( $post_id );
+	if ( ! $source_post || 'publish' !== $source_post->post_status || ! empty( $source_post->post_password ) ) {
+		return new WP_REST_Response( array( 'error' => 'invalid_source_post' ), 400 );
+	}
+
+	if ( empty( $related_ids ) || ! is_array( $related_ids ) ) {
+		return new WP_REST_Response( array( 'recorded' => 0 ), 200 );
+	}
+
+	// Sanitize and cap at 12 IDs.
+	$clean_ids = array();
+	foreach ( $related_ids as $rid ) {
+		$rid = absint( $rid );
+		if ( $rid > 0 && $rid !== $post_id && ! in_array( $rid, $clean_ids, true ) ) {
+			$clean_ids[] = $rid;
+		}
+	}
+
+	if ( empty( $clean_ids ) ) {
+		return new WP_REST_Response( array( 'recorded' => 0 ), 200 );
+	}
+
+	if ( count( $clean_ids ) > 12 ) {
+		$clean_ids = array_slice( $clean_ids, 0, 12 );
+	}
+
+	// 3. Verify that every related_id is a CURRENT saved suggestion for it (silently ignore invalid IDs).
+	global $wpdb;
+	$table_related = $wpdb->prefix . 'dearc_related';
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table lookup.
+	$saved_ids            = $wpdb->get_col(
+		$wpdb->prepare(
+			"SELECT related_post_id FROM {$table_related} WHERE post_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$post_id
+		)
+	);
+	$valid_suggestion_ids = is_array( $saved_ids ) ? array_map( 'intval', $saved_ids ) : array();
+
+	// Include hand-picked suggestions.
+	$hand_picked = get_post_meta( $post_id, '_dearc_hand_picked', true );
+	if ( is_array( $hand_picked ) ) {
+		foreach ( $hand_picked as $h_id ) {
+			$h_id = absint( $h_id );
+			if ( $h_id > 0 && ! in_array( $h_id, $valid_suggestion_ids, true ) ) {
+				$valid_suggestion_ids[] = $h_id;
+			}
+		}
+	}
+
+	// Include fallback if post has no saved rows.
+	if ( empty( $saved_ids ) ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$fallback_ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND post_status = 'publish' AND post_password = '' AND ID != %d LIMIT 12",
+				$source_post->post_type,
+				$post_id
+			)
+		);
+		if ( ! empty( $fallback_ids ) ) {
+			$valid_suggestion_ids = array_unique( array_merge( $valid_suggestion_ids, array_map( 'intval', $fallback_ids ) ) );
+		}
+	}
+
+	$valid_ids = array();
+	foreach ( $clean_ids as $cid ) {
+		if ( in_array( $cid, $valid_suggestion_ids, true ) ) {
+			$r_post = get_post( $cid );
+			if ( $r_post && 'publish' === $r_post->post_status && empty( $r_post->post_password ) ) {
+				$valid_ids[] = $cid;
+			}
+		}
+	}
+
+	if ( empty( $valid_ids ) ) {
+		return new WP_REST_Response( array( 'recorded' => 0 ), 200 );
+	}
+
+	// 4. Multi-row atomic INSERT ... ON DUPLICATE KEY UPDATE impressions = impressions + 1 (never touches clicks).
+	$table_clicks = $wpdb->prefix . 'dearc_clicks';
+	$today        = current_time( 'Y-m-d', true );
+
+	$placeholders = array();
+	$values       = array();
+
+	foreach ( $valid_ids as $rel_id ) {
+		$placeholders[] = '(%d, %d, %s, 0, 1)';
+		$values[]       = $post_id;
+		$values[]       = $rel_id;
+		$values[]       = $today;
+	}
+
+	$query_placeholders = implode( ', ', $placeholders );
+	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+	$sql = $wpdb->prepare(
+		"INSERT INTO {$table_clicks} (post_id, related_post_id, day, clicks, impressions) 
+		VALUES {$query_placeholders} 
+		ON DUPLICATE KEY UPDATE impressions = impressions + 1",
+		$values
+	);
+	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+	$wpdb->query( $sql );
+
+	return new WP_REST_Response( array( 'recorded' => count( $valid_ids ) ), 200 );
 }

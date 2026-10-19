@@ -19,6 +19,7 @@ function dearc_get_settings(): array {
 		'suggestion_count'    => 4,
 		'enabled_post_types'  => array( 'post' ),
 		'auto_placement'      => 1,
+		'track_impressions'   => 1,
 		'heading_text'        => __( 'Read next', 'dearcontentica' ),
 		'excluded_categories' => array(),
 		'excluded_post_ids'   => array(),
@@ -35,6 +36,7 @@ function dearc_get_settings(): array {
 	$merged['suggestion_count']    = max( 1, min( 12, (int) $merged['suggestion_count'] ) );
 	$merged['enabled_post_types']  = is_array( $merged['enabled_post_types'] ) ? array_values( array_unique( $merged['enabled_post_types'] ) ) : array( 'post' );
 	$merged['auto_placement']      = ! empty( $merged['auto_placement'] ) ? 1 : 0;
+	$merged['track_impressions']   = ! empty( $merged['track_impressions'] ) ? 1 : 0;
 	$merged['heading_text']        = ! empty( $merged['heading_text'] ) ? (string) $merged['heading_text'] : __( 'Read next', 'dearcontentica' );
 	$merged['excluded_categories'] = is_array( $merged['excluded_categories'] ) ? array_map( 'absint', $merged['excluded_categories'] ) : array();
 	$merged['excluded_post_ids']   = is_array( $merged['excluded_post_ids'] ) ? array_map( 'absint', $merged['excluded_post_ids'] ) : array();
@@ -58,6 +60,7 @@ function dearc_register_settings(): void {
 				'suggestion_count'    => 4,
 				'enabled_post_types'  => array( 'post' ),
 				'auto_placement'      => 1,
+				'track_impressions'   => 1,
 				'heading_text'        => __( 'Read next', 'dearcontentica' ),
 				'excluded_categories' => array(),
 				'excluded_post_ids'   => array(),
@@ -92,6 +95,14 @@ function dearc_register_settings(): void {
 		'dearc_auto_placement',
 		__( 'Automatic placement', 'dearcontentica' ),
 		'dearc_render_auto_placement_field',
+		'dearcontentica',
+		'dearc_main_section'
+	);
+
+	add_settings_field(
+		'dearc_track_impressions',
+		__( 'Track impressions', 'dearcontentica' ),
+		'dearc_render_track_impressions_field',
 		'dearcontentica',
 		'dearc_main_section'
 	);
@@ -150,7 +161,10 @@ function dearc_sanitize_settings( $input ): array {
 	// 3. Auto placement.
 	$sanitized['auto_placement'] = ! empty( $input['auto_placement'] ) ? 1 : 0;
 
-	// 4. Heading text.
+	// 4. Track impressions.
+	$sanitized['track_impressions'] = ! empty( $input['track_impressions'] ) ? 1 : 0;
+
+	// 5. Heading text.
 	$heading                   = isset( $input['heading_text'] ) ? sanitize_text_field( wp_unslash( $input['heading_text'] ) ) : '';
 	$sanitized['heading_text'] = '' !== $heading ? $heading : __( 'Read next', 'dearcontentica' );
 
@@ -334,3 +348,20 @@ function dearc_render_excluded_post_ids_field(): void {
 	<p class="description"><?php echo esc_html__( 'Comma-separated post IDs to exclude from suggestions and fallback.', 'dearcontentica' ); ?></p>
 	<?php
 }
+
+/**
+ * Renders the track impressions setting field.
+ *
+ * @return void
+ */
+function dearc_render_track_impressions_field(): void {
+	$settings = dearc_get_settings();
+	?>
+	<label>
+		<input type="checkbox" name="dearc_settings[track_impressions]" id="dearc_track_impressions" value="1" <?php checked( 1, $settings['track_impressions'] ); ?> />
+		<?php echo esc_html__( 'Record anonymous daily suggestion views when the suggestions box enters the viewport.', 'dearcontentica' ); ?>
+	</label>
+	<p class="description"><?php echo esc_html__( 'Collects zero personal data. Disable to turn off impression beacons and queries completely.', 'dearcontentica' ); ?></p>
+	<?php
+}
+
