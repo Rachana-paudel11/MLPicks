@@ -75,7 +75,7 @@ DearContentica is built with a strict privacy-first architecture:
 1. Front-end "Read next" responsive recommendation box.
 2. Plugin settings page under Settings > DearContentica.
 3. Hand-picked suggestions meta box on the post editor screen.
-4. Click & suggestion analytics report with all-time and 30-day metrics under Tools > DearContentica Report.
+4. Click, impression & CTR analytics report with 30-day top pairs, weak suggestions, and unrecommended posts under Tools > DearContentica Report.
 
 == Changelog ==
 
@@ -83,6 +83,7 @@ DearContentica is built with a strict privacy-first architecture:
 * Added anonymous viewport impression tracking using IntersectionObserver with fallback.
 * Added "Track impressions" toggle in Settings > DearContentica.
 * Added multi-row atomic impression recording route with dedicated filterable rate limiting.
+* Enhanced admin analytics report with Impressions, CTR, 30-day matching windows, and a "Most shown, never clicked" weak suggestions table.
 * Updated database schema to version 1.2.0 with dbDelta and automated upgrade migration.
 
 = 1.1.0 =
