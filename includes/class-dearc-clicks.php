@@ -389,7 +389,7 @@ function dearc_handle_impression_tracking( WP_REST_Request $request ): WP_REST_R
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$fallback_ids = $wpdb->get_col(
 			$wpdb->prepare(
-				"SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND post_status = 'publish' AND post_password = '' AND ID != %d LIMIT 12",
+				"SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND post_status = 'publish' AND post_password = '' AND ID != %d ORDER BY post_date DESC LIMIT 12",
 				$source_post->post_type,
 				$post_id
 			)
