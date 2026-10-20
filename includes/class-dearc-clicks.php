@@ -199,7 +199,7 @@ function dearc_handle_click_tracking( WP_REST_Request $request ): WP_REST_Respon
 		return new WP_REST_Response( array( 'error' => 'invalid_source_post' ), 400 );
 	}
 
-	if ( ! $related_post || 'publish' !== $related_post->post_status || ! empty( $related_post->post_password ) ) {
+	if ( ! $related_post || ! dearc_is_suggestable_post( $related_post ) ) {
 		return new WP_REST_Response( array( 'error' => 'invalid_related_post' ), 400 );
 	}
 
@@ -268,7 +268,7 @@ function dearc_handle_click_tracking( WP_REST_Request $request ): WP_REST_Respon
  * @return bool True if valid fallback suggestion.
  */
 function dearc_self_or_parent_has_same_type( bool $has_saved, WP_Post $source_post, WP_Post $related_post ): bool {
-	if ( ! $has_saved && $source_post->post_type === $related_post->post_type ) {
+	if ( ! $has_saved && $source_post->post_type === $related_post->post_type && dearc_is_suggestable_post( $related_post ) ) {
 		return true;
 	}
 	return false;
@@ -371,14 +371,22 @@ function dearc_handle_impression_tracking( WP_REST_Request $request ): WP_REST_R
 			$post_id
 		)
 	);
-	$valid_suggestion_ids = is_array( $saved_ids ) ? array_map( 'intval', $saved_ids ) : array();
+	$valid_suggestion_ids = array();
+	if ( is_array( $saved_ids ) ) {
+		foreach ( $saved_ids as $sid ) {
+			$sid = absint( $sid );
+			if ( $sid > 0 && dearc_is_suggestable_post( $sid ) ) {
+				$valid_suggestion_ids[] = $sid;
+			}
+		}
+	}
 
 	// Include hand-picked suggestions.
 	$hand_picked = get_post_meta( $post_id, '_dearc_hand_picked', true );
 	if ( is_array( $hand_picked ) ) {
 		foreach ( $hand_picked as $h_id ) {
 			$h_id = absint( $h_id );
-			if ( $h_id > 0 && ! in_array( $h_id, $valid_suggestion_ids, true ) ) {
+			if ( $h_id > 0 && dearc_is_suggestable_post( $h_id ) && ! in_array( $h_id, $valid_suggestion_ids, true ) ) {
 				$valid_suggestion_ids[] = $h_id;
 			}
 		}
@@ -419,7 +427,12 @@ function dearc_handle_impression_tracking( WP_REST_Request $request ): WP_REST_R
 
 		$fb_query = new WP_Query( $fb_args );
 		if ( ! empty( $fb_query->posts ) ) {
-			$valid_suggestion_ids = array_unique( array_merge( $valid_suggestion_ids, array_map( 'intval', $fb_query->posts ) ) );
+			foreach ( $fb_query->posts as $fbid ) {
+				$fbid = absint( $fbid );
+				if ( $fbid > 0 && dearc_is_suggestable_post( $fbid ) && ! in_array( $fbid, $valid_suggestion_ids, true ) ) {
+					$valid_suggestion_ids[] = $fbid;
+				}
+			}
 		}
 	}
 
@@ -427,7 +440,7 @@ function dearc_handle_impression_tracking( WP_REST_Request $request ): WP_REST_R
 	foreach ( $clean_ids as $cid ) {
 		if ( in_array( $cid, $valid_suggestion_ids, true ) ) {
 			$r_post = get_post( $cid );
-			if ( $r_post && 'publish' === $r_post->post_status && empty( $r_post->post_password ) ) {
+			if ( $r_post && dearc_is_suggestable_post( $r_post ) ) {
 				$valid_ids[] = $cid;
 			}
 		}

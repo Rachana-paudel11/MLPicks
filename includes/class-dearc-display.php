@@ -139,7 +139,7 @@ class DearC_Display {
 				}
 
 				$h_post = get_post( $h_id );
-				if ( ! $h_post || 'publish' !== $h_post->post_status || ! empty( $h_post->post_password ) ) {
+				if ( ! $h_post || ! dearc_is_suggestable_post( $h_post ) ) {
 					continue;
 				}
 
@@ -175,6 +175,7 @@ class DearC_Display {
 				WHERE r.post_id = %d 
 				AND p.post_status = 'publish' 
 				AND p.post_password = '' 
+				AND TRIM(REPLACE(p.post_title, '\xc2\xa0', '')) != ''
 				AND r.related_post_id NOT IN ($placeholders) 
 				ORDER BY r.score DESC 
 				LIMIT %d",
@@ -188,6 +189,10 @@ class DearC_Display {
 				foreach ( $auto_candidates as $cand_id ) {
 					$cand_id = (int) $cand_id;
 					if ( in_array( $cand_id, $chosen_ids, true ) || in_array( $cand_id, $excluded_pids, true ) ) {
+						continue;
+					}
+
+					if ( ! dearc_is_suggestable_post( $cand_id ) ) {
 						continue;
 					}
 
@@ -241,6 +246,9 @@ class DearC_Display {
 				if ( ! empty( $fallback_query->posts ) ) {
 					foreach ( $fallback_query->posts as $f_id ) {
 						$f_id = (int) $f_id;
+						if ( ! dearc_is_suggestable_post( $f_id ) ) {
+							continue;
+						}
 						if ( ! in_array( $f_id, $chosen_ids, true ) ) {
 							$chosen_ids[] = $f_id;
 						}
@@ -272,7 +280,10 @@ class DearC_Display {
 		}
 
 		foreach ( $chosen_ids as $rel_id ) {
-			$rel_id    = (int) $rel_id;
+			$rel_id = (int) $rel_id;
+			if ( ! dearc_is_suggestable_post( $rel_id ) ) {
+				continue;
+			}
 			$title     = get_the_title( $rel_id );
 			$permalink = get_permalink( $rel_id );
 

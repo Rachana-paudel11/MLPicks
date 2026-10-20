@@ -191,6 +191,10 @@ class DearC_Matcher {
 				continue;
 			}
 
+			if ( ! dearc_is_suggestable_post( (int) $cid ) ) {
+				continue;
+			}
+
 			// Skip candidate if normalized title equals source post title.
 			$cand_title      = (string) ( $post_records[ $cid ]->post_title ?? '' );
 			$cand_norm_title = trim( mb_strtolower( $cand_title, 'UTF-8' ) );
@@ -392,7 +396,15 @@ class DearC_Matcher {
 			}
 		}
 
-		return array_slice( array_unique( $candidate_ids ), 0, 200 );
+		$unique_candidate_ids = array_unique( $candidate_ids );
+		$suggestable_ids      = array();
+		foreach ( $unique_candidate_ids as $cid ) {
+			if ( dearc_is_suggestable_post( (int) $cid ) ) {
+				$suggestable_ids[] = (int) $cid;
+			}
+		}
+
+		return array_slice( $suggestable_ids, 0, 200 );
 	}
 
 	/**

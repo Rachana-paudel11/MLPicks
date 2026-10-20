@@ -45,6 +45,58 @@ function dearc_get_settings(): array {
 }
 
 /**
+ * Retrieve enabled post types from settings.
+ *
+ * @return string[] Array of enabled post type names.
+ */
+function dearc_get_enabled_post_types(): array {
+	$settings   = dearc_get_settings();
+	$configured = ! empty( $settings['enabled_post_types'] ) ? $settings['enabled_post_types'] : array( 'post' );
+	$post_types = apply_filters( 'dearc_post_types', $configured );
+	return is_array( $post_types ) ? array_values( array_unique( array_map( 'sanitize_key', $post_types ) ) ) : array( 'post' );
+}
+
+/**
+ * Check if a post is eligible to be suggested as related content.
+ *
+ * Eligible posts must be:
+ * - A valid WP_Post instance (or valid post ID representing one).
+ * - Status 'publish'.
+ * - Not password-protected.
+ * - An enabled post type.
+ * - Non-empty title after trimming whitespace (including non-breaking spaces and zero-width characters).
+ *
+ * @param WP_Post|int $post Post object or post ID.
+ * @return bool True if the post is suggestable.
+ */
+function dearc_is_suggestable_post( $post ): bool {
+	if ( is_int( $post ) || is_numeric( $post ) ) {
+		$post = get_post( (int) $post );
+	}
+
+	if ( ! ( $post instanceof WP_Post ) ) {
+		return false;
+	}
+
+	if ( 'publish' !== $post->post_status || ! empty( $post->post_password ) ) {
+		return false;
+	}
+
+	$enabled_types = dearc_get_enabled_post_types();
+	if ( ! in_array( $post->post_type, $enabled_types, true ) ) {
+		return false;
+	}
+
+	$title = (string) $post->post_title;
+	// Decode HTML entities (e.g. &nbsp;).
+	$decoded = html_entity_decode( $title, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	// Strip all Unicode spaces (including NBSP \u00A0), controls, and zero-width spaces.
+	$stripped = preg_replace( '/[\p{Z}\p{C}\s]+/u', '', $decoded );
+
+	return '' !== (string) $stripped;
+}
+
+/**
  * Register DearContentica settings and fields via Settings API.
  *
  * @return void

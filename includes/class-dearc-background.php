@@ -9,16 +9,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 
-/**
- * Returns enabled post types for related content matching.
- *
- * @return string[] Array of post type slugs.
- */
-function dearc_get_enabled_post_types(): array {
-	$settings   = function_exists( 'dearc_get_settings' ) ? dearc_get_settings() : array();
-	$configured = ! empty( $settings['enabled_post_types'] ) ? $settings['enabled_post_types'] : array( 'post' );
-	$post_types = apply_filters( 'dearc_post_types', $configured );
-	return is_array( $post_types ) ? array_values( array_unique( array_map( 'sanitize_key', $post_types ) ) ) : array( 'post' );
+if ( ! function_exists( 'dearc_get_enabled_post_types' ) ) {
+	/**
+	 * Returns enabled post types for related content matching.
+	 *
+	 * @return string[] Array of post type slugs.
+	 */
+	function dearc_get_enabled_post_types(): array {
+		$settings   = function_exists( 'dearc_get_settings' ) ? dearc_get_settings() : array();
+		$configured = ! empty( $settings['enabled_post_types'] ) ? $settings['enabled_post_types'] : array( 'post' );
+		$post_types = apply_filters( 'dearc_post_types', $configured );
+		return is_array( $post_types ) ? array_values( array_unique( array_map( 'sanitize_key', $post_types ) ) ) : array( 'post' );
+	}
 }
 
 /**
