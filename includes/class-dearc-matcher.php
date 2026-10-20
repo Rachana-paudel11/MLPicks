@@ -62,34 +62,103 @@ class DearC_Matcher {
 		$source_record = $post_records[ $post_id ];
 
 		// 3. Collect terms for source post and candidates.
-		$taxonomies          = get_object_taxonomies( $post_type, 'names' );
-		$source_terms        = wp_get_object_terms( $post_id, $taxonomies, array( 'fields' => 'ids' ) );
-		$source_term_set     = array_flip( is_array( $source_terms ) ? array_map( 'intval', $source_terms ) : array() );
+		$taxonomies   = get_object_taxonomies( $post_type, 'names' );
+		$source_terms = wp_get_object_terms( $post_id, $taxonomies, array( 'fields' => 'all' ) );
+		$source_terms = is_array( $source_terms ) ? $source_terms : array();
+
+		$post_type_counts = wp_count_posts( $post_type );
+		$total_published  = isset( $post_type_counts->publish ) ? (int) $post_type_counts->publish : 0;
+		if ( $total_published < 1 ) {
+			$total_published = 1;
+		}
+
+		$source_term_rarities = array();
+		foreach ( $source_terms as $st ) {
+			$tid   = (int) $st->term_id;
+			$count = max( 1, (int) $st->count );
+			// Rarity formula: max(0.0, ln( (N_total - count + 0.5) / (count + 0.5) )).
+			$rarity                       = max( 0.0, log( ( (float) $total_published - (float) $count + 0.5 ) / ( (float) $count + 0.5 ) ) );
+			$source_term_rarities[ $tid ] = $rarity;
+		}
+
 		$candidate_term_sets = $this->fetch_candidate_term_sets( $candidate_ids, $taxonomies );
 
 		// 4. Tokenize texts with Unicode and CJK bigram support.
-		$tokenized_docs = array();
+		$all_tokenized = array();
 		foreach ( $candidate_ids as $cid ) {
 			if ( isset( $post_records[ $cid ] ) ) {
-				$tokenized_docs[ $cid ] = $this->tokenize_post( $post_records[ $cid ] );
+				$all_tokenized[ $cid ] = $this->tokenize_post( $post_records[ $cid ] );
+			}
+		}
+		$source_tokens             = $this->tokenize_post( $source_record );
+		$all_tokenized[ $post_id ] = $source_tokens;
+
+		// 5. Document frequency (DF) across candidate pool plus source post.
+		$corpus_size = count( $all_tokenized );
+		$doc_freq    = array();
+		foreach ( $all_tokenized as $tokens ) {
+			$unique_tokens = array_unique( $tokens );
+			foreach ( $unique_tokens as $token ) {
+				$doc_freq[ $token ] = ( $doc_freq[ $token ] ?? 0 ) + 1;
 			}
 		}
 
-		$source_tokens = $this->tokenize_post( $source_record );
+		// Smoothed IDF: ln(1 + N / df).
+		$idf = array();
+		foreach ( $doc_freq as $token => $freq ) {
+			$idf[ $token ] = log( 1.0 + ( (float) $corpus_size / (float) $freq ) );
+		}
 
-		// 5. Corpus-level stopword filtering (> 40% candidate occurrence).
-		$filtered_candidate_tokens = $this->filter_corpus_stopwords( $tokenized_docs, $source_tokens );
-		$filtered_source_tokens    = $filtered_candidate_tokens['__source__'] ?? array();
-		unset( $filtered_candidate_tokens['__source__'] );
+		// Precompute TF-IDF vectors and Euclidean magnitudes.
+		$tfidf_vectors = array();
+		$magnitudes    = array();
+		foreach ( $all_tokenized as $doc_id => $tokens ) {
+			if ( empty( $tokens ) ) {
+				$tfidf_vectors[ $doc_id ] = array();
+				$magnitudes[ $doc_id ]    = 0.0;
+				continue;
+			}
+
+			$counts = array_count_values( $tokens );
+			$vec    = array();
+			$sum_sq = 0.0;
+			foreach ( $counts as $token => $tf ) {
+				$w             = (float) $tf * ( $idf[ $token ] ?? 0.0 );
+				$vec[ $token ] = $w;
+				$sum_sq       += $w * $w;
+			}
+			$tfidf_vectors[ $doc_id ] = $vec;
+			$magnitudes[ $doc_id ]    = sqrt( $sum_sq );
+		}
+
+		$source_vec = $tfidf_vectors[ $post_id ] ?? array();
+		$source_mag = $magnitudes[ $post_id ] ?? 0.0;
 
 		// 6. Calculate weighted scores.
 		/**
-		 * Filter weights for scoring components.
+		 * Filter weights and thresholds for scoring components.
 		 */
-		$term_weight      = (float) apply_filters( 'dearc_matcher_term_weight', 3.0, $post_id );
 		$text_weight      = (float) apply_filters( 'dearc_matcher_text_weight', 2.0, $post_id );
 		$freshness_weight = (float) apply_filters( 'dearc_matcher_freshness_weight', 0.15, $post_id );
 		$freshness_weight = min( 0.15, max( 0.0, $freshness_weight ) );
+
+		/**
+		 * Filter the maximum score contribution from shared taxonomy terms.
+		 *
+		 * @param float $taxonomy_cap Maximum taxonomy score contribution. Default 2.0.
+		 * @param int   $post_id      Source post ID.
+		 */
+		$taxonomy_cap = (float) apply_filters( 'dearc_matcher_taxonomy_cap', 2.0, $post_id );
+
+		/**
+		 * Filter the minimum relevance threshold (taxonomy + text score before freshness).
+		 *
+		 * Candidates with relevance strictly below this threshold are dropped.
+		 *
+		 * @param float $min_relevance Minimum relevance score. Default 0.05.
+		 * @param int   $post_id       Source post ID.
+		 */
+		$min_relevance = (float) apply_filters( 'dearc_matcher_min_relevance', 0.05, $post_id );
 
 		/**
 		 * Filter whether to allow suggestions with duplicate titles.
@@ -114,37 +183,50 @@ class DearC_Matcher {
 				continue;
 			}
 
-			// (A) Shared taxonomy terms.
-			$shared_terms = 0;
-			if ( ! empty( $candidate_term_sets[ $cid ] ) && ! empty( $source_term_set ) ) {
+			// (A) Shared taxonomy terms weighted by rarity.
+			$raw_tax_score = 0.0;
+			if ( ! empty( $candidate_term_sets[ $cid ] ) && ! empty( $source_term_rarities ) ) {
 				foreach ( $candidate_term_sets[ $cid ] as $tid => $dummy ) {
-					if ( isset( $source_term_set[ $tid ] ) ) {
-						++$shared_terms;
+					if ( isset( $source_term_rarities[ $tid ] ) ) {
+						$raw_tax_score += $source_term_rarities[ $tid ];
 					}
 				}
 			}
-			$term_score = $shared_terms * $term_weight;
+			$term_score = min( $taxonomy_cap, $raw_tax_score );
 
-			// (B) Text similarity.
-			$cand_tokens = $filtered_candidate_tokens[ $cid ] ?? array();
-			$text_sim    = $this->calculate_text_similarity( $filtered_source_tokens, $cand_tokens );
-			$text_score  = $text_sim * $text_weight;
+			// (B) Text similarity: TF-IDF cosine.
+			$cand_vec = $tfidf_vectors[ $cid ] ?? array();
+			$cand_mag = $magnitudes[ $cid ] ?? 0.0;
 
-			$base_score = $term_score + $text_score;
+			$text_sim = 0.0;
+			if ( $source_mag > 0.0 && $cand_mag > 0.0 && ! empty( $source_vec ) && ! empty( $cand_vec ) ) {
+				$dot_product = 0.0;
+				foreach ( $source_vec as $token => $w ) {
+					if ( isset( $cand_vec[ $token ] ) ) {
+						$dot_product += $w * $cand_vec[ $token ];
+					}
+				}
+				if ( $dot_product > 0.0 ) {
+					$text_sim = (float) ( $dot_product / ( $source_mag * $cand_mag ) );
+				}
+			}
+			$text_score = $text_sim * $text_weight;
 
-			// Drop candidates with zero taxonomy overlap AND zero text overlap.
-			if ( $base_score <= 0.0 ) {
+			$relevance = $term_score + $text_score;
+
+			// Drop candidates whose relevance is below minimum threshold.
+			if ( $relevance < $min_relevance ) {
 				continue;
 			}
 
-			// (C) Freshness bonus: tie-breaker only (max 0.15), applied only when base_score > 0.
+			// (C) Freshness bonus: tie-breaker only (max 0.15), applied only when relevance > 0.
 			$cand_time       = strtotime( $post_records[ $cid ]->post_date_gmt );
 			$age_seconds     = max( 0, time() - (int) $cand_time );
 			$age_days        = $age_seconds / DAY_IN_SECONDS;
 			$freshness_score = $freshness_weight / ( 1.0 + ( $age_days / 180.0 ) );
 
 			// Total score.
-			$total_score    = round( $base_score + $freshness_score, 4 );
+			$total_score    = round( $relevance + $freshness_score, 4 );
 			$scores[ $cid ] = $total_score;
 		}
 
