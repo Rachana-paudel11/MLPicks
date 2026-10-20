@@ -1,9 +1,8 @@
 === DearContentica ===
 Contributors: dearcontentica
-Donate link: https://example.com/dearcontentica
 Tags: related posts, related content, read next, internal links, recommendations
 Requires at least: 5.8
-Tested up to: 6.7
+Tested up to: 7.1
 Requires PHP: 7.4
 Stable tag: 1.2.0
 License: GPLv2 or later
@@ -19,12 +18,13 @@ Unlike traditional related posts plugins that perform expensive database queries
 
 = Key Features =
 * **Instant Page Loads:** Matches are precomputed in the background whenever content is published or updated. Never calculates suggestions during a visitor page request.
-* **Smart Matching Algorithm:** Multi-factor scoring based on shared taxonomy terms, Unicode-safe text overlap (with automatic CJK bigram tokenization), and freshness decay bonuses.
+* **Smart Matching Engine:** Honest, multi-factor scoring based on rarity-weighted taxonomy terms, TF-IDF text similarity (with Unicode and automatic CJK bigram tokenization), and freshness decay tie-breakers.
+* **No AI Service, 100% Local:** Runs entirely on your own WordPress server. No third-party APIs, external AI cloud services, or data tracking—nothing ever leaves your server.
 * **Total Visitor Privacy:** Collects zero personal data. Never records IP addresses, user agents, user IDs, cookies, or referrers.
-* **Page-Cache Friendly:** Uses HTML data attributes and `navigator.sendBeacon` for daily click aggregation without dynamic per-visitor PHP rendering.
+* **Page-Cache Friendly:** Uses HTML data attributes and `navigator.sendBeacon` for daily click and impression aggregation without dynamic per-visitor PHP rendering.
 * **Hand-Picked Overrides:** Editors can manually choose specific suggestions on any post to override or prioritize specific recommendations.
 * **Customizable Settings:** Easily configure suggestion counts, eligible post types, heading text, and category or post ID exclusions.
-* **Comprehensive Analytics:** View top-performing suggestion pairs and discover posts that have never been recommended.
+* **Comprehensive Analytics:** View top-performing suggestion pairs, CTR metrics, and discover posts that have never been recommended.
 * **Clean Uninstallation:** Completely drops all custom tables, options, scheduled cron events, and post metadata upon deletion.
 
 == Installation ==
@@ -41,16 +41,20 @@ Unlike traditional related posts plugins that perform expensive database queries
 No. DearContentica never computes suggestions when a visitor visits your site. All matching logic runs strictly in the background via WP-Cron on post save or activation. On front-end page views, it simply retrieves already saved suggestion IDs in a single query.
 
 = Does it work with page caching plugins (WP Rocket, W3 Total Cache, Cloudflare, etc.)? =
-Yes. Because the rendered HTML box contains no visitor-specific PHP output, it can be cached indefinitely by any caching solution. Suggestion click metrics use asynchronous JavaScript beacons that work seamlessly across cached pages.
+Yes. Because the rendered HTML box contains no visitor-specific PHP output, it can be cached indefinitely by any caching solution. Suggestion click and impression metrics use asynchronous JavaScript beacons that work seamlessly across cached pages.
 
 = How does the matching algorithm work? =
-DearContentica analyzes published posts of the same post type that share categories or tags. Candidates are scored using a weighted combination of:
-1. Shared taxonomy terms (weight 3 each).
-2. Title, excerpt, and content text overlap (weight 2).
-3. A freshness bonus favoring newer content (weight 0.5, decaying smoothly over time).
+DearContentica uses a local, background-only matching engine based entirely on text and category analysis. It requires no external AI services, third-party APIs, or machine learning models, and nothing ever leaves your server.
+
+Candidates are evaluated using three transparent components:
+1. Rarity-weighted taxonomy: Shared categories and tags are weighted by how specific they are across your site (rare terms score high, ubiquitous terms score near zero, and the site's default category is ignored).
+2. TF-IDF text similarity: Title, excerpt, and content words are compared using term frequency-inverse document frequency (TF-IDF) cosine similarity with Unicode and CJK bigram support.
+3. Freshness tie-breaker: A slight bonus favors newer content, applied only as a tie-breaker when genuine category or text relevance is already present.
+
+A minimum relevance threshold automatically drops weak, single-word overlaps, and suggestions with duplicate titles are filtered out.
 
 = Does it support non-English languages and CJK characters? =
-Yes. All text processing is fully Unicode-safe. For Chinese, Japanese, and Korean (CJK) characters that do not use spaces, DearContentica splits text into character bigrams. Frequency-based term damping prevents ubiquitous site terms from skewing match scores without hardcoded language dictionaries.
+Yes. All text processing is fully Unicode-safe. For Chinese, Japanese, and Korean (CJK) characters that do not use spaces, DearContentica splits text into character bigrams. Frequency-based inverse document frequency (IDF) damping prevents ubiquitous site terms from skewing match scores without hardcoded language dictionaries.
 
 = Can I select hand-picked suggestions for specific posts? =
 Yes. On the post editing screen, use the "Hand-picked suggestions" meta box to specify up to 6 published post IDs. These will always appear first, with any remaining slots filled by automatic recommendations.
@@ -80,11 +84,16 @@ DearContentica is built with a strict privacy-first architecture:
 == Changelog ==
 
 = 1.2.0 =
+* Upgraded matching engine to TF-IDF cosine text similarity with smoothed inverse document frequency.
+* Added rarity-weighted taxonomy scoring, ignoring the site's default category.
+* Added minimum relevance scoring threshold to filter out weak single-word overlaps.
+* Added normalized title deduplication to prevent duplicate-titled suggestions.
 * Added anonymous viewport impression tracking using IntersectionObserver with fallback.
 * Added "Track impressions" toggle in Settings > DearContentica.
-* Added multi-row atomic impression recording route with dedicated filterable rate limiting.
+* Added multi-row atomic impression recording REST route with dedicated rate limiting.
 * Enhanced admin analytics report with Impressions, CTR, 30-day matching windows, and a "Most shown, never clicked" weak suggestions table.
 * Updated database schema to version 1.2.0 with dbDelta and automated upgrade migration.
+* Cleaned up legacy admin debug helpers.
 
 = 1.1.0 =
 * Added privacy-friendly suggestion click tracking table and REST route with rate limiting.

@@ -233,7 +233,7 @@ function dearc_handle_click_tracking( WP_REST_Request $request ): WP_REST_Respon
 				$post_id
 			)
 		);
-		if ( ! self_or_parent_has_same_type( $has_saved, $source_post, $related_post ) ) {
+		if ( ! dearc_self_or_parent_has_same_type( $has_saved, $source_post, $related_post ) ) {
 			return new WP_REST_Response( array( 'error' => 'not_a_suggestion' ), 400 );
 		}
 	}
@@ -267,7 +267,7 @@ function dearc_handle_click_tracking( WP_REST_Request $request ): WP_REST_Respon
  * @param WP_Post $related_post Related post object.
  * @return bool True if valid fallback suggestion.
  */
-function self_or_parent_has_same_type( bool $has_saved, WP_Post $source_post, WP_Post $related_post ): bool {
+function dearc_self_or_parent_has_same_type( bool $has_saved, WP_Post $source_post, WP_Post $related_post ): bool {
 	if ( ! $has_saved && $source_post->post_type === $related_post->post_type ) {
 		return true;
 	}

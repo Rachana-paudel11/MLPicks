@@ -1,7 +1,6 @@
 <?php
 /**
  * Plugin Name:       DearContentica
- * Plugin URI:        https://example.com/dearcontentica
  * Description:       Related content manager for WordPress.
  * Version:           1.2.0
  * Requires at least: 5.8

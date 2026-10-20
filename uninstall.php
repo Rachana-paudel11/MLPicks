@@ -23,6 +23,8 @@ if ( is_multisite() ) {
 		wp_clear_scheduled_hook( 'dearc_process_backfill_batch' );
 		wp_clear_scheduled_hook( 'dearc_compute_related' );
 		delete_transient( 'dearc_click_ratelimit_bucket' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transient cleanup on uninstall.
+		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_dearc_rl_%' OR option_name LIKE '_transient_timeout_dearc_rl_%'" );
 		delete_option( 'dearc_backfill_state' );
 		delete_option( 'dearc_settings' );
 		delete_option( 'dearc_db_version' );
@@ -38,6 +40,8 @@ if ( is_multisite() ) {
 	wp_clear_scheduled_hook( 'dearc_process_backfill_batch' );
 	wp_clear_scheduled_hook( 'dearc_compute_related' );
 	delete_transient( 'dearc_click_ratelimit_bucket' );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transient cleanup on uninstall.
+	$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_dearc_rl_%' OR option_name LIKE '_transient_timeout_dearc_rl_%'" );
 	delete_option( 'dearc_backfill_state' );
 	delete_option( 'dearc_settings' );
 	delete_option( 'dearc_db_version' );

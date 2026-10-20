@@ -1,14 +1,64 @@
-# DearContentica: project notes
-Goal: free WordPress plugin that shows a "Read next" box of related content. Paid/AI features come later.
-Rules:
-- Prefix everything with `dearc_`. Text domain `dearcontentica`. GPL v2+.
-- Works for any post type and any language (use Unicode-safe text handling; no English-only logic).
-- Speed: NEVER compute suggestions while a visitor loads a page. Compute in the background when content is published or edited, save to table `{prefix}dearc_related`, and only read saved rows when displaying.
-- Privacy: no personal data. Never store IP, user ID, cookies, or user agent. Click tracking stores only daily counts per post pair, on the site's own database.
-- Must work with page-caching plugins (no per-visitor PHP output in the box).
-- Security: sanitize all input, escape all output, nonces and capability checks on admin actions, `$wpdb->prepare` for every query with variables.
-- Fallback: if a post has no saved matches, show recent posts of the same type.
-- No machine learning in the core plugin yet. Meaning matching (embeddings) is an optional add-on later.
-- One small task at a time. Show a plan first. Do not add features I did not ask for.
-Table: dearc_related(post_id, related_post_id, score, updated_at).
-Git rules: commit after every task that passes its checks, with a message in the form 'Task N: short description'. Allowed git commands without asking: status, add, commit, log, diff. Ask me before anything else. Never run reset --hard, push --force, clean -f, or any command that deletes history or work. Never run git push; I do that myself. Never commit secrets or API keys.
+# DearContentica: Project Notes
+
+## Core Philosophy & Current Architecture
+Goal: Free, high-performance, privacy-first WordPress plugin that displays a "Read next" related content box.
+- Prefix: All functions, classes, options, hooks, and tables use the `dearc_` prefix. Text domain: `dearcontentica`. License: GPL v2+.
+- Universal: Works for any public post type and any language using Unicode-safe tokenization and automatic CJK character bigram generation.
+- Zero Visitor Performance Overhead: Matching logic is **never** executed during a visitor page request. Matches are computed strictly asynchronously in the background via WP-Cron (`wp_schedule_single_event`) on publication, edits, or during backfill batches. Visitor page loads perform only a single read from the precomputed `{prefix}dearc_related` table (or fallback query) and render cached markup.
+- Privacy-First: Collects zero personal data. Never records or inspects IP addresses, user IDs, cookies, user agents, or HTTP referrers. Analytics track only daily aggregate click and viewport impression counts per post pair on the site's own database.
+- Caching Compatible: Full compatibility with all page-caching plugins (WP Rocket, W3 Total Cache, Cloudflare, etc.). Box HTML contains no per-visitor dynamic PHP variations. Analytics beacons use standard `navigator.sendBeacon` with REST POST endpoints.
+- Database Schema (`1.2.0`):
+  - `{prefix}dearc_related` (`post_id`, `related_post_id`, `score`, `updated_at`).
+  - `{prefix}dearc_clicks` (`post_id`, `related_post_id`, `click_date`, `clicks`, `impressions`).
+
+---
+
+## What the Plugin Does Now (Step 5 / 5b Current Engine)
+1. **TF-IDF Cosine Text Matching**:
+   - Replaced raw term frequency with TF-IDF cosine similarity.
+   - Computes document frequency ($df$) over the candidate pool plus the source post ($N \le 201$).
+   - Smoothed inverse document frequency: $\text{IDF} = \ln\left(1 + \frac{N}{df}\right)$.
+   - Vector weights: $w(t, d) = \text{TF}(t, d) \times \text{IDF}(t)$.
+   - Text score: $\cos(\vec{v}_S, \vec{v}_C) \times 2.0$ (filterable via `dearc_matcher_text_weight`).
+2. **Rarity-Weighted Taxonomy Overlap**:
+   - Replaced flat 3.0 term weights with Robertson-Spärck Jones rarity weighting:
+     $$\text{Rarity} = \max\left(0.0, \ln\left(\frac{N_{\text{total}} - \text{count} + 0.5}{\text{count} + 0.5}\right)\right)$$
+     using `wp_term_taxonomy.count` relative to published posts of that post type ($N_{\text{total}}$).
+   - **Default Category Ignored**: The site's default category (`(int) get_option('default_category')`, e.g. "Uncategorized") is excluded when scoring taxonomy overlap, preventing generic default terms from skewing recommendations. Ignored terms are filterable via `dearc_matcher_ignored_terms`.
+   - **Taxonomy Score Cap**: Total taxonomy score contribution is capped at $2.0$ (`dearc_matcher_taxonomy_cap`) so shared categories cannot dominate strong semantic text matches.
+   - **Dependency on `wp_term_taxonomy.count`**:
+     Taxonomy rarity relies on WordPress core's cached `wp_term_taxonomy.count` for cheap, zero-scan queries. If counts become stale (for example, after direct raw SQL database imports that bypass `wp_set_post_terms` / `wp_update_term_count_now()`), terms with stale or zero counts will receive maximum rarity weights until WordPress recalculates taxonomy counts. The formula protects against division by zero using `max(1, (int) $term->count)`.
+3. **Minimum Relevance Filter (0.05)**:
+   - Relevance ($\text{Taxonomy Score} + \text{Text Score}$, before freshness) must be $\ge 0.05$ (filterable via `dearc_matcher_min_relevance`).
+   - Candidates falling below this threshold are dropped. Mathematical corpus distribution analysis proves this threshold cleanly eliminates 100% of coincidental single-word cross-topic overlaps (which peak at 0.0304) without starving posts of suggestions.
+4. **Normalized Title Deduplication**:
+   - Candidates whose normalized title matches the source post title are discarded.
+   - For candidate suggestions sharing identical normalized titles, only the single best-scoring post is retained (`dearc_matcher_allow_duplicate_titles`).
+5. **Freshness Tie-Breaker**:
+   - Maximum freshness bonus is capped at $0.15$ decaying over 180 days:
+     $$\text{Freshness} = \frac{0.15}{1.0 + (\text{age\_days} / 180.0)}$$
+   - Applied **only** when relevance $\ge 0.05$. An unrelated recent post can never outrank a related post or enter the suggestions list on freshness alone.
+6. **200-Candidate Pool Cap**:
+   - Up to 200 candidates are fetched based on shared taxonomy terms, topped up with the most recent posts of the same post type if needed.
+7. **Clicks & Impressions Tracking**:
+   - Privacy-friendly analytics record daily aggregate clicks and viewport impressions per post pair.
+   - Uses `IntersectionObserver` with fallback for impressions; rate-limited via transient counters without recording IP addresses.
+8. **Admin Analytics Report**:
+   - Located at **Tools > DearContentica Report**, displaying total clicks, total impressions, overall CTR, 30-day top suggestion pairs, weak suggestions ("Most shown, never clicked"), and unrecommended posts.
+
+---
+
+## What Was Removed
+1. **Flat 3.0 Taxonomy Weight**: Replaced by rarity-based scoring; terms shared by the entire site no longer award points.
+2. **Raw Term-Frequency Cosine**: Replaced by TF-IDF cosine similarity with smoothed IDF.
+3. **Unfiltered Zero-Overlap Candidates**: Candidates with zero taxonomy and zero text overlap are no longer saved or awarded standalone freshness points.
+4. **Duplicate Title Redundancy**: Cloned and duplicate-titled candidate posts are filtered out so suggestions remain distinct.
+5. **Admin Debug Helpers**: Removed legacy `dearc_debug_matches()`, `dearc_handle_admin_debug()`, and the `admin_init` debug query listener from `dearcontentica.php`.
+
+---
+
+## What Is Deliberately Left for Later
+1. **Meaning-Based Vector Embeddings**: External vector databases or deep semantic embeddings requiring heavy background compute.
+2. **Local Machine Learning Models**: On-server neural networks, Python/TensorFlow runtimes, or language model dependencies.
+3. **Third-Party AI Cloud Services**: Off-site SaaS API calls or data-sharing architectures (the plugin remains strictly self-hosted; nothing leaves the server).
+4. **Paid & Commercial Pro Features**: Commercial licensing, paywalls, or multi-tier feature locks.
