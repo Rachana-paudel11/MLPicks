@@ -32,7 +32,7 @@ Unlike traditional related posts plugins that perform expensive database queries
 1. Upload the `dearcontentica` directory to the `/wp-content/plugins/` directory, or install directly through the WordPress Plugins screen.
 2. Activate the plugin through the **Plugins** screen in WordPress.
 3. Upon activation, an initial asynchronous backfill processes existing published posts in small background batches.
-4. Go to **Settings > DearContentica** to customize the number of suggestions, enabled post types, heading, and exclusions.
+4. Go to **DearContentica > Settings** to customize the number of suggestions, enabled post types, heading, and exclusions.
 5. (Optional) Insert the `[dearcontentica]` shortcode in any post or template, or leave Automatic Placement enabled to append the box automatically.
 
 == Frequently Asked Questions ==
@@ -60,7 +60,7 @@ Yes. All text processing is fully Unicode-safe. For Chinese, Japanese, and Korea
 Yes. On the post editing screen, use the "Hand-picked suggestions" meta box to specify up to 6 published post IDs. These will always appear first, with any remaining slots filled by automatic recommendations.
 
 = How do I display the box manually? =
-You can disable automatic placement in **Settings > DearContentica** and place the `[dearcontentica]` shortcode anywhere in your content, or call `<?php echo dearc_get_related_html( get_the_ID() ); ?>` in your theme template.
+You can disable automatic placement in **DearContentica > Settings** and place the `[dearcontentica]` shortcode anywhere in your content, or call `<?php echo dearc_get_related_html( get_the_ID() ); ?>` in your theme template.
 
 = How are impressions tracked, and is CTR exact? =
 Impressions are counted per page load when the suggestions box enters the viewport. Because counts are per page load, browser reloads and some automated crawlers or bots may inflate impressions, meaning click-through rate (CTR) is approximate.
@@ -80,19 +80,20 @@ DearContentica is built with a strict privacy-first architecture:
 == Screenshots ==
 
 1. Front-end "Read next" responsive recommendation box.
-2. Plugin settings page under Settings > DearContentica.
+2. Plugin settings page under DearContentica > Settings.
 3. Hand-picked suggestions meta box on the post editor screen.
-4. Click, impression & CTR analytics report with 30-day top pairs, weak suggestions, and unrecommended posts under Tools > DearContentica Report.
+4. Click, impression & CTR analytics report with 30-day top pairs, weak suggestions, and unrecommended posts under DearContentica > Report.
 
 == Changelog ==
 
 = 1.2.0 =
+* Reorganized admin pages under a unified top-level "DearContentica" menu (Settings and Report).
 * Upgraded matching engine to TF-IDF cosine text similarity with smoothed inverse document frequency.
 * Added rarity-weighted taxonomy scoring, ignoring the site's default category.
 * Added minimum relevance scoring threshold to filter out weak single-word overlaps.
 * Added normalized title deduplication to prevent duplicate-titled suggestions.
 * Added anonymous viewport impression tracking using IntersectionObserver with fallback.
-* Added "Track impressions" toggle in Settings > DearContentica.
+* Added "Track impressions" toggle in DearContentica > Settings.
 * Added multi-row atomic impression recording REST route with dedicated rate limiting.
 * Enhanced admin analytics report with Impressions, CTR, 30-day matching windows, and a "Most shown, never clicked" weak suggestions table.
 * Updated database schema to version 1.2.0 with dbDelta and automated upgrade migration.
@@ -100,7 +101,7 @@ DearContentica is built with a strict privacy-first architecture:
 
 = 1.1.0 =
 * Added privacy-friendly suggestion click tracking table and REST route with rate limiting.
-* Added admin analytics report under Tools > DearContentica Report showing top-clicked suggestion pairs and unrecommended posts.
+* Added admin analytics report under DearContentica > Report showing top-clicked suggestion pairs and unrecommended posts.
 * Added native WordPress privacy policy guide content via `wp_add_privacy_policy_content`.
 * Optimized visitor query execution and primed post caches.
 * Verified full compliance with WordPress Coding Standards (WPCS).

@@ -38,6 +38,24 @@ function dearc_get_related_html( int $post_id ): string {
 }
 
 /**
+ * Add settings action link on Plugins screen.
+ *
+ * @param array<string, string> $links Existing action links.
+ * @return array<string, string> Modified action links.
+ */
+function dearc_add_plugin_action_links( array $links ): array {
+	$settings_url  = admin_url( 'admin.php?page=dearcontentica' );
+	$settings_link = sprintf(
+		'<a href="%s">%s</a>',
+		esc_url( $settings_url ),
+		esc_html__( 'Settings', 'dearcontentica' )
+	);
+	array_unshift( $links, $settings_link );
+	return $links;
+}
+add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), 'dearc_add_plugin_action_links' );
+
+/**
  * Creates or updates the plugin database tables on activation.
  *
  * @return void

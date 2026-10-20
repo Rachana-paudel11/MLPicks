@@ -203,20 +203,78 @@ function dearc_sanitize_settings( $input ): array {
 }
 
 /**
- * Register settings menu under Settings > DearContentica.
+ * Register top-level admin menu and submenus.
+ *
+ * Menu position 63 places DearContentica between Appearance (60) and Plugins (65).
  *
  * @return void
  */
-function dearc_add_settings_menu(): void {
-	add_options_page(
-		__( 'DearContentica Settings', 'dearcontentica' ),
+function dearc_register_admin_menus(): void {
+	add_menu_page(
 		__( 'DearContentica', 'dearcontentica' ),
+		__( 'DearContentica', 'dearcontentica' ),
+		'manage_options',
+		'dearcontentica',
+		'dearc_render_settings_page',
+		'dashicons-randomize',
+		63
+	);
+
+	add_submenu_page(
+		'dearcontentica',
+		__( 'DearContentica Settings', 'dearcontentica' ),
+		__( 'Settings', 'dearcontentica' ),
 		'manage_options',
 		'dearcontentica',
 		'dearc_render_settings_page'
 	);
+
+	add_submenu_page(
+		'dearcontentica',
+		__( 'DearContentica Report', 'dearcontentica' ),
+		__( 'Report', 'dearcontentica' ),
+		'manage_options',
+		'dearcontentica-report',
+		'dearc_render_report_page'
+	);
 }
-add_action( 'admin_menu', 'dearc_add_settings_menu' );
+add_action( 'admin_menu', 'dearc_register_admin_menus' );
+
+/**
+ * Redirect old admin URLs (under Options and Tools) to the new top-level DearContentica pages.
+ *
+ * Preserves other query args (such as paged or tab) and issues a 302 redirect.
+ *
+ * @return void
+ */
+function dearc_redirect_old_admin_pages(): void {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+
+	global $pagenow;
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+
+	if ( 'options-general.php' === $pagenow && 'dearcontentica' === $page ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$params = $_GET;
+		unset( $params['page'] );
+		$redirect_url = add_query_arg( $params, admin_url( 'admin.php?page=dearcontentica' ) );
+		wp_safe_redirect( $redirect_url, 302 );
+		exit;
+	}
+
+	if ( 'tools.php' === $pagenow && 'dearcontentica-report' === $page ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$params = $_GET;
+		unset( $params['page'] );
+		$redirect_url = add_query_arg( $params, admin_url( 'admin.php?page=dearcontentica-report' ) );
+		wp_safe_redirect( $redirect_url, 302 );
+		exit;
+	}
+}
+add_action( 'admin_init', 'dearc_redirect_old_admin_pages' );
 
 /**
  * Render the settings page.
@@ -266,8 +324,9 @@ function dearc_render_settings_page(): void {
 	<div class="wrap">
 		<h1>
 			<?php echo esc_html__( 'DearContentica Settings', 'dearcontentica' ); ?>
-			<a href="<?php echo esc_url( admin_url( 'tools.php?page=dearcontentica-report' ) ); ?>" class="page-title-action"><?php echo esc_html__( 'View Click Report', 'dearcontentica' ); ?></a>
+			<a href="<?php echo esc_url( admin_url( 'admin.php?page=dearcontentica-report' ) ); ?>" class="page-title-action"><?php echo esc_html__( 'View Click Report', 'dearcontentica' ); ?></a>
 		</h1>
+		<?php settings_errors(); ?>
 		<?php if ( $total_published > 0 && $excluded_coverage > ( $total_published / 2 ) ) : ?>
 			<div class="notice notice-warning">
 				<p>

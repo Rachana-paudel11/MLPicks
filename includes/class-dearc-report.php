@@ -9,21 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 
-/**
- * Register DearContentica report page under Tools menu.
- *
- * @return void
- */
-function dearc_register_report_menu(): void {
-	add_management_page(
-		__( 'DearContentica Report', 'dearcontentica' ),
-		__( 'DearContentica Report', 'dearcontentica' ),
-		'manage_options',
-		'dearcontentica-report',
-		'dearc_render_report_page'
-	);
-}
-add_action( 'admin_menu', 'dearc_register_report_menu' );
+
 
 /**
  * Register privacy policy text for site owners to disclose in their privacy policy.
@@ -190,7 +176,10 @@ function dearc_render_report_page(): void {
 	$total_pages     = (int) ceil( $total_unmatched / $per_page );
 	?>
 	<div class="wrap">
-		<h1><?php echo esc_html__( 'DearContentica Click & Suggestion Report', 'dearcontentica' ); ?></h1>
+		<h1>
+			<?php echo esc_html__( 'DearContentica Click & Suggestion Report', 'dearcontentica' ); ?>
+			<a href="<?php echo esc_url( admin_url( 'admin.php?page=dearcontentica' ) ); ?>" class="page-title-action"><?php echo esc_html__( 'Settings', 'dearcontentica' ); ?></a>
+		</h1>
 
 		<!-- Summary Metric Cards -->
 		<div style="display: flex; gap: 20px; margin: 20px 0 30px 0; max-width: 1000px; flex-wrap: wrap;">
@@ -399,7 +388,7 @@ function dearc_render_report_page(): void {
 					<div class="tablenav-pages">
 						<?php
 						$pagination_args = array(
-							'base'      => add_query_arg( 'paged', '%#%' ),
+							'base'      => add_query_arg( 'paged', '%#%', admin_url( 'admin.php?page=dearcontentica-report' ) ),
 							'format'    => '',
 							'prev_text' => '&laquo;',
 							'next_text' => '&raquo;',

@@ -44,8 +44,9 @@ Goal: Free, high-performance, privacy-first WordPress plugin that displays a "Re
 7. **Clicks & Impressions Tracking**:
    - Privacy-friendly analytics record daily aggregate clicks and viewport impressions per post pair.
    - Uses `IntersectionObserver` with fallback for impressions; rate-limited via transient counters without recording IP addresses.
-8. **Admin Analytics Report**:
-   - Located at **Tools > DearContentica Report**, displaying total clicks, total impressions, overall CTR, 30-day top suggestion pairs, weak suggestions ("Most shown, never clicked"), and unrecommended posts.
+8. **Top-Level Admin Menu & Analytics Report**:
+   - Registered under top-level menu **DearContentica** (position 63) with submenus **Settings** and **Report**.
+   - Report displays total clicks, total impressions, overall CTR, 30-day top suggestion pairs, weak suggestions ("Most shown, never clicked"), and unrecommended posts.
 
 ---
 
