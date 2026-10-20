@@ -265,19 +265,27 @@ class DearC_Display {
 		wp_enqueue_style( 'dearcontentica' );
 		wp_enqueue_script( 'dearcontentica' );
 
-		// 5. Build escaped HTML markup with cache-friendly data attributes.
+		// 5. Prime post and thumbnail caches to avoid extra queries during rendering.
+		if ( function_exists( '_prime_post_caches' ) ) {
+			_prime_post_caches( $chosen_ids, false, true );
+		}
+		if ( function_exists( 'update_post_thumbnail_cache' ) ) {
+			$dummy_query                    = new stdClass();
+			$dummy_query->posts             = $chosen_ids;
+			$dummy_query->thumbnails_cached = false;
+			update_post_thumbnail_cache( $dummy_query );
+		}
+
+		// 6. Build escaped HTML markup with cache-friendly data attributes.
 		$endpoint        = rest_url( 'dearcontentica/v1/click' );
 		$impression_attr = '';
 		if ( ! empty( $settings['track_impressions'] ) ) {
 			$impression_attr = ' data-impression-endpoint="' . esc_url( rest_url( 'dearcontentica/v1/impression' ) ) . '"';
 		}
-		$output  = '<section class="dearc-related-container" data-post-id="' . esc_attr( $post_id ) . '" data-endpoint="' . esc_url( $endpoint ) . '"' . $impression_attr . ' aria-label="' . esc_attr__( 'Related content', 'dearcontentica' ) . '">';
-		$output .= '<h3 class="dearc-heading">' . esc_html( $heading ) . '</h3>';
-		$output .= '<div class="dearc-grid">';
-
-		if ( function_exists( '_prime_post_caches' ) ) {
-			_prime_post_caches( $chosen_ids, false, true );
-		}
+		$heading_id = 'dearc-heading-' . $post_id;
+		$output     = '<section class="dearc-related-container" data-post-id="' . esc_attr( $post_id ) . '" data-endpoint="' . esc_url( $endpoint ) . '"' . $impression_attr . ' aria-label="' . esc_attr__( 'Related content', 'dearcontentica' ) . '">';
+		$output    .= '<h3 id="' . esc_attr( $heading_id ) . '" class="dearc-heading">' . esc_html( $heading ) . '</h3>';
+		$output    .= '<ul class="dearc-grid" aria-labelledby="' . esc_attr( $heading_id ) . '">';
 
 		foreach ( $chosen_ids as $rel_id ) {
 			$rel_id = (int) $rel_id;
@@ -287,7 +295,8 @@ class DearC_Display {
 			$title     = get_the_title( $rel_id );
 			$permalink = get_permalink( $rel_id );
 
-			$output .= '<article class="dearc-card" data-related-id="' . esc_attr( $rel_id ) . '">';
+			$output .= '<li class="dearc-card" data-related-id="' . esc_attr( $rel_id ) . '">';
+			$output .= '<a href="' . esc_url( $permalink ) . '" class="dearc-card-link" data-related-id="' . esc_attr( $rel_id ) . '">';
 
 			if ( has_post_thumbnail( $rel_id ) ) {
 				$thumb   = get_the_post_thumbnail(
@@ -295,20 +304,19 @@ class DearC_Display {
 					'medium',
 					array(
 						'class'   => 'dearc-thumb',
-						'alt'     => esc_attr( $title ),
+						'alt'     => '',
 						'loading' => 'lazy',
 					)
 				);
-				$output .= '<a href="' . esc_url( $permalink ) . '" class="dearc-thumb-wrap" tabindex="-1" aria-hidden="true" data-related-id="' . esc_attr( $rel_id ) . '">' . $thumb . '</a>';
+				$output .= '<span class="dearc-thumb-wrap">' . $thumb . '</span>';
 			}
 
-			$output .= '<h4 class="dearc-card-title">';
-			$output .= '<a href="' . esc_url( $permalink ) . '" class="dearc-title-link" data-related-id="' . esc_attr( $rel_id ) . '">' . esc_html( $title ) . '</a>';
-			$output .= '</h4>';
-			$output .= '</article>';
+			$output .= '<span class="dearc-card-title">' . esc_html( $title ) . '</span>';
+			$output .= '</a>';
+			$output .= '</li>';
 		}
 
-		$output .= '</div>';
+		$output .= '</ul>';
 		$output .= '</section>';
 
 		return $output;

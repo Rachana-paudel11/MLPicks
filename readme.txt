@@ -98,6 +98,12 @@ DearContentica is built with a strict privacy-first architecture:
 * Enhanced admin analytics report with Impressions, CTR, 30-day matching windows, and a "Most shown, never clicked" weak suggestions table.
 * Updated database schema to version 1.2.0 with dbDelta and automated upgrade migration.
 * Cleaned up legacy admin debug helpers.
+* Polished Read next box UI with container-adaptive CSS grid, currentColor borders, and theme inheritance.
+* Implemented accessible single-link card targets, clean semantic lists, and aria-labelledby heading association.
+* Added 3-line title clamping and fixed 16:9 lazy-loading thumbnail presentation.
+* Omitted empty image placeholder blocks for posts without featured images.
+* Added consistent skipping and REST rejection of untitled post suggestions across matching, display, and analytics.
+* Primed post and thumbnail caches to optimize single post view query performance.
 
 = 1.1.0 =
 * Added privacy-friendly suggestion click tracking table and REST route with rate limiting.
