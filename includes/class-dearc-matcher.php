@@ -62,6 +62,18 @@ class DearC_Matcher {
 		$source_record = $post_records[ $post_id ];
 
 		// 3. Collect terms for source post and candidates.
+		$default_cat   = (int) get_option( 'default_category', 0 );
+		$ignored_terms = $default_cat > 0 ? array( $default_cat ) : array();
+
+		/**
+		 * Filter taxonomy terms to ignore when scoring taxonomy overlap.
+		 *
+		 * @param int[] $ignored_terms Array of term IDs to ignore.
+		 * @param int   $post_id       Source post ID.
+		 */
+		$ignored_terms     = (array) apply_filters( 'dearc_matcher_ignored_terms', $ignored_terms, $post_id );
+		$ignored_terms_set = array_flip( array_map( 'intval', $ignored_terms ) );
+
 		$taxonomies   = get_object_taxonomies( $post_type, 'names' );
 		$source_terms = wp_get_object_terms( $post_id, $taxonomies, array( 'fields' => 'all' ) );
 		$source_terms = is_array( $source_terms ) ? $source_terms : array();
@@ -74,7 +86,10 @@ class DearC_Matcher {
 
 		$source_term_rarities = array();
 		foreach ( $source_terms as $st ) {
-			$tid   = (int) $st->term_id;
+			$tid = (int) $st->term_id;
+			if ( isset( $ignored_terms_set[ $tid ] ) ) {
+				continue;
+			}
 			$count = max( 1, (int) $st->count );
 			// Rarity formula: max(0.0, ln( (N_total - count + 0.5) / (count + 0.5) )).
 			$rarity                       = max( 0.0, log( ( (float) $total_published - (float) $count + 0.5 ) / ( (float) $count + 0.5 ) ) );
