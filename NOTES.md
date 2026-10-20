@@ -7,6 +7,7 @@ Goal: Free, high-performance, privacy-first WordPress plugin that displays a "Re
 - Zero Visitor Performance Overhead: Matching logic is **never** executed during a visitor page request. Matches are computed strictly asynchronously in the background via WP-Cron (`wp_schedule_single_event`) on publication, edits, or during backfill batches. Visitor page loads perform only a single read from the precomputed `{prefix}dearc_related` table (or fallback query) and render cached markup.
 - Privacy-First: Collects zero personal data. Never records or inspects IP addresses, user IDs, cookies, user agents, or HTTP referrers. Analytics track only daily aggregate click and viewport impression counts per post pair on the site's own database.
 - Caching Compatible: Full compatibility with all page-caching plugins (WP Rocket, W3 Total Cache, Cloudflare, etc.). Box HTML contains no per-visitor dynamic PHP variations. Analytics beacons use standard `navigator.sendBeacon` with REST POST endpoints.
+- Single-Site Only: Version 1.x supports single-site installations only. Network activation is not supported (activation does not provision custom tables or backfill cron events across multisite network blogs).
 - Database Schema (`1.2.0`):
   - `{prefix}dearc_related` (`post_id`, `related_post_id`, `score`, `updated_at`).
   - `{prefix}dearc_clicks` (`post_id`, `related_post_id`, `click_date`, `clicks`, `impressions`).

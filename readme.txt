@@ -65,6 +65,9 @@ You can disable automatic placement in **Settings > DearContentica** and place t
 = How are impressions tracked, and is CTR exact? =
 Impressions are counted per page load when the suggestions box enters the viewport. Because counts are per page load, browser reloads and some automated crawlers or bots may inflate impressions, meaning click-through rate (CTR) is approximate.
 
+= Does DearContentica support WordPress Multisite? =
+Version 1.x supports single-site installations only. Network activation across a multisite network is not supported because table creation, backfill scheduling, and settings are designed for individual site contexts.
+
 == Privacy ==
 
 DearContentica is built with a strict privacy-first architecture:
