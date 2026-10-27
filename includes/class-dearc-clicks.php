@@ -225,17 +225,7 @@ function dearc_handle_click_tracking( WP_REST_Request $request ): WP_REST_Respon
 	}
 
 	if ( ! $is_valid_suggestion ) {
-		// Check fallback: if the post has no saved rows, published posts of same type are valid suggestions.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Querying custom table.
-		$has_saved = (bool) $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT 1 FROM {$table_related} WHERE post_id = %d LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-				$post_id
-			)
-		);
-		if ( ! dearc_self_or_parent_has_same_type( $has_saved, $source_post, $related_post ) ) {
-			return new WP_REST_Response( array( 'error' => 'not_a_suggestion' ), 400 );
-		}
+		return new WP_REST_Response( array( 'error' => 'not_a_suggestion' ), 400 );
 	}
 
 	// 4. Increment today's counter atomically (only touches clicks).
@@ -257,21 +247,6 @@ function dearc_handle_click_tracking( WP_REST_Request $request ): WP_REST_Respon
 	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 	return new WP_REST_Response( array( 'success' => true ), 200 );
-}
-
-/**
- * Helper to check fallback validity for click tracking.
- *
- * @param bool    $has_saved    Whether source post has saved rows.
- * @param WP_Post $source_post  Source post object.
- * @param WP_Post $related_post Related post object.
- * @return bool True if valid fallback suggestion.
- */
-function dearc_self_or_parent_has_same_type( bool $has_saved, WP_Post $source_post, WP_Post $related_post ): bool {
-	if ( ! $has_saved && $source_post->post_type === $related_post->post_type && dearc_is_suggestable_post( $related_post ) ) {
-		return true;
-	}
-	return false;
 }
 
 /**
@@ -388,50 +363,6 @@ function dearc_handle_impression_tracking( WP_REST_Request $request ): WP_REST_R
 			$h_id = absint( $h_id );
 			if ( $h_id > 0 && dearc_is_suggestable_post( $h_id ) && ! in_array( $h_id, $valid_suggestion_ids, true ) ) {
 				$valid_suggestion_ids[] = $h_id;
-			}
-		}
-	}
-
-	// Include recent fallback posts if saved + hand-picked suggestions are fewer than 12.
-	if ( count( $valid_suggestion_ids ) < 12 ) {
-		$needed_fallback  = 12 - count( $valid_suggestion_ids );
-		$fallback_exclude = array_unique( array_merge( array( $post_id ), $valid_suggestion_ids ) );
-		$settings         = function_exists( 'dearc_get_settings' ) ? dearc_get_settings() : array();
-		$excluded_cats    = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
-
-		$fb_args = array(
-			'post_type'              => $source_post->post_type,
-			'post_status'            => 'publish',
-			'has_password'           => false,
-			'post__not_in'           => $fallback_exclude,
-			'posts_per_page'         => $needed_fallback,
-			'orderby'                => 'date',
-			'order'                  => 'DESC',
-			'fields'                 => 'ids',
-			'no_found_rows'          => true,
-			'update_post_meta_cache' => false,
-			'update_post_term_cache' => false,
-		);
-
-		if ( ! empty( $excluded_cats ) ) {
-			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Excluded categories in impression fallback alignment.
-			$fb_args['tax_query'] = array(
-				array(
-					'taxonomy' => 'category',
-					'field'    => 'term_id',
-					'terms'    => $excluded_cats,
-					'operator' => 'NOT IN',
-				),
-			);
-		}
-
-		$fb_query = new WP_Query( $fb_args );
-		if ( ! empty( $fb_query->posts ) ) {
-			foreach ( $fb_query->posts as $fbid ) {
-				$fbid = absint( $fbid );
-				if ( $fbid > 0 && dearc_is_suggestable_post( $fbid ) && ! in_array( $fbid, $valid_suggestion_ids, true ) ) {
-					$valid_suggestion_ids[] = $fbid;
-				}
 			}
 		}
 	}

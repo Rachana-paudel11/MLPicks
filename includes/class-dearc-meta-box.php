@@ -77,6 +77,60 @@ function dearc_render_hand_picked_meta_box( $post ): void {
 	echo '<p class="description" style="margin-bottom: 12px;">'
 		. esc_html__( 'Select up to 6 published posts to prioritize before automatic suggestions.', 'dearcontentica' )
 		. '</p>';
+	?>
+	<div class="dearc-meta-shortcode-box" style="margin-bottom: 14px; padding: 10px; background: #f6f7f7; border: 1px solid #dcdcde; border-radius: 4px;">
+		<label style="font-weight: 600; font-size: 12px; display: block; margin-bottom: 4px;">
+			<?php echo esc_html__( 'Shortcode placement', 'dearcontentica' ); ?>
+		</label>
+		<div style="display: flex; align-items: center; gap: 6px;">
+			<input type="text" readonly value="[dearcontentica]" class="code" style="width: 130px; font-weight: bold; background: #fff; cursor: pointer;" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'dearcontentica' ); ?>" />
+			<button type="button" class="button button-small" onclick="navigator.clipboard.writeText('[dearcontentica]'); var b=this; b.innerText='<?php echo esc_js( __( 'Copied!', 'dearcontentica' ) ); ?>'; setTimeout(function(){ b.innerText='<?php echo esc_js( __( 'Copy', 'dearcontentica' ) ); ?>'; }, 2000);">
+				<?php echo esc_html__( 'Copy', 'dearcontentica' ); ?>
+			</button>
+			<span class="dearc-tooltip-wrap" style="position: relative; display: inline-flex; align-items: center; cursor: help;">
+				<span class="dashicons dashicons-editor-help" style="color: #2271b1; font-size: 18px; width: 18px; height: 18px; line-height: 1;" tabindex="0" aria-label="<?php esc_attr_e( 'Help information', 'dearcontentica' ); ?>"></span>
+				<span class="dearc-tooltip-text" role="tooltip"><?php echo esc_html__( 'Paste [dearcontentica] anywhere inside this post to position the suggestions box exactly where you want it.', 'dearcontentica' ); ?></span>
+			</span>
+		</div>
+	</div>
+	<style>
+		.dearc-meta-shortcode-box .dearc-tooltip-wrap .dearc-tooltip-text {
+			visibility: hidden;
+			opacity: 0;
+			position: absolute;
+			z-index: 99999;
+			bottom: calc(100% + 6px);
+			right: 0;
+			width: 210px;
+			background-color: #1d2327;
+			color: #fff;
+			text-align: left;
+			border-radius: 4px;
+			padding: 8px 10px;
+			font-size: 11px;
+			line-height: 1.4;
+			box-shadow: 0 3px 10px rgba(0,0,0,0.25);
+			transition: opacity 0.15s ease, visibility 0.15s ease;
+			pointer-events: none;
+			white-space: normal;
+			font-weight: normal;
+		}
+		.dearc-meta-shortcode-box .dearc-tooltip-wrap .dearc-tooltip-text::after {
+			content: '';
+			position: absolute;
+			top: 100%;
+			right: 8px;
+			border-width: 5px;
+			border-style: solid;
+			border-color: #1d2327 transparent transparent transparent;
+		}
+		.dearc-meta-shortcode-box .dearc-tooltip-wrap:hover .dearc-tooltip-text,
+		.dearc-meta-shortcode-box .dearc-tooltip-wrap:focus-within .dearc-tooltip-text {
+			visibility: visible;
+			opacity: 1;
+		}
+	</style>
+	<?php
 
 	for ( $i = 0; $i < 6; $i++ ) {
 		$selected_val = isset( $saved_ids[ $i ] ) ? (int) $saved_ids[ $i ] : 0;

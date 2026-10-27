@@ -69,18 +69,23 @@ class DearC_Display {
 	 * @return void
 	 */
 	public static function register_display_assets(): void {
+		$css_path = dirname( __DIR__ ) . '/assets/css/dearcontentica.css';
+		$js_path  = dirname( __DIR__ ) . '/assets/js/dearcontentica.js';
+		$css_ver  = file_exists( $css_path ) ? (string) filemtime( $css_path ) : '1.2.0';
+		$js_ver   = file_exists( $js_path ) ? (string) filemtime( $js_path ) : '1.2.0';
+
 		wp_register_style(
 			'dearcontentica',
 			plugins_url( 'assets/css/dearcontentica.css', dirname( __DIR__ ) . '/dearcontentica.php' ),
 			array(),
-			'1.2.0'
+			$css_ver
 		);
 
 		wp_register_script(
 			'dearcontentica',
 			plugins_url( 'assets/js/dearcontentica.js', dirname( __DIR__ ) . '/dearcontentica.php' ),
 			array(),
-			'1.2.0',
+			$js_ver,
 			true
 		);
 	}
@@ -123,18 +128,19 @@ class DearC_Display {
 
 		$settings      = dearc_get_settings();
 		$limit         = (int) ( $settings['suggestion_count'] ?? 4 );
+		$fallback_mode = $settings['fallback_mode'] ?? 'hide';
 		$heading       = ! empty( $settings['heading_text'] ) ? $settings['heading_text'] : __( 'Read next', 'dearcontentica' );
 		$excluded_pids = ! empty( $settings['excluded_post_ids'] ) ? array_map( 'intval', $settings['excluded_post_ids'] ) : array();
 		$excluded_cats = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
 
-		$chosen_ids = array();
+		$real_ids = array();
 
 		// 1. Hand-picked suggestions first.
 		$hand_picked = get_post_meta( $post_id, '_dearc_hand_picked', true );
 		if ( is_array( $hand_picked ) && ! empty( $hand_picked ) ) {
 			foreach ( $hand_picked as $h_id ) {
 				$h_id = (int) $h_id;
-				if ( $h_id <= 0 || $h_id === $post_id || in_array( $h_id, $chosen_ids, true ) || in_array( $h_id, $excluded_pids, true ) ) {
+				if ( $h_id <= 0 || $h_id === $post_id || in_array( $h_id, $real_ids, true ) || in_array( $h_id, $excluded_pids, true ) ) {
 					continue;
 				}
 
@@ -147,21 +153,21 @@ class DearC_Display {
 					continue;
 				}
 
-				$chosen_ids[] = $h_id;
-				if ( count( $chosen_ids ) >= $limit ) {
+				$real_ids[] = $h_id;
+				if ( count( $real_ids ) >= $limit ) {
 					break;
 				}
 			}
 		}
 
 		// 2. Fill remaining slots with automatic precomputed matches.
-		if ( count( $chosen_ids ) < $limit ) {
+		if ( count( $real_ids ) < $limit ) {
 			global $wpdb;
 			$table       = $wpdb->prefix . 'dearc_related';
-			$exclude_all = array_unique( array_merge( array( $post_id ), $chosen_ids, $excluded_pids ) );
+			$exclude_all = array_unique( array_merge( array( $post_id ), $real_ids, $excluded_pids ) );
 
 			$placeholders = implode( ',', array_fill( 0, count( $exclude_all ), '%d' ) );
-			$needed       = $limit - count( $chosen_ids );
+			$needed       = $limit - count( $real_ids );
 			// Query extra candidates to account for potential category exclusions.
 			$fetch_limit = max( $needed * 3, 12 );
 
@@ -188,7 +194,7 @@ class DearC_Display {
 			if ( ! empty( $auto_candidates ) ) {
 				foreach ( $auto_candidates as $cand_id ) {
 					$cand_id = (int) $cand_id;
-					if ( in_array( $cand_id, $chosen_ids, true ) || in_array( $cand_id, $excluded_pids, true ) ) {
+					if ( in_array( $cand_id, $real_ids, true ) || in_array( $cand_id, $excluded_pids, true ) ) {
 						continue;
 					}
 
@@ -200,20 +206,21 @@ class DearC_Display {
 						continue;
 					}
 
-					$chosen_ids[] = $cand_id;
-					if ( count( $chosen_ids ) >= $limit ) {
+					$real_ids[] = $cand_id;
+					if ( count( $real_ids ) >= $limit ) {
 						break;
 					}
 				}
 			}
 		}
 
-		// 3. Fallback: if still fewer than limit, top up with recent published posts.
-		if ( count( $chosen_ids ) < $limit ) {
+		// 3. Fallback: if 'latest' fallback mode is enabled and still fewer than limit, top up with newest published posts.
+		$filler_ids = array();
+		if ( 'latest' === $fallback_mode && count( $real_ids ) < $limit ) {
 			$post = get_post( $post_id );
 			if ( $post ) {
-				$needed           = $limit - count( $chosen_ids );
-				$fallback_exclude = array_unique( array_merge( array( $post_id ), $chosen_ids, $excluded_pids ) );
+				$needed           = $limit - count( $real_ids );
+				$fallback_exclude = array_unique( array_merge( array( $post_id ), $real_ids, $excluded_pids ) );
 
 				$args = array(
 					'post_type'              => $post->post_type,
@@ -249,15 +256,16 @@ class DearC_Display {
 						if ( ! dearc_is_suggestable_post( $f_id ) ) {
 							continue;
 						}
-						if ( ! in_array( $f_id, $chosen_ids, true ) ) {
-							$chosen_ids[] = $f_id;
+						if ( ! in_array( $f_id, $real_ids, true ) && ! in_array( $f_id, $filler_ids, true ) ) {
+							$filler_ids[] = $f_id;
 						}
 					}
 				}
 			}
 		}
 
-		if ( empty( $chosen_ids ) ) {
+		// If no real suggestions and no filler cards exist, output nothing.
+		if ( empty( $real_ids ) && empty( $filler_ids ) ) {
 			return '';
 		}
 
@@ -266,12 +274,13 @@ class DearC_Display {
 		wp_enqueue_script( 'dearcontentica' );
 
 		// 5. Prime post and thumbnail caches to avoid extra queries during rendering.
+		$all_rendered_ids = array_merge( $real_ids, $filler_ids );
 		if ( function_exists( '_prime_post_caches' ) ) {
-			_prime_post_caches( $chosen_ids, false, true );
+			_prime_post_caches( $all_rendered_ids, false, true );
 		}
 		if ( function_exists( 'update_post_thumbnail_cache' ) ) {
 			$dummy_query                    = new stdClass();
-			$dummy_query->posts             = $chosen_ids;
+			$dummy_query->posts             = $all_rendered_ids;
 			$dummy_query->thumbnails_cached = false;
 			update_post_thumbnail_cache( $dummy_query );
 		}
@@ -282,41 +291,85 @@ class DearC_Display {
 		if ( ! empty( $settings['track_impressions'] ) ) {
 			$impression_attr = ' data-impression-endpoint="' . esc_url( rest_url( 'dearcontentica/v1/impression' ) ) . '"';
 		}
-		$heading_id = 'dearc-heading-' . $post_id;
-		$output     = '<section class="dearc-related-container" data-post-id="' . esc_attr( $post_id ) . '" data-endpoint="' . esc_url( $endpoint ) . '"' . $impression_attr . ' aria-label="' . esc_attr__( 'Related content', 'dearcontentica' ) . '">';
-		$output    .= '<h3 id="' . esc_attr( $heading_id ) . '" class="dearc-heading">' . esc_html( $heading ) . '</h3>';
-		$output    .= '<ul class="dearc-grid" aria-labelledby="' . esc_attr( $heading_id ) . '">';
 
-		foreach ( $chosen_ids as $rel_id ) {
-			$rel_id = (int) $rel_id;
-			if ( ! dearc_is_suggestable_post( $rel_id ) ) {
-				continue;
+		$output = '<section class="dearc-related-container" data-post-id="' . esc_attr( $post_id ) . '" data-endpoint="' . esc_url( $endpoint ) . '"' . $impression_attr . ' aria-label="' . esc_attr__( 'Related content', 'dearcontentica' ) . '">';
+
+		// Group 1: Real close matches under main heading.
+		if ( ! empty( $real_ids ) ) {
+			$heading_id = 'dearc-heading-' . $post_id;
+			$output    .= '<h3 id="' . esc_attr( $heading_id ) . '" class="dearc-heading">' . esc_html( $heading ) . '</h3>';
+			$output    .= '<ul class="dearc-grid" aria-labelledby="' . esc_attr( $heading_id ) . '">';
+
+			foreach ( $real_ids as $rel_id ) {
+				$rel_id = (int) $rel_id;
+				if ( ! dearc_is_suggestable_post( $rel_id ) ) {
+					continue;
+				}
+				$title     = get_the_title( $rel_id );
+				$permalink = get_permalink( $rel_id );
+
+				$output .= '<li class="dearc-card" data-related-id="' . esc_attr( $rel_id ) . '">';
+				$output .= '<a href="' . esc_url( $permalink ) . '" class="dearc-card-link" data-related-id="' . esc_attr( $rel_id ) . '">';
+
+				if ( has_post_thumbnail( $rel_id ) ) {
+					$thumb   = get_the_post_thumbnail(
+						$rel_id,
+						'medium',
+						array(
+							'class'   => 'dearc-thumb',
+							'alt'     => '',
+							'loading' => 'lazy',
+						)
+					);
+					$output .= '<span class="dearc-thumb-wrap">' . $thumb . '</span>';
+				}
+
+				$output .= '<span class="dearc-card-title">' . esc_html( $title ) . '</span>';
+				$output .= '</a>';
+				$output .= '</li>';
 			}
-			$title     = get_the_title( $rel_id );
-			$permalink = get_permalink( $rel_id );
 
-			$output .= '<li class="dearc-card" data-related-id="' . esc_attr( $rel_id ) . '">';
-			$output .= '<a href="' . esc_url( $permalink ) . '" class="dearc-card-link" data-related-id="' . esc_attr( $rel_id ) . '">';
-
-			if ( has_post_thumbnail( $rel_id ) ) {
-				$thumb   = get_the_post_thumbnail(
-					$rel_id,
-					'medium',
-					array(
-						'class'   => 'dearc-thumb',
-						'alt'     => '',
-						'loading' => 'lazy',
-					)
-				);
-				$output .= '<span class="dearc-thumb-wrap">' . $thumb . '</span>';
-			}
-
-			$output .= '<span class="dearc-card-title">' . esc_html( $title ) . '</span>';
-			$output .= '</a>';
-			$output .= '</li>';
+			$output .= '</ul>';
 		}
 
-		$output .= '</ul>';
+		// Group 2: Filler newest posts under separate heading (no tracking attributes).
+		if ( ! empty( $filler_ids ) ) {
+			$fallback_heading_id = 'dearc-heading-fallback-' . $post_id;
+			$output             .= '<h3 id="' . esc_attr( $fallback_heading_id ) . '" class="dearc-heading dearc-heading-fallback">' . esc_html__( 'Latest posts', 'dearcontentica' ) . '</h3>';
+			$output             .= '<ul class="dearc-grid" aria-labelledby="' . esc_attr( $fallback_heading_id ) . '">';
+
+			foreach ( $filler_ids as $f_id ) {
+				$f_id = (int) $f_id;
+				if ( ! dearc_is_suggestable_post( $f_id ) ) {
+					continue;
+				}
+				$title     = get_the_title( $f_id );
+				$permalink = get_permalink( $f_id );
+
+				$output .= '<li class="dearc-card dearc-card-fallback">';
+				$output .= '<a href="' . esc_url( $permalink ) . '" class="dearc-card-link">';
+
+				if ( has_post_thumbnail( $f_id ) ) {
+					$thumb   = get_the_post_thumbnail(
+						$f_id,
+						'medium',
+						array(
+							'class'   => 'dearc-thumb',
+							'alt'     => '',
+							'loading' => 'lazy',
+						)
+					);
+					$output .= '<span class="dearc-thumb-wrap">' . $thumb . '</span>';
+				}
+
+				$output .= '<span class="dearc-card-title">' . esc_html( $title ) . '</span>';
+				$output .= '</a>';
+				$output .= '</li>';
+			}
+
+			$output .= '</ul>';
+		}
+
 		$output .= '</section>';
 
 		return $output;

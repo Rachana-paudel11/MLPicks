@@ -19,6 +19,7 @@ function dearc_get_settings(): array {
 		'suggestion_count'    => 4,
 		'enabled_post_types'  => array( 'post' ),
 		'auto_placement'      => 1,
+		'fallback_mode'       => 'hide',
 		'track_impressions'   => 1,
 		'heading_text'        => __( 'Read next', 'dearcontentica' ),
 		'excluded_categories' => array(),
@@ -36,6 +37,7 @@ function dearc_get_settings(): array {
 	$merged['suggestion_count']    = max( 1, min( 12, (int) $merged['suggestion_count'] ) );
 	$merged['enabled_post_types']  = is_array( $merged['enabled_post_types'] ) ? array_values( array_unique( $merged['enabled_post_types'] ) ) : array( 'post' );
 	$merged['auto_placement']      = ! empty( $merged['auto_placement'] ) ? 1 : 0;
+	$merged['fallback_mode']       = ( isset( $merged['fallback_mode'] ) && 'latest' === $merged['fallback_mode'] ) ? 'latest' : 'hide';
 	$merged['track_impressions']   = ! empty( $merged['track_impressions'] ) ? 1 : 0;
 	$merged['heading_text']        = ! empty( $merged['heading_text'] ) ? (string) $merged['heading_text'] : __( 'Read next', 'dearcontentica' );
 	$merged['excluded_categories'] = is_array( $merged['excluded_categories'] ) ? array_map( 'absint', $merged['excluded_categories'] ) : array();
@@ -112,6 +114,7 @@ function dearc_register_settings(): void {
 				'suggestion_count'    => 4,
 				'enabled_post_types'  => array( 'post' ),
 				'auto_placement'      => 1,
+				'fallback_mode'       => 'hide',
 				'track_impressions'   => 1,
 				'heading_text'        => __( 'Read next', 'dearcontentica' ),
 				'excluded_categories' => array(),
@@ -147,6 +150,22 @@ function dearc_register_settings(): void {
 		'dearc_auto_placement',
 		__( 'Automatic placement', 'dearcontentica' ),
 		'dearc_render_auto_placement_field',
+		'dearcontentica',
+		'dearc_main_section'
+	);
+
+	add_settings_field(
+		'dearc_shortcode_display',
+		__( 'Shortcode placement', 'dearcontentica' ),
+		'dearc_render_shortcode_field',
+		'dearcontentica',
+		'dearc_main_section'
+	);
+
+	add_settings_field(
+		'dearc_fallback_mode',
+		__( 'When fewer close matches exist', 'dearcontentica' ),
+		'dearc_render_fallback_mode_field',
 		'dearcontentica',
 		'dearc_main_section'
 	);
@@ -213,14 +232,18 @@ function dearc_sanitize_settings( $input ): array {
 	// 3. Auto placement.
 	$sanitized['auto_placement'] = ! empty( $input['auto_placement'] ) ? 1 : 0;
 
-	// 4. Track impressions.
+	// 4. Fallback mode ('hide' or 'latest').
+	$fallback_mode              = isset( $input['fallback_mode'] ) ? sanitize_key( $input['fallback_mode'] ) : 'hide';
+	$sanitized['fallback_mode'] = in_array( $fallback_mode, array( 'hide', 'latest' ), true ) ? $fallback_mode : 'hide';
+
+	// 5. Track impressions.
 	$sanitized['track_impressions'] = ! empty( $input['track_impressions'] ) ? 1 : 0;
 
-	// 5. Heading text.
+	// 6. Heading text.
 	$heading                   = isset( $input['heading_text'] ) ? sanitize_text_field( wp_unslash( $input['heading_text'] ) ) : '';
 	$sanitized['heading_text'] = '' !== $heading ? $heading : __( 'Read next', 'dearcontentica' );
 
-	// 5. Excluded categories.
+	// 7. Excluded categories.
 	$cat_ids = array();
 	if ( ! empty( $input['excluded_categories'] ) && is_array( $input['excluded_categories'] ) ) {
 		foreach ( $input['excluded_categories'] as $cat_id ) {
@@ -373,6 +396,58 @@ function dearc_render_settings_page(): void {
 		}
 	}
 	?>
+	<style>
+		.dearc-tooltip-wrap {
+			position: relative;
+			display: inline-flex;
+			align-items: center;
+			cursor: help;
+		}
+		.dearc-tooltip-wrap .dashicons {
+			color: #2271b1;
+			font-size: 20px;
+			width: 20px;
+			height: 20px;
+			line-height: 1;
+		}
+		.dearc-tooltip-wrap .dearc-tooltip-text {
+			visibility: hidden;
+			opacity: 0;
+			position: absolute;
+			z-index: 99999;
+			bottom: calc(100% + 8px);
+			left: 50%;
+			transform: translateX(-50%);
+			width: 260px;
+			background-color: #1d2327;
+			color: #fff;
+			text-align: left;
+			border-radius: 4px;
+			padding: 8px 12px;
+			font-size: 12px;
+			line-height: 1.4;
+			box-shadow: 0 3px 10px rgba(0,0,0,0.25);
+			transition: opacity 0.15s ease, visibility 0.15s ease;
+			pointer-events: none;
+			white-space: normal;
+			font-weight: normal;
+		}
+		.dearc-tooltip-wrap .dearc-tooltip-text::after {
+			content: '';
+			position: absolute;
+			top: 100%;
+			left: 50%;
+			margin-left: -5px;
+			border-width: 5px;
+			border-style: solid;
+			border-color: #1d2327 transparent transparent transparent;
+		}
+		.dearc-tooltip-wrap:hover .dearc-tooltip-text,
+		.dearc-tooltip-wrap:focus-within .dearc-tooltip-text {
+			visibility: visible;
+			opacity: 1;
+		}
+	</style>
 	<div class="wrap">
 		<h1>
 			<?php echo esc_html__( 'DearContentica Settings', 'dearcontentica' ); ?>
@@ -412,7 +487,7 @@ function dearc_render_suggestion_count_field(): void {
 	$settings = dearc_get_settings();
 	?>
 	<input type="number" name="dearc_settings[suggestion_count]" id="dearc_suggestion_count" min="1" max="12" value="<?php echo esc_attr( $settings['suggestion_count'] ); ?>" class="small-text" />
-	<p class="description"><?php echo esc_html__( 'Number of related posts to display (1 to 12, default: 4).', 'dearcontentica' ); ?></p>
+	<p class="description"><?php echo esc_html__( 'Maximum number of related posts to display (1 to 12, default: 4). The box will never show more than this count.', 'dearcontentica' ); ?></p>
 	<?php
 }
 
@@ -451,6 +526,54 @@ function dearc_render_auto_placement_field(): void {
 		<input type="checkbox" name="dearc_settings[auto_placement]" value="1" <?php checked( 1, $settings['auto_placement'] ); ?> />
 		<?php echo esc_html__( 'Automatically append the Read next box at the end of post content.', 'dearcontentica' ); ?>
 	</label>
+	<?php
+}
+
+/**
+ * Renders the shortcode placement field with copy button and explanatory tooltip.
+ *
+ * @return void
+ */
+function dearc_render_shortcode_field(): void {
+	?>
+	<div class="dearc-shortcode-wrap" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+		<input type="text" readonly value="[dearcontentica]" id="dearc-shortcode-code" class="regular-text" style="width: auto; max-width: 170px; font-family: monospace; font-weight: 600; background: #f0f0f1; cursor: pointer;" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'dearcontentica' ); ?>" />
+		<button type="button" class="button button-secondary dearc-copy-btn" onclick="navigator.clipboard.writeText('[dearcontentica]'); var b=this; b.innerText='<?php echo esc_js( __( 'Copied!', 'dearcontentica' ) ); ?>'; setTimeout(function(){ b.innerText='<?php echo esc_js( __( 'Copy Shortcode', 'dearcontentica' ) ); ?>'; }, 2000);">
+			<span class="dashicons dashicons-admin-page" style="vertical-align: text-top; font-size: 16px; width: 16px; height: 16px; margin-right: 4px;"></span><?php echo esc_html__( 'Copy Shortcode', 'dearcontentica' ); ?>
+		</button>
+		<span class="dearc-tooltip-wrap">
+			<span class="dashicons dashicons-editor-help" tabindex="0" aria-label="<?php esc_attr_e( 'Help information', 'dearcontentica' ); ?>"></span>
+			<span class="dearc-tooltip-text" role="tooltip"><?php echo esc_html__( 'Paste [dearcontentica] anywhere inside a post or block template to place the suggestions box at that exact position instead of automatically at the bottom.', 'dearcontentica' ); ?></span>
+		</span>
+	</div>
+	<p class="description">
+		<?php echo esc_html__( 'Place this shortcode in any post (using the Shortcode block or classic editor) for manual placement.', 'dearcontentica' ); ?>
+	</p>
+	<?php
+}
+
+/**
+ * Renders the fallback mode setting field.
+ *
+ * @return void
+ */
+function dearc_render_fallback_mode_field(): void {
+	$settings = dearc_get_settings();
+	$mode     = $settings['fallback_mode'] ?? 'hide';
+	?>
+	<fieldset>
+		<legend class="screen-reader-text"><span><?php echo esc_html__( 'When fewer close matches exist', 'dearcontentica' ); ?></span></legend>
+		<label style="display: block; margin-bottom: 8px;">
+			<input type="radio" name="dearc_settings[fallback_mode]" value="hide" <?php checked( 'hide', $mode ); ?> />
+			<strong><?php echo esc_html__( 'Show only the close matches, and hide the box if there are none', 'dearcontentica' ); ?></strong>
+			<span class="description" style="display: block; margin-left: 24px;"><?php echo esc_html__( 'Recommended. The suggestion count acts as a maximum. Never pads the box with unrelated posts.', 'dearcontentica' ); ?></span>
+		</label>
+		<label style="display: block;">
+			<input type="radio" name="dearc_settings[fallback_mode]" value="latest" <?php checked( 'latest', $mode ); ?> />
+			<strong><?php echo esc_html__( 'Show the close matches, then fill the rest with the newest posts under a separate heading "Latest posts"', 'dearcontentica' ); ?></strong>
+			<span class="description" style="display: block; margin-left: 24px;"><?php echo esc_html__( 'Filler posts appear in their own section and are excluded from impression and click analytics.', 'dearcontentica' ); ?></span>
+		</label>
+	</fieldset>
 	<?php
 }
 

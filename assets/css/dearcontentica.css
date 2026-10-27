@@ -16,6 +16,14 @@
 	color: inherit;
 }
 
+.dearc-heading-fallback {
+	margin-top: 2rem;
+}
+
+.dearc-related-container > .dearc-heading:first-child {
+	margin-top: 0;
+}
+
 /* Grid layout with theme leakage resets */
 .dearc-grid {
 	display: grid;

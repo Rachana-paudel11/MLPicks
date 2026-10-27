@@ -47,6 +47,14 @@ Goal: Free, high-performance, privacy-first WordPress plugin that displays a "Re
 8. **Top-Level Admin Menu & Analytics Report**:
    - Registered under top-level menu **DearContentica** (position 63) with submenus **Settings** and **Report**.
    - Report displays total clicks, total impressions, overall CTR, 30-day top suggestion pairs, weak suggestions ("Most shown, never clicked"), and unrecommended posts.
+9. **Real Suggestions Only (Step 11 Engine)**:
+   - Suggestion count acts as a strict maximum; the box is never padded with unrelated content by default.
+   - Configurable `fallback_mode`:
+     - `hide` (default): Displays only genuine close matches (hand-picked or precomputed table matches). If zero close matches exist, the entire box is suppressed (zero HTML, no heading, no CSS/JS enqueued).
+     - `latest`: Displays genuine close matches under the main heading ("Read next"), and tops up remaining slots with newest posts under a dedicated secondary heading `<h3>Latest posts</h3>` (`dearc-heading-fallback`). If zero close matches exist, renders only the "Latest posts" section.
+   - Analytics Integrity: Filler cards never receive tracking attributes (`data-related-id`) on the frontend, and REST routes reject or ignore filler IDs. CTR in the analytics report is never diluted or distorted by filler posts.
+   - Asset Cache-Busting: Frontend stylesheets and JavaScript use dynamic `filemtime` versioning, ensuring browser caches refresh immediately whenever asset files are modified.
+   - Shortcode & Tooltip UI: One-click clipboard copy for `[dearcontentica]` with accessible Dashicons tooltip guides editors on Settings and post edit screens.
 
 ---
 

@@ -102,8 +102,13 @@ DearContentica is built with a strict privacy-first architecture:
 * Implemented accessible single-link card targets, clean semantic lists, and aria-labelledby heading association.
 * Added 3-line title clamping and fixed 16:9 lazy-loading thumbnail presentation.
 * Omitted empty image placeholder blocks for posts without featured images.
-* Added consistent skipping and REST rejection of untitled post suggestions across matching, display, and analytics.
+* Consistent skipping and REST rejection of untitled post suggestions across matching, display, and analytics.
 * Primed post and thumbnail caches to optimize single post view query performance.
+* Suggestion count acts as a strict maximum; the box is never padded with unrelated content by default.
+* Added fallback mode setting: "Show only the close matches, and hide the box if there are none" (default) or "Latest posts" fallback under a separate heading.
+* Strictly excluded filler posts from impression, click, and CTR analytics tracking.
+* Added prominent [dearcontentica] shortcode display with one-click copy and explanatory tooltip on Settings page and post editor.
+* Implemented automatic stylesheet and script cache-busting using filemtime.
 
 = 1.1.0 =
 * Added privacy-friendly suggestion click tracking table and REST route with rate limiting.
