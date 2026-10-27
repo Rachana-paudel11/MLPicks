@@ -164,7 +164,7 @@ function dearc_register_settings(): void {
 
 	add_settings_field(
 		'dearc_fallback_mode',
-		__( 'When fewer close matches exist', 'dearcontentica' ),
+		__( 'If not enough related posts', 'dearcontentica' ),
 		'dearc_render_fallback_mode_field',
 		'dearcontentica',
 		'dearc_main_section'
@@ -610,16 +610,16 @@ function dearc_render_fallback_mode_field(): void {
 	$mode     = $settings['fallback_mode'] ?? 'hide';
 	?>
 	<fieldset>
-		<legend class="screen-reader-text"><span><?php echo esc_html__( 'When fewer close matches exist', 'dearcontentica' ); ?></span></legend>
+		<legend class="screen-reader-text"><span><?php echo esc_html__( 'If not enough related posts', 'dearcontentica' ); ?></span></legend>
 		<label style="display: block; margin-bottom: 8px;">
 			<input type="radio" name="dearc_settings[fallback_mode]" value="hide" <?php checked( 'hide', $mode ); ?> />
-			<strong><?php echo esc_html__( 'Show only the close matches, and hide the box if there are none', 'dearcontentica' ); ?></strong>
-			<span class="description" style="display: block; margin-left: 24px;"><?php echo esc_html__( 'Recommended. The suggestion count acts as a maximum. Never pads the box with unrelated posts.', 'dearcontentica' ); ?></span>
+			<strong><?php echo esc_html__( 'Show only real matches (Recommended)', 'dearcontentica' ); ?></strong>
+			<span class="description" style="display: block; margin-left: 24px;"><?php echo esc_html__( 'Shows whatever close matches exist, and hides the box if none are found. Never shows unrelated posts.', 'dearcontentica' ); ?></span>
 		</label>
 		<label style="display: block;">
 			<input type="radio" name="dearc_settings[fallback_mode]" value="latest" <?php checked( 'latest', $mode ); ?> />
-			<strong><?php echo esc_html__( 'Show the close matches, then fill the rest with the newest posts under a separate heading "Latest posts"', 'dearcontentica' ); ?></strong>
-			<span class="description" style="display: block; margin-left: 24px;"><?php echo esc_html__( 'Filler posts appear in their own section and are excluded from impression and click analytics.', 'dearcontentica' ); ?></span>
+			<strong><?php echo esc_html__( 'Fill empty spots with latest posts', 'dearcontentica' ); ?></strong>
+			<span class="description" style="display: block; margin-left: 24px;"><?php echo esc_html__( 'Shows close matches first, then tops up remaining cards with newest posts under a "Latest posts" heading. Filler posts do not record analytics.', 'dearcontentica' ); ?></span>
 		</label>
 	</fieldset>
 	<?php
