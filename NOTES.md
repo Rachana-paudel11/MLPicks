@@ -55,6 +55,12 @@ Goal: Free, high-performance, privacy-first WordPress plugin that displays a "Re
    - Analytics Integrity: Filler cards never receive tracking attributes (`data-related-id`) on the frontend, and REST routes reject or ignore filler IDs. CTR in the analytics report is never diluted or distorted by filler posts.
    - Asset Cache-Busting: Frontend stylesheets and JavaScript use dynamic `filemtime` versioning, ensuring browser caches refresh immediately whenever asset files are modified.
    - Shortcode & Tooltip UI: One-click clipboard copy for `[dearcontentica]` with accessible Dashicons tooltip guides editors on Settings and post edit screens.
+10. **Per-Post Control & Safety Guards (Step 12 Engine)**:
+    - Per-Post Suppression (`_dearc_hide`): Editors can selectively suppress suggestions on individual posts via the "Hide the Read next box on this post" checkbox. Obeyed by both auto-placement and shortcodes; cleaned up from `wp_postmeta` during uninstallation.
+    - Strictly One Box Per Post Per Page: Static registry (`self::$rendered_posts`) and re-entrancy lock (`self::$is_rendering`) guarantee that a post never renders more than one box, even if multiple shortcodes are present or auto-placement runs.
+    - Loop & Environment Safety: Auto-placement runs strictly on singular front-end views of enabled post types in the main query and loop (`is_singular() && is_main_query() && in_the_loop()`). Automatically suppressed in feeds, REST requests, admin views, and excerpts.
+    - Zero Recursive Filtering: Suggestions render using only `get_the_title`, `get_permalink`, and `get_the_post_thumbnail`. Never invokes `the_content`, `get_the_excerpt`, `apply_filters('the_content')`, `do_shortcode`, or `do_blocks` on candidate posts, preventing infinite recursion risks.
+    - Conflicting Plugins Notice: Administrator warning displayed on Settings page if another related-posts plugin (`ait-ai-related-posts`, `yet-another-related-posts-plugin`, `contextual-related-posts`, or Jetpack) is active.
 
 ---
 

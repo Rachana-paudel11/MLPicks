@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: DearContentica 1.2.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-27 08:31+0000\n"
+"POT-Creation-Date: 2026-10-27 08:41+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -17,7 +17,7 @@ msgstr ""
 msgid "Settings"
 msgstr ""
 
-#: includes/class-dearc-settings.php:24 includes/class-dearc-settings.php:42 includes/class-dearc-settings.php:119 includes/class-dearc-settings.php:244 includes/class-dearc-display.php:132
+#: includes/class-dearc-settings.php:24 includes/class-dearc-settings.php:42 includes/class-dearc-settings.php:119 includes/class-dearc-settings.php:244 includes/class-dearc-display.php:147
 msgid "Read next"
 msgstr ""
 
@@ -33,11 +33,11 @@ msgstr ""
 msgid "Automatic placement"
 msgstr ""
 
-#: includes/class-dearc-settings.php:159 includes/class-dearc-meta-box.php:83
+#: includes/class-dearc-settings.php:159 includes/class-dearc-meta-box.php:96
 msgid "Shortcode placement"
 msgstr ""
 
-#: includes/class-dearc-settings.php:167 includes/class-dearc-settings.php:565
+#: includes/class-dearc-settings.php:167 includes/class-dearc-settings.php:613
 msgid "When fewer close matches exist"
 msgstr ""
 
@@ -61,7 +61,7 @@ msgstr ""
 msgid "DearContentica"
 msgstr ""
 
-#: includes/class-dearc-settings.php:300 includes/class-dearc-settings.php:453
+#: includes/class-dearc-settings.php:300 includes/class-dearc-settings.php:485
 msgid "DearContentica Settings"
 msgstr ""
 
@@ -73,99 +73,103 @@ msgstr ""
 msgid "Report"
 msgstr ""
 
-#: includes/class-dearc-settings.php:361 includes/class-dearc-report.php:70
+#: includes/class-dearc-settings.php:393 includes/class-dearc-report.php:70
 msgid "Unauthorized access."
 msgstr ""
 
-#: includes/class-dearc-settings.php:454
+#: includes/class-dearc-settings.php:486
 msgid "View Click Report"
 msgstr ""
 
-#: includes/class-dearc-settings.php:463
+#: includes/class-dearc-settings.php:498
+msgid "Another related-posts plugin is active (%s). Showing two boxes can confuse readers and slow pages."
+msgstr ""
+
+#: includes/class-dearc-settings.php:511
 msgid "Warning: The selected excluded categories cover %1$d of %2$d (%3$d%%) published posts. This may severely limit suggestion quality and candidate availability."
 msgstr ""
 
-#: includes/class-dearc-settings.php:490
+#: includes/class-dearc-settings.php:538
 msgid "Maximum number of related posts to display (1 to 12, default: 4). The box will never show more than this count."
 msgstr ""
 
-#: includes/class-dearc-settings.php:513
+#: includes/class-dearc-settings.php:561
 msgid "Post types eligible for related content matching and auto-placement."
 msgstr ""
 
-#: includes/class-dearc-settings.php:527
+#: includes/class-dearc-settings.php:575
 msgid "Automatically append the Read next box at the end of post content."
 msgstr ""
 
-#: includes/class-dearc-settings.php:540 includes/class-dearc-meta-box.php:86
+#: includes/class-dearc-settings.php:588 includes/class-dearc-meta-box.php:99
 msgid "Click to select"
 msgstr ""
 
-#: includes/class-dearc-settings.php:541 includes/class-dearc-meta-box.php:87
+#: includes/class-dearc-settings.php:589 includes/class-dearc-meta-box.php:100
 msgid "Copied!"
 msgstr ""
 
-#: includes/class-dearc-settings.php:541 includes/class-dearc-settings.php:542
+#: includes/class-dearc-settings.php:589 includes/class-dearc-settings.php:590
 msgid "Copy Shortcode"
 msgstr ""
 
-#: includes/class-dearc-settings.php:545 includes/class-dearc-meta-box.php:91
+#: includes/class-dearc-settings.php:593 includes/class-dearc-meta-box.php:104
 msgid "Help information"
 msgstr ""
 
-#: includes/class-dearc-settings.php:546
+#: includes/class-dearc-settings.php:594
 msgid "Paste [dearcontentica] anywhere inside a post or block template to place the suggestions box at that exact position instead of automatically at the bottom."
 msgstr ""
 
-#: includes/class-dearc-settings.php:550
+#: includes/class-dearc-settings.php:598
 msgid "Place this shortcode in any post (using the Shortcode block or classic editor) for manual placement."
 msgstr ""
 
-#: includes/class-dearc-settings.php:568
+#: includes/class-dearc-settings.php:616
 msgid "Show only the close matches, and hide the box if there are none"
 msgstr ""
 
-#: includes/class-dearc-settings.php:569
+#: includes/class-dearc-settings.php:617
 msgid "Recommended. The suggestion count acts as a maximum. Never pads the box with unrelated posts."
 msgstr ""
 
-#: includes/class-dearc-settings.php:573
+#: includes/class-dearc-settings.php:621
 msgid "Show the close matches, then fill the rest with the newest posts under a separate heading \"Latest posts\""
 msgstr ""
 
-#: includes/class-dearc-settings.php:574
+#: includes/class-dearc-settings.php:622
 msgid "Filler posts appear in their own section and are excluded from impression and click analytics."
 msgstr ""
 
-#: includes/class-dearc-settings.php:589
+#: includes/class-dearc-settings.php:637
 msgid "Heading displayed above the cards (default: \"Read next\")."
 msgstr ""
 
-#: includes/class-dearc-settings.php:603
+#: includes/class-dearc-settings.php:651
 msgid "No categories found."
 msgstr ""
 
-#: includes/class-dearc-settings.php:618
+#: includes/class-dearc-settings.php:666
 msgid "Posts in these categories will not appear as suggestions or fallbacks."
 msgstr ""
 
-#: includes/class-dearc-settings.php:632
+#: includes/class-dearc-settings.php:680
 msgid "Comma-separated post IDs to exclude from suggestions and fallback."
 msgstr ""
 
-#: includes/class-dearc-settings.php:646
+#: includes/class-dearc-settings.php:694
 msgid "Record anonymous daily suggestion views when the suggestions box enters the viewport."
 msgstr ""
 
-#: includes/class-dearc-settings.php:648
+#: includes/class-dearc-settings.php:696
 msgid "Collects zero personal data. Disable to turn off impression beacons and queries completely."
 msgstr ""
 
-#: includes/class-dearc-display.php:295
+#: includes/class-dearc-display.php:311
 msgid "Related content"
 msgstr ""
 
-#: includes/class-dearc-display.php:338
+#: includes/class-dearc-display.php:354
 msgid "Latest posts"
 msgstr ""
 
@@ -173,23 +177,31 @@ msgstr ""
 msgid "Hand-picked suggestions"
 msgstr ""
 
-#: includes/class-dearc-meta-box.php:78
+#: includes/class-dearc-meta-box.php:55
+msgid "Hide the Read next box on this post"
+msgstr ""
+
+#: includes/class-dearc-meta-box.php:58
+msgid "Suppresses both automatic placement and the [dearcontentica] shortcode on this post."
+msgstr ""
+
+#: includes/class-dearc-meta-box.php:91
 msgid "Select up to 6 published posts to prioritize before automatic suggestions."
 msgstr ""
 
-#: includes/class-dearc-meta-box.php:87 includes/class-dearc-meta-box.php:88
+#: includes/class-dearc-meta-box.php:100 includes/class-dearc-meta-box.php:101
 msgid "Copy"
 msgstr ""
 
-#: includes/class-dearc-meta-box.php:92
+#: includes/class-dearc-meta-box.php:105
 msgid "Paste [dearcontentica] anywhere inside this post to position the suggestions box exactly where you want it."
 msgstr ""
 
-#: includes/class-dearc-meta-box.php:142
+#: includes/class-dearc-meta-box.php:155
 msgid "Slot %d:"
 msgstr ""
 
-#: includes/class-dearc-meta-box.php:146
+#: includes/class-dearc-meta-box.php:159
 msgid "&mdash; None &mdash;"
 msgstr ""
 

@@ -47,6 +47,19 @@ function dearc_render_hand_picked_meta_box( $post ): void {
 		$saved_ids = array();
 	}
 
+	$is_hidden = '1' === (string) get_post_meta( $post->ID, '_dearc_hide', true );
+	?>
+	<div class="dearc-meta-hide-box" style="margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid #dcdcde;">
+		<label style="font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 6px; cursor: pointer;">
+			<input type="checkbox" name="dearc_hide" value="1" <?php checked( true, $is_hidden ); ?> />
+			<?php echo esc_html__( 'Hide the Read next box on this post', 'dearcontentica' ); ?>
+		</label>
+		<p class="description" style="margin: 4px 0 0 22px;">
+			<?php echo esc_html__( 'Suppresses both automatic placement and the [dearcontentica] shortcode on this post.', 'dearcontentica' ); ?>
+		</p>
+	</div>
+	<?php
+
 	// Fetch up to 100 published posts of the same post type to populate dropdown options.
 	$available_posts = get_posts(
 		array(
@@ -174,6 +187,14 @@ function dearc_save_hand_picked_meta_box( int $post_id ): void {
 		return;
 	}
 
+	// 1. Save per-post hide setting (_dearc_hide).
+	if ( ! empty( $_POST['dearc_hide'] ) ) {
+		update_post_meta( $post_id, '_dearc_hide', '1' );
+	} else {
+		delete_post_meta( $post_id, '_dearc_hide' );
+	}
+
+	// 2. Save hand-picked suggestions.
 	if ( ! isset( $_POST['dearc_hand_picked'] ) || ! is_array( $_POST['dearc_hand_picked'] ) ) {
 		delete_post_meta( $post_id, '_dearc_hand_picked' );
 		return;

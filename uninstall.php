@@ -30,6 +30,8 @@ if ( is_multisite() ) {
 		delete_option( 'dearc_db_version' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Bulk meta cleanup on uninstall.
 		$wpdb->delete( $wpdb->postmeta, array( 'meta_key' => '_dearc_hand_picked' ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Bulk meta cleanup on uninstall.
+		$wpdb->delete( $wpdb->postmeta, array( 'meta_key' => '_dearc_hide' ) );
 		restore_current_blog();
 	}
 } else {
@@ -47,4 +49,6 @@ if ( is_multisite() ) {
 	delete_option( 'dearc_db_version' );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Bulk meta cleanup on uninstall.
 	$wpdb->delete( $wpdb->postmeta, array( 'meta_key' => '_dearc_hand_picked' ) );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Bulk meta cleanup on uninstall.
+	$wpdb->delete( $wpdb->postmeta, array( 'meta_key' => '_dearc_hide' ) );
 }

@@ -109,6 +109,11 @@ DearContentica is built with a strict privacy-first architecture:
 * Strictly excluded filler posts from impression, click, and CTR analytics tracking.
 * Added prominent [dearcontentica] shortcode display with one-click copy and explanatory tooltip on Settings page and post editor.
 * Implemented automatic stylesheet and script cache-busting using filemtime.
+* Added per-post "Hide the Read next box on this post" checkbox (`_dearc_hide`) in editor meta box.
+* Enforced strictly one box per post per page with static re-entry guard and rendered registry.
+* Strengthened frontend loop safety to render only on singular main queries, skipping feeds, excerpts, REST, and admin.
+* Added admin warning notice on Settings page if conflicting related posts plugins are active.
+* Added complete uninstallation cleanup for `_dearc_hide` and `_dearc_hand_picked` postmeta.
 
 = 1.1.0 =
 * Added privacy-friendly suggestion click tracking table and REST route with rate limiting.

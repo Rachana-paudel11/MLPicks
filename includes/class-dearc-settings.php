@@ -352,6 +352,38 @@ function dearc_redirect_old_admin_pages(): void {
 add_action( 'admin_init', 'dearc_redirect_old_admin_pages' );
 
 /**
+ * Detect active conflicting related posts plugins.
+ *
+ * @return string[] Array of detected plugin names.
+ */
+function dearc_get_conflicting_related_plugins(): array {
+	$conflicts      = array();
+	$active_plugins = (array) get_option( 'active_plugins', array() );
+
+	// 1. AIT AI Related Posts.
+	if ( class_exists( 'AIT_AI_Related_Posts' ) || in_array( 'ait-ai-related-posts/ait-ai-related-posts.php', $active_plugins, true ) ) {
+		$conflicts[] = 'AIT AI Related Posts';
+	}
+
+	// 2. Yet Another Related Posts Plugin (YARPP).
+	if ( defined( 'YARPP_VERSION' ) || class_exists( 'YARPP' ) || in_array( 'yet-another-related-posts-plugin/yarpp.php', $active_plugins, true ) ) {
+		$conflicts[] = 'Yet Another Related Posts Plugin (YARPP)';
+	}
+
+	// 3. Contextual Related Posts.
+	if ( defined( 'CRP_VERSION' ) || function_exists( 'ald_crp' ) || in_array( 'contextual-related-posts/contextual-related-posts.php', $active_plugins, true ) ) {
+		$conflicts[] = 'Contextual Related Posts';
+	}
+
+	// 4. Jetpack Related Posts.
+	if ( class_exists( 'Jetpack_RelatedPosts' ) || ( class_exists( 'Jetpack' ) && method_exists( 'Jetpack', 'is_module_active' ) && Jetpack::is_module_active( 'related-posts' ) ) ) {
+		$conflicts[] = 'Jetpack Related Posts';
+	}
+
+	return apply_filters( 'dearc_conflicting_plugins', $conflicts );
+}
+
+/**
  * Render the settings page.
  *
  * @return void
@@ -454,6 +486,22 @@ function dearc_render_settings_page(): void {
 			<a href="<?php echo esc_url( admin_url( 'admin.php?page=dearcontentica-report' ) ); ?>" class="page-title-action"><?php echo esc_html__( 'View Click Report', 'dearcontentica' ); ?></a>
 		</h1>
 		<?php settings_errors(); ?>
+		<?php
+		$conflicting_plugins = dearc_get_conflicting_related_plugins();
+		if ( ! empty( $conflicting_plugins ) ) :
+			?>
+			<div class="notice notice-warning">
+				<p>
+					<?php
+					printf(
+						/* translators: %s: comma-separated list of active conflicting plugins */
+						esc_html__( 'Another related-posts plugin is active (%s). Showing two boxes can confuse readers and slow pages.', 'dearcontentica' ),
+						esc_html( implode( ', ', $conflicting_plugins ) )
+					);
+					?>
+				</p>
+			</div>
+		<?php endif; ?>
 		<?php if ( $total_published > 0 && $excluded_coverage > ( $total_published / 2 ) ) : ?>
 			<div class="notice notice-warning">
 				<p>

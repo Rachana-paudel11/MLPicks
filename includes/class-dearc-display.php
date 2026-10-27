@@ -24,6 +24,13 @@ class DearC_Display {
 	private static $rendered_posts = array();
 
 	/**
+	 * Re-entrancy guard to prevent recursive execution during rendering.
+	 *
+	 * @var bool
+	 */
+	private static $is_rendering = false;
+
+	/**
 	 * Hook display callbacks and shortcodes.
 	 *
 	 * @return void
@@ -55,12 +62,13 @@ class DearC_Display {
 	}
 
 	/**
-	 * Reset the rendered registry (useful for testing).
+	 * Reset the rendered registry and rendering lock (useful for testing).
 	 *
 	 * @return void
 	 */
 	public static function reset_rendered(): void {
 		self::$rendered_posts = array();
+		self::$is_rendering   = false;
 	}
 
 	/**
@@ -122,9 +130,16 @@ class DearC_Display {
 	 * @return string Escaped HTML markup or empty string.
 	 */
 	public static function get_related_html( int $post_id ): string {
-		if ( $post_id <= 0 ) {
+		if ( $post_id <= 0 || self::$is_rendering ) {
 			return '';
 		}
+
+		// Obey per-post hide setting.
+		if ( '1' === (string) get_post_meta( $post_id, '_dearc_hide', true ) ) {
+			return '';
+		}
+
+		self::$is_rendering = true;
 
 		$settings      = dearc_get_settings();
 		$limit         = (int) ( $settings['suggestion_count'] ?? 4 );
@@ -266,6 +281,7 @@ class DearC_Display {
 
 		// If no real suggestions and no filler cards exist, output nothing.
 		if ( empty( $real_ids ) && empty( $filler_ids ) ) {
+			self::$is_rendering = false;
 			return '';
 		}
 
@@ -372,6 +388,7 @@ class DearC_Display {
 
 		$output .= '</section>';
 
+		self::$is_rendering = false;
 		return $output;
 	}
 
@@ -388,8 +405,20 @@ class DearC_Display {
 			return '';
 		}
 
-		self::mark_rendered( (int) $post_id );
-		return self::get_related_html( (int) $post_id );
+		$post_id = (int) $post_id;
+
+		// Obey per-post hide setting.
+		if ( '1' === (string) get_post_meta( $post_id, '_dearc_hide', true ) ) {
+			return '';
+		}
+
+		// Strictly one box per post per page.
+		if ( self::is_rendered( $post_id ) ) {
+			return '';
+		}
+
+		self::mark_rendered( $post_id );
+		return self::get_related_html( $post_id );
 	}
 
 	/**
@@ -399,6 +428,11 @@ class DearC_Display {
 	 * @return string Modified post content.
 	 */
 	public static function auto_place_related( string $content ): string {
+		// Never in admin, feeds, or REST requests.
+		if ( is_admin() || is_feed() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
+			return $content;
+		}
+
 		$settings = dearc_get_settings();
 		if ( empty( $settings['auto_placement'] ) ) {
 			return $content;
@@ -419,8 +453,15 @@ class DearC_Display {
 			return $content;
 		}
 
+		$post_id = (int) $post_id;
+
+		// Obey per-post hide setting.
+		if ( '1' === (string) get_post_meta( $post_id, '_dearc_hide', true ) ) {
+			return $content;
+		}
+
 		// Render only once per page/post.
-		if ( self::is_rendered( (int) $post_id ) ) {
+		if ( self::is_rendered( $post_id ) ) {
 			return $content;
 		}
 
@@ -429,8 +470,8 @@ class DearC_Display {
 			return $content;
 		}
 
-		self::mark_rendered( (int) $post_id );
-		return $content . self::get_related_html( (int) $post_id );
+		self::mark_rendered( $post_id );
+		return $content . self::get_related_html( $post_id );
 	}
 }
 
