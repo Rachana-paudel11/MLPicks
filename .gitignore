@@ -5,3 +5,5 @@ vendor/
 *.log
 .env
 *.zip
+
+CLAUDE.md
