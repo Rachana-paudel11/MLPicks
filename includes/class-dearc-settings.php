@@ -610,17 +610,11 @@ function dearc_render_settings_page(): void {
 			font-weight: 600;
 			color: #2271b1;
 		}
-		.dearc-sc-desc {
-			margin: 0 0 12px;
-			color: #50575e;
-			font-size: 13px;
-			line-height: 1.45;
-		}
 		.dearc-sc-snippets {
 			display: flex;
 			flex-direction: column;
 			gap: 8px;
-			margin-bottom: 12px;
+			margin-bottom: 4px;
 		}
 		.dearc-sc-row {
 			display: flex;
@@ -636,19 +630,89 @@ function dearc_render_settings_page(): void {
 			background: #fff !important;
 			cursor: pointer;
 		}
-		.dearc-sc-attrs {
-			margin: 10px 0 0;
-			padding: 10px 14px;
-			background: #f0f0f1;
-			border-left: 3px solid #2271b1;
-			border-radius: 0 3px 3px 0;
+		.dearc-sc-attrs-bar {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+			margin-top: 12px;
+			padding-top: 10px;
+			border-top: 1px dashed #dcdcde;
 			font-size: 12px;
-			line-height: 1.5;
-			color: #50575e;
 		}
-		.dearc-sc-attrs ul {
-			margin: 4px 0 0 18px;
-			list-style: disc;
+		.dearc-sc-attrs-label {
+			display: inline-flex;
+			align-items: center;
+			gap: 4px;
+			color: #50575e;
+			font-size: 12px;
+		}
+		.dearc-sc-attrs-label .dashicons {
+			font-size: 15px;
+			width: 15px;
+			height: 15px;
+			line-height: 1;
+			color: #646970;
+		}
+		.dearc-sc-attrs-chips {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			flex-wrap: wrap;
+		}
+		.dearc-attr-chip {
+			display: inline-flex;
+			align-items: center;
+			gap: 4px;
+			background: #f0f0f1;
+			border: 1px solid #dcdcde;
+			border-radius: 12px;
+			padding: 2px 9px;
+			font-size: 12px;
+			color: #1d2327;
+			cursor: help;
+			transition: all 0.15s ease;
+			outline: none;
+		}
+		.dearc-attr-chip code {
+			background: transparent;
+			padding: 0;
+			font-size: 12px;
+			font-weight: 600;
+			color: #2271b1;
+		}
+		.dearc-attr-chip .dashicons {
+			font-size: 14px;
+			width: 14px;
+			height: 14px;
+			line-height: 1;
+			color: #787c82;
+			transition: color 0.15s ease;
+		}
+		.dearc-attr-chip:hover,
+		.dearc-attr-chip:focus {
+			background: #2271b1;
+			border-color: #2271b1;
+			color: #fff;
+		}
+		.dearc-attr-chip:hover code,
+		.dearc-attr-chip:focus code {
+			color: #fff;
+		}
+		.dearc-attr-chip:hover .dashicons,
+		.dearc-attr-chip:focus .dashicons {
+			color: #fff;
+		}
+		.dearc-attr-chip .dearc-tooltip-text {
+			width: 250px;
+			font-size: 12px;
+			line-height: 1.45;
+			font-weight: normal;
+		}
+		.dearc-attr-chip .dearc-tooltip-text strong {
+			color: #72aee6;
+			font-family: monospace;
+			font-size: 12px;
 		}
 	</style>
 	<div class="wrap dearc-settings-wrap">
@@ -858,12 +922,9 @@ function dearc_render_shortcode_field(): void {
 				<span class="dearc-sc-badge">[dearcontentica_related_articles]</span>
 				<span class="dearc-tooltip-wrap">
 					<span class="dashicons dashicons-editor-help" tabindex="0" aria-label="<?php esc_attr_e( 'Help information', 'dearcontentica' ); ?>"></span>
-					<span class="dearc-tooltip-text" role="tooltip"><?php echo esc_html__( 'Paste [dearcontentica] anywhere inside a post or block template to place the suggestions box at that exact position instead of automatically at the bottom.', 'dearcontentica' ); ?></span>
+					<span class="dearc-tooltip-text" role="tooltip"><?php echo esc_html__( 'Places the related articles box at an exact position inside post content or page templates instead of automatically at the bottom.', 'dearcontentica' ); ?></span>
 				</span>
 			</h4>
-			<p class="dearc-sc-desc">
-				<?php echo esc_html__( 'Places the related articles box at an exact position inside post content or page templates instead of automatically at the bottom.', 'dearcontentica' ); ?>
-			</p>
 			<div class="dearc-sc-snippets">
 				<div class="dearc-sc-row">
 					<input type="text" readonly value="[dearcontentica]" id="dearc-shortcode-code" class="regular-text dearc-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'dearcontentica' ); ?>" />
@@ -878,13 +939,37 @@ function dearc_render_shortcode_field(): void {
 					</button>
 				</div>
 			</div>
-			<div class="dearc-sc-attrs">
-				<strong><?php echo esc_html__( 'Supported attributes:', 'dearcontentica' ); ?></strong>
-				<ul>
-					<li><code>count</code>: <?php echo esc_html__( 'Number of suggestions to display (1 to 12). Overrides the global setting.', 'dearcontentica' ); ?></li>
-					<li><code>heading</code>: <?php echo esc_html__( 'Custom heading text above the recommendation cards.', 'dearcontentica' ); ?></li>
-					<li><code>fallback</code>: <?php echo esc_html__( 'Fallback behavior if not enough matches found: "hide" (default) or "latest".', 'dearcontentica' ); ?></li>
-				</ul>
+			<div class="dearc-sc-attrs-bar">
+				<span class="dearc-sc-attrs-label">
+					<span class="dashicons dashicons-tag" aria-hidden="true"></span>
+					<strong><?php echo esc_html__( 'Supported attributes:', 'dearcontentica' ); ?></strong>
+				</span>
+				<div class="dearc-sc-attrs-chips">
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'count attribute info', 'dearcontentica' ); ?>">
+						<code>count</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong>count</strong><br>
+							<?php echo esc_html__( 'Number of suggestions to display (1 to 12). Overrides the global setting.', 'dearcontentica' ); ?>
+						</span>
+					</span>
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'heading attribute info', 'dearcontentica' ); ?>">
+						<code>heading</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong>heading</strong><br>
+							<?php echo esc_html__( 'Custom heading text above the recommendation cards.', 'dearcontentica' ); ?>
+						</span>
+					</span>
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'fallback attribute info', 'dearcontentica' ); ?>">
+						<code>fallback</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong>fallback</strong><br>
+							<?php echo esc_html__( 'Fallback behavior if not enough matches found: "hide" (default) or "latest".', 'dearcontentica' ); ?>
+						</span>
+					</span>
+				</div>
 			</div>
 		</div>
 
@@ -893,10 +978,11 @@ function dearc_render_shortcode_field(): void {
 			<h4 class="dearc-sc-title">
 				<span><?php echo esc_html__( 'Recent Articles', 'dearcontentica' ); ?></span>
 				<span class="dearc-sc-badge">[dearcontentica_recent_articles]</span>
+				<span class="dearc-tooltip-wrap">
+					<span class="dashicons dashicons-editor-help" tabindex="0" aria-label="<?php esc_attr_e( 'Help information', 'dearcontentica' ); ?>"></span>
+					<span class="dearc-tooltip-text" role="tooltip"><?php echo esc_html__( 'Displays newest published articles from the same category or site-wide. Discovery cards do not record analytics impressions.', 'dearcontentica' ); ?></span>
+				</span>
 			</h4>
-			<p class="dearc-sc-desc">
-				<?php echo esc_html__( 'Displays newest published articles from the same category or site-wide. Discovery cards do not record analytics impressions.', 'dearcontentica' ); ?>
-			</p>
 			<div class="dearc-sc-snippets">
 				<div class="dearc-sc-row">
 					<input type="text" readonly value='[dearcontentica_recent_articles count="4"]' class="regular-text dearc-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'dearcontentica' ); ?>" />
@@ -905,14 +991,45 @@ function dearc_render_shortcode_field(): void {
 					</button>
 				</div>
 			</div>
-			<div class="dearc-sc-attrs">
-				<strong><?php echo esc_html__( 'Supported attributes:', 'dearcontentica' ); ?></strong>
-				<ul>
-					<li><code>count</code>: <?php echo esc_html__( 'Number of articles to display (1 to 12, default 4).', 'dearcontentica' ); ?></li>
-					<li><code>category</code>: <?php echo esc_html__( 'Optional comma-separated category slugs or term IDs to filter by.', 'dearcontentica' ); ?></li>
-					<li><code>heading</code>: <?php echo esc_html__( 'Custom heading text (default: "Recent articles").', 'dearcontentica' ); ?></li>
-					<li><code>exclude_current</code>: <?php echo esc_html__( 'Exclude the current post on singular views ("yes" or "no", default "yes").', 'dearcontentica' ); ?></li>
-				</ul>
+			<div class="dearc-sc-attrs-bar">
+				<span class="dearc-sc-attrs-label">
+					<span class="dashicons dashicons-tag" aria-hidden="true"></span>
+					<strong><?php echo esc_html__( 'Supported attributes:', 'dearcontentica' ); ?></strong>
+				</span>
+				<div class="dearc-sc-attrs-chips">
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'count attribute info', 'dearcontentica' ); ?>">
+						<code>count</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong>count</strong><br>
+							<?php echo esc_html__( 'Number of articles to display (1 to 12, default 4).', 'dearcontentica' ); ?>
+						</span>
+					</span>
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'category attribute info', 'dearcontentica' ); ?>">
+						<code>category</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong>category</strong><br>
+							<?php echo esc_html__( 'Optional comma-separated category slugs or term IDs to filter by.', 'dearcontentica' ); ?>
+						</span>
+					</span>
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'heading attribute info', 'dearcontentica' ); ?>">
+						<code>heading</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong>heading</strong><br>
+							<?php echo esc_html__( 'Custom heading text (default: "Recent articles").', 'dearcontentica' ); ?>
+						</span>
+					</span>
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'exclude_current attribute info', 'dearcontentica' ); ?>">
+						<code>exclude_current</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong>exclude_current</strong><br>
+							<?php echo esc_html__( 'Exclude the current post on singular views ("yes" or "no", default "yes").', 'dearcontentica' ); ?>
+						</span>
+					</span>
+				</div>
 			</div>
 		</div>
 
@@ -921,10 +1038,11 @@ function dearc_render_shortcode_field(): void {
 			<h4 class="dearc-sc-title">
 				<span><?php echo esc_html__( 'Most Read & Trending', 'dearcontentica' ); ?></span>
 				<span class="dearc-sc-badge">[dearcontentica_most_read]</span>
+				<span class="dearc-tooltip-wrap">
+					<span class="dashicons dashicons-editor-help" tabindex="0" aria-label="<?php esc_attr_e( 'Help information', 'dearcontentica' ); ?>"></span>
+					<span class="dearc-tooltip-text" role="tooltip"><?php echo esc_html__( 'Displays top articles ranked by visitor view counts. Use period="2" for 48-hour trending stories or period="30" for monthly top articles.', 'dearcontentica' ); ?></span>
+				</span>
 			</h4>
-			<p class="dearc-sc-desc">
-				<?php echo esc_html__( 'Displays top articles ranked by visitor view counts. Use period="2" for 48-hour trending stories or period="30" for monthly top articles.', 'dearcontentica' ); ?>
-			</p>
 			<div class="dearc-sc-snippets">
 				<div class="dearc-sc-row">
 					<input type="text" readonly value='[dearcontentica_most_read period="2" count="4" heading="Trending stories"]' class="regular-text dearc-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'dearcontentica' ); ?>" />
@@ -939,15 +1057,53 @@ function dearc_render_shortcode_field(): void {
 					</button>
 				</div>
 			</div>
-			<div class="dearc-sc-attrs">
-				<strong><?php echo esc_html__( 'Supported attributes:', 'dearcontentica' ); ?></strong>
-				<ul>
-					<li><code>period</code>: <?php echo esc_html__( 'Time window: "2" (trending 48h), "7" (week), "30" (month, default), "all" (all-time), or whole days (1 to 365).', 'dearcontentica' ); ?></li>
-					<li><code>count</code>: <?php echo esc_html__( 'Number of articles to display (1 to 12, default 4).', 'dearcontentica' ); ?></li>
-					<li><code>category</code>: <?php echo esc_html__( 'Optional comma-separated category slugs or term IDs to filter by.', 'dearcontentica' ); ?></li>
-					<li><code>heading</code>: <?php echo esc_html__( 'Custom heading text (default: "Most read").', 'dearcontentica' ); ?></li>
-					<li><code>exclude_current</code>: <?php echo esc_html__( 'Exclude the current post on singular views ("yes" or "no", default "yes").', 'dearcontentica' ); ?></li>
-				</ul>
+			<div class="dearc-sc-attrs-bar">
+				<span class="dearc-sc-attrs-label">
+					<span class="dashicons dashicons-tag" aria-hidden="true"></span>
+					<strong><?php echo esc_html__( 'Supported attributes:', 'dearcontentica' ); ?></strong>
+				</span>
+				<div class="dearc-sc-attrs-chips">
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'period attribute info', 'dearcontentica' ); ?>">
+						<code>period</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong>period</strong><br>
+							<?php echo esc_html__( 'Time window: "2" (trending 48h), "7" (week), "30" (month, default), "all" (all-time), or whole days (1 to 365).', 'dearcontentica' ); ?>
+						</span>
+					</span>
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'count attribute info', 'dearcontentica' ); ?>">
+						<code>count</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong>count</strong><br>
+							<?php echo esc_html__( 'Number of articles to display (1 to 12, default 4).', 'dearcontentica' ); ?>
+						</span>
+					</span>
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'category attribute info', 'dearcontentica' ); ?>">
+						<code>category</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong>category</strong><br>
+							<?php echo esc_html__( 'Optional comma-separated category slugs or term IDs to filter by.', 'dearcontentica' ); ?>
+						</span>
+					</span>
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'heading attribute info', 'dearcontentica' ); ?>">
+						<code>heading</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong>heading</strong><br>
+							<?php echo esc_html__( 'Custom heading text (default: "Most read").', 'dearcontentica' ); ?>
+						</span>
+					</span>
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'exclude_current attribute info', 'dearcontentica' ); ?>">
+						<code>exclude_current</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong>exclude_current</strong><br>
+							<?php echo esc_html__( 'Exclude the current post on singular views ("yes" or "no", default "yes").', 'dearcontentica' ); ?>
+						</span>
+					</span>
+				</div>
 			</div>
 		</div>
 	</div>

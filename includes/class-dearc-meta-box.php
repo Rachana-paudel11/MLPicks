@@ -27,8 +27,7 @@ function dearc_register_hand_picked_meta_box(): void {
 		);
 	}
 }
-// Meta box registration removed: DearContentica runs 100% automatically without editor clutter.
-// add_action( 'add_meta_boxes', 'dearc_register_hand_picked_meta_box' );
+// Optional manual registration hook: add_action( 'add_meta_boxes', 'dearc_register_hand_picked_meta_box' ).
 
 /**
  * Render the hand-picked suggestions meta box.
