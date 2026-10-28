@@ -53,11 +53,18 @@ function dearc_handle_post_status_transition( string $new_status, string $old_st
 		if ( ! wp_next_scheduled( 'dearc_compute_related', array( $post_id ) ) ) {
 			wp_schedule_single_event( time(), 'dearc_compute_related', array( $post_id ) );
 		}
+		if ( ! wp_next_scheduled( 'dearc_compute_vector', array( $post_id ) ) ) {
+			wp_schedule_single_event( time(), 'dearc_compute_vector', array( $post_id ) );
+		}
 		dearc_invalidate_discovery_cache();
 	} elseif ( 'publish' === $old_status && 'publish' !== $new_status ) {
-		// Unpublished or moved to draft/trash: clear cron and remove saved relationships.
+		// Unpublished or moved to draft/trash: clear cron and remove saved relationships and vector.
 		wp_clear_scheduled_hook( 'dearc_compute_related', array( $post_id ) );
+		wp_clear_scheduled_hook( 'dearc_compute_vector', array( $post_id ) );
 		dearc_delete_post_related_rows( $post_id );
+		if ( function_exists( 'dearc_delete_post_vector' ) ) {
+			dearc_delete_post_vector( $post_id );
+		}
 		dearc_invalidate_discovery_cache();
 	}
 }
@@ -81,7 +88,11 @@ function dearc_invalidate_discovery_cache(): void {
  */
 function dearc_handle_post_deleted( int $post_id ): void {
 	wp_clear_scheduled_hook( 'dearc_compute_related', array( $post_id ) );
+	wp_clear_scheduled_hook( 'dearc_compute_vector', array( $post_id ) );
 	dearc_delete_post_related_rows( $post_id );
+	if ( function_exists( 'dearc_delete_post_vector' ) ) {
+		dearc_delete_post_vector( $post_id );
+	}
 	dearc_invalidate_discovery_cache();
 }
 add_action( 'deleted_post', 'dearc_handle_post_deleted' );
@@ -94,7 +105,11 @@ add_action( 'deleted_post', 'dearc_handle_post_deleted' );
  */
 function dearc_handle_post_trashed( int $post_id ): void {
 	wp_clear_scheduled_hook( 'dearc_compute_related', array( $post_id ) );
+	wp_clear_scheduled_hook( 'dearc_compute_vector', array( $post_id ) );
 	dearc_delete_post_related_rows( $post_id );
+	if ( function_exists( 'dearc_delete_post_vector' ) ) {
+		dearc_delete_post_vector( $post_id );
+	}
 	dearc_invalidate_discovery_cache();
 }
 add_action( 'trash_post', 'dearc_handle_post_trashed' );
@@ -295,3 +310,373 @@ function dearc_cron_process_backfill_batch(): void {
 	}
 }
 add_action( 'dearc_process_backfill_batch', 'dearc_cron_process_backfill_batch' );
+
+/**
+ * WP-Cron handler for calculating content vector for a single post.
+ *
+ * @param int $post_id Post ID.
+ * @return void
+ */
+function dearc_cron_compute_vector( int $post_id ): void {
+	if ( $post_id <= 0 ) {
+		return;
+	}
+
+	if ( function_exists( 'dearc_compute_and_save_vector' ) ) {
+		dearc_compute_and_save_vector( $post_id );
+	}
+}
+add_action( 'dearc_compute_vector', 'dearc_cron_compute_vector' );
+
+/**
+ * Start or resume the batch vector backfill process.
+ *
+ * @param bool $force_restart Whether to reset progress and restart from the beginning.
+ * @return void
+ */
+function dearc_start_vector_backfill( bool $force_restart = false ): void {
+	$state = get_option( 'dearc_vector_backfill_state', array() );
+
+	if ( ! $force_restart && ! empty( $state['status'] ) && 'running' === $state['status'] ) {
+		if ( ! wp_next_scheduled( 'dearc_process_vector_backfill_batch' ) ) {
+			wp_schedule_single_event( time(), 'dearc_process_vector_backfill_batch' );
+		}
+		return;
+	}
+
+	if ( function_exists( 'dearc_refresh_global_idf' ) ) {
+		dearc_refresh_global_idf();
+	}
+
+	$initial_state = array(
+		'status'       => 'running',
+		'last_post_id' => 0,
+		'processed'    => 0,
+		'updated_at'   => current_time( 'mysql', true ),
+	);
+	update_option( 'dearc_vector_backfill_state', $initial_state, false );
+
+	if ( ! wp_next_scheduled( 'dearc_process_vector_backfill_batch' ) ) {
+		wp_schedule_single_event( time(), 'dearc_process_vector_backfill_batch' );
+	}
+}
+
+/**
+ * WP-Cron handler for processing a batch of 20 posts during vector backfill.
+ * Resumes from last_post_id until all published posts of enabled post types are processed.
+ *
+ * @return void
+ */
+function dearc_cron_process_vector_backfill_batch(): void {
+	$state = get_option( 'dearc_vector_backfill_state', array() );
+	if ( empty( $state['status'] ) || 'running' !== $state['status'] ) {
+		return;
+	}
+
+	$last_post_id  = (int) ( $state['last_post_id'] ?? 0 );
+	$enabled_types = function_exists( 'dearc_get_enabled_post_types' ) ? dearc_get_enabled_post_types() : array( 'post' );
+	if ( empty( $enabled_types ) ) {
+		$state['status']     = 'completed';
+		$state['updated_at'] = current_time( 'mysql', true );
+		update_option( 'dearc_vector_backfill_state', $state, false );
+		return;
+	}
+
+	global $wpdb;
+
+	$type_placeholders = implode( ',', array_fill( 0, count( $enabled_types ), '%s' ) );
+	$query_params      = array_merge( $enabled_types, array( $last_post_id ) );
+
+	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	$sql = $wpdb->prepare(
+		"SELECT ID FROM {$wpdb->posts} 
+		WHERE post_status = 'publish' 
+		AND post_password = '' 
+		AND post_type IN ($type_placeholders) 
+		AND ID > %d 
+		ORDER BY ID ASC 
+		LIMIT 20",
+		...$query_params
+	);
+	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+	$post_ids = $wpdb->get_col( $sql );
+
+	if ( empty( $post_ids ) ) {
+		$state['status']     = 'completed';
+		$state['updated_at'] = current_time( 'mysql', true );
+		update_option( 'dearc_vector_backfill_state', $state, false );
+		return;
+	}
+
+	foreach ( $post_ids as $pid ) {
+		$pid = (int) $pid;
+		if ( function_exists( 'dearc_compute_and_save_vector' ) ) {
+			dearc_compute_and_save_vector( $pid );
+		}
+		$state['last_post_id'] = $pid;
+		$state['processed']    = ( (int) ( $state['processed'] ?? 0 ) ) + 1;
+	}
+
+	$state['updated_at'] = current_time( 'mysql', true );
+	update_option( 'dearc_vector_backfill_state', $state, false );
+
+	if ( count( $post_ids ) < 20 ) {
+		$state['status'] = 'completed';
+		update_option( 'dearc_vector_backfill_state', $state, false );
+	} else {
+		wp_schedule_single_event( time(), 'dearc_process_vector_backfill_batch' );
+	}
+}
+add_action( 'dearc_process_vector_backfill_batch', 'dearc_cron_process_vector_backfill_batch' );
+
+/**
+ * Retrieve cached global IDF dictionary or recalculate if missing.
+ *
+ * @return array{total_docs: int, df: array<string, int>, updated_at: string} Global IDF dataset.
+ */
+function dearc_get_global_idf(): array {
+	$cached = get_option( 'dearc_global_idf_cache', null );
+	if ( is_array( $cached ) && ! empty( $cached['total_docs'] ) && isset( $cached['df'] ) ) {
+		return $cached;
+	}
+
+	return dearc_refresh_global_idf();
+}
+
+/**
+ * Recalculate global document frequency (DF) across all published eligible posts.
+ *
+ * @return array{total_docs: int, df: array<string, int>, updated_at: string} Global IDF dataset.
+ */
+function dearc_refresh_global_idf(): array {
+	global $wpdb;
+	$enabled_types = function_exists( 'dearc_get_enabled_post_types' ) ? dearc_get_enabled_post_types() : array( 'post' );
+	if ( empty( $enabled_types ) ) {
+		$enabled_types = array( 'post' );
+	}
+
+	$type_placeholders = implode( ',', array_fill( 0, count( $enabled_types ), '%s' ) );
+
+	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- IN clause placeholders cannot be prepared.
+	$sql = $wpdb->prepare(
+		"SELECT ID, post_title, post_excerpt, LEFT(post_content, 1500) AS post_content 
+		FROM {$wpdb->posts} 
+		WHERE post_status = 'publish' 
+		AND post_password = '' 
+		AND post_type IN ($type_placeholders)",
+		...$enabled_types
+	);
+	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+	$posts = $wpdb->get_results( $sql );
+
+	$total_docs = is_array( $posts ) ? count( $posts ) : 0;
+	if ( $total_docs < 1 ) {
+		$total_docs = 1;
+	}
+
+	$matcher = new DearC_Matcher();
+	$df      = array();
+
+	if ( is_array( $posts ) ) {
+		foreach ( $posts as $p ) {
+			$tokens = $matcher->tokenize_post( $p );
+			$unique = array_unique( $tokens );
+			foreach ( $unique as $tok ) {
+				$df[ $tok ] = ( $df[ $tok ] ?? 0 ) + 1;
+			}
+		}
+	}
+
+	$idf_data = array(
+		'total_docs' => $total_docs,
+		'df'         => $df,
+		'updated_at' => current_time( 'mysql', true ),
+	);
+
+	update_option( 'dearc_global_idf_cache', $idf_data, false );
+	return $idf_data;
+}
+
+/**
+ * Compute and store a compact TF-IDF vector for a single post.
+ *
+ * @param int $post_id Post ID.
+ * @return bool True if vector was saved, false if deleted or skipped.
+ */
+function dearc_compute_and_save_vector( int $post_id ): bool {
+	if ( $post_id <= 0 ) {
+		return false;
+	}
+
+	$post = get_post( $post_id );
+	if ( ! $post || ! function_exists( 'dearc_is_suggestable_post' ) || ! dearc_is_suggestable_post( $post ) ) {
+		dearc_delete_post_vector( $post_id );
+		return false;
+	}
+
+	// Check excluded categories and excluded post IDs from settings.
+	$settings      = function_exists( 'dearc_get_settings' ) ? dearc_get_settings() : array();
+	$excluded_pids = ! empty( $settings['excluded_post_ids'] ) ? array_map( 'intval', $settings['excluded_post_ids'] ) : array();
+	$excluded_cats = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
+
+	if ( in_array( $post_id, $excluded_pids, true ) ) {
+		dearc_delete_post_vector( $post_id );
+		return false;
+	}
+
+	if ( ! empty( $excluded_cats ) && has_category( $excluded_cats, $post_id ) ) {
+		dearc_delete_post_vector( $post_id );
+		return false;
+	}
+
+	$matcher = new DearC_Matcher();
+	$record  = (object) array(
+		'post_title'   => $post->post_title,
+		'post_excerpt' => $post->post_excerpt,
+		'post_content' => $post->post_content,
+	);
+
+	$tokens = $matcher->tokenize_post( $record );
+
+	// Append eligible taxonomy term names (excluding default category and ignored terms).
+	$default_cat   = (int) get_option( 'default_category', 0 );
+	$ignored_terms = $default_cat > 0 ? array( $default_cat ) : array();
+	/**
+	 * Filter taxonomy terms to ignore when building article vectors.
+	 *
+	 * @param int[] $ignored_terms Array of term IDs to ignore.
+	 * @param int   $post_id       Source post ID.
+	 */
+	$ignored_terms = (array) apply_filters( 'dearc_matcher_ignored_terms', $ignored_terms, $post_id );
+	$ignored_set   = array_flip( array_map( 'intval', $ignored_terms ) );
+
+	$taxonomies = get_object_taxonomies( $post->post_type, 'names' );
+	$terms      = wp_get_object_terms( $post_id, $taxonomies, array( 'fields' => 'all' ) );
+	if ( is_array( $terms ) ) {
+		foreach ( $terms as $term ) {
+			if ( isset( $ignored_set[ (int) $term->term_id ] ) ) {
+				continue;
+			}
+			$term_tokens = $matcher->tokenize_post(
+				(object) array(
+					'post_title'   => $term->name,
+					'post_excerpt' => '',
+					'post_content' => '',
+				)
+			);
+			if ( ! empty( $term_tokens ) ) {
+				$tokens = array_merge( $tokens, $term_tokens );
+			}
+		}
+	}
+
+	// Filter out default category token name (e.g. 'uncategorized').
+	if ( $default_cat > 0 ) {
+		$def_term = get_term( $default_cat );
+		if ( $def_term && ! is_wp_error( $def_term ) ) {
+			$def_tokens = $matcher->tokenize_post(
+				(object) array(
+					'post_title'   => $def_term->name,
+					'post_excerpt' => '',
+					'post_content' => '',
+				)
+			);
+			if ( ! empty( $def_tokens ) ) {
+				$def_set = array_flip( $def_tokens );
+				$tokens  = array_values(
+					array_filter(
+						$tokens,
+						static function ( $t ) use ( $def_set ) {
+							return ! isset( $def_set[ $t ] );
+						}
+					)
+				);
+			}
+		}
+	}
+
+	if ( empty( $tokens ) ) {
+		dearc_delete_post_vector( $post_id );
+		return false;
+	}
+
+	$tf = array_count_values( $tokens );
+
+	$idf_dict   = dearc_get_global_idf();
+	$total_docs = max( 1, (int) ( $idf_dict['total_docs'] ?? 1 ) );
+	$df_map     = $idf_dict['df'] ?? array();
+
+	$weights = array();
+	foreach ( $tf as $token => $count ) {
+		$doc_freq = isset( $df_map[ $token ] ) ? (int) $df_map[ $token ] : 1;
+		$idf      = log( 1.0 + ( (float) $total_docs / (float) $doc_freq ) );
+		$w        = (float) $count * $idf;
+		if ( $w > 0.0 ) {
+			$weights[ $token ] = round( $w, 4 );
+		}
+	}
+
+	if ( empty( $weights ) ) {
+		dearc_delete_post_vector( $post_id );
+		return false;
+	}
+
+	arsort( $weights, SORT_NUMERIC );
+	$top_50 = array_slice( $weights, 0, 50, true );
+
+	$sum_sq = 0.0;
+	foreach ( $top_50 as $w ) {
+		$sum_sq += ( (float) $w ) * ( (float) $w );
+	}
+	$norm = round( sqrt( $sum_sq ), 4 );
+
+	$terms_json = wp_json_encode( $top_50, JSON_UNESCAPED_UNICODE );
+	$updated_at = current_time( 'mysql', true );
+
+	global $wpdb;
+	$table = $wpdb->prefix . 'dearc_vectors';
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	$wpdb->replace(
+		$table,
+		array(
+			'post_id'    => $post_id,
+			'terms_json' => $terms_json,
+			'norm'       => $norm,
+			'updated_at' => $updated_at,
+		),
+		array( '%d', '%s', '%f', '%s' )
+	);
+
+	if ( function_exists( 'dearc_get_post_vector' ) ) {
+		dearc_get_post_vector( $post_id, true );
+	}
+
+	return true;
+}
+
+/**
+ * Delete a post's content vector from the database.
+ *
+ * @param int $post_id Post ID.
+ * @return void
+ */
+function dearc_delete_post_vector( int $post_id ): void {
+	if ( $post_id <= 0 ) {
+		return;
+	}
+
+	global $wpdb;
+	$table = $wpdb->prefix . 'dearc_vectors';
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	$wpdb->delete( $table, array( 'post_id' => $post_id ), array( '%d' ) );
+
+	if ( function_exists( 'dearc_get_post_vector' ) ) {
+		dearc_get_post_vector( $post_id, true );
+	}
+}

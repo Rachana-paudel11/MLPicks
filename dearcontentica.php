@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       DearContentica
  * Description:       Related content manager for WordPress.
- * Version:           1.2.0
+ * Version:           1.3.1
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            DearHive
@@ -70,6 +70,99 @@ function dearc_get_most_read_html( array $args = array() ): string {
 }
 
 /**
+ * Load a post's content vector from the database.
+ *
+ * @param int  $post_id       Post ID.
+ * @param bool $force_refresh Optional. Whether to bypass runtime cache. Default false.
+ * @return array{terms: array<string, float>, norm: float}|null Vector array or null if not found.
+ */
+function dearc_get_post_vector( int $post_id, bool $force_refresh = false ): ?array {
+	if ( $post_id <= 0 ) {
+		return null;
+	}
+
+	static $runtime_cache = array();
+
+	if ( $force_refresh && array_key_exists( $post_id, $runtime_cache ) ) {
+		unset( $runtime_cache[ $post_id ] );
+	}
+
+	if ( ! $force_refresh && array_key_exists( $post_id, $runtime_cache ) ) {
+		return $runtime_cache[ $post_id ];
+	}
+
+	global $wpdb;
+	$table = $wpdb->prefix . 'dearc_vectors';
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	$row = $wpdb->get_row(
+		$wpdb->prepare(
+			"SELECT terms_json, norm FROM {$table} WHERE post_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$post_id
+		)
+	);
+
+	if ( ! $row ) {
+		$runtime_cache[ $post_id ] = null;
+		return null;
+	}
+
+	$terms = json_decode( (string) $row->terms_json, true );
+	if ( ! is_array( $terms ) ) {
+		$terms = array();
+	}
+
+	$vector = array(
+		'terms' => $terms,
+		'norm'  => (float) $row->norm,
+	);
+
+	$runtime_cache[ $post_id ] = $vector;
+	return $vector;
+}
+
+/**
+ * Calculate cosine similarity between two content vectors.
+ *
+ * @param array<string, mixed> $vec_a First vector with keys 'terms' (array<string, float>) and 'norm' (float).
+ * @param array<string, mixed> $vec_b Second vector with keys 'terms' (array<string, float>) and 'norm' (float).
+ * @return float Cosine similarity score in [0.0, 1.0], rounded to 4 decimals.
+ */
+function dearc_vector_cosine_similarity( array $vec_a, array $vec_b ): float {
+	$norm_a  = (float) ( $vec_a['norm'] ?? 0.0 );
+	$norm_b  = (float) ( $vec_b['norm'] ?? 0.0 );
+	$terms_a = isset( $vec_a['terms'] ) && is_array( $vec_a['terms'] ) ? $vec_a['terms'] : array();
+	$terms_b = isset( $vec_b['terms'] ) && is_array( $vec_b['terms'] ) ? $vec_b['terms'] : array();
+
+	if ( $norm_a <= 0.0 || $norm_b <= 0.0 || empty( $terms_a ) || empty( $terms_b ) ) {
+		return 0.0;
+	}
+
+	// Iterate over the smaller array for speed.
+	$dot = 0.0;
+	if ( count( $terms_a ) > count( $terms_b ) ) {
+		foreach ( $terms_b as $token => $wb ) {
+			if ( isset( $terms_a[ $token ] ) ) {
+				$dot += (float) $wb * (float) $terms_a[ $token ];
+			}
+		}
+	} else {
+		foreach ( $terms_a as $token => $wa ) {
+			if ( isset( $terms_b[ $token ] ) ) {
+				$dot += (float) $wa * (float) $terms_b[ $token ];
+			}
+		}
+	}
+
+	if ( $dot <= 0.0 ) {
+		return 0.0;
+	}
+
+	$sim = $dot / ( $norm_a * $norm_b );
+	return round( min( 1.0, max( 0.0, (float) $sim ) ), 4 );
+}
+
+/**
  * Add settings action link on Plugins screen.
  *
  * @param array<string, string> $links Existing action links.
@@ -98,6 +191,9 @@ function dearc_activate() {
 
 	// Queue one-time backfill of existing published posts.
 	dearc_start_backfill();
+	if ( function_exists( 'dearc_start_vector_backfill' ) ) {
+		dearc_start_vector_backfill();
+	}
 }
 
 register_activation_hook( __FILE__, 'dearc_activate' );

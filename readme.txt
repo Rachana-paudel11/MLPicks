@@ -4,7 +4,7 @@ Tags: related posts, related content, read next, internal links, recommendations
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -103,6 +103,7 @@ DearContentica is built with a strict privacy-first architecture:
 * **No IP Addresses:** The visitor's IP address is never captured, inspected, logged, or hashed.
 * **No User Tracking:** We do not track user IDs, session cookies, browser user agents, or HTTP referrers.
 * **First-Party Storage:** All data remains exclusively on your own site's database. No data is sent to external servers or third-party APIs.
+* **Article Content Vectors:** Content vectors are derived solely from your site's own published articles (titles, excerpts, and post text) to measure topic similarity locally. No visitor data, IP addresses, reading logs, or content vectors are ever transmitted to any third-party AI service or external server. Everything is computed and stored entirely on your own WordPress database.
 * **Aggregated Clicks & Impressions:** The analytics mechanism records only anonymous daily aggregate counts of clicks and viewport impressions between a source post and a suggested post pair (`post_id`, `related_post_id`, `day`, `clicks`, `impressions`).
 * **Anonymous View Beacon & localStorage:** When readers visit an article, a tiny JavaScript beacon logs an anonymous view count using `navigator.sendBeacon`. To avoid duplicate counts, the visitor's browser stores a temporary daily key in `localStorage` (`dearc_v_{post_id}_{YYYY-MM-DD}`). No personal data, user ID, IP address, or cookie is ever sent or stored. An in-memory crawler filter drops known bots without logging them. Note: While protected by client-side deduplication and server rate limits, view counts are aggregate metrics and can still be inflated by a determined script or automated tool.
 
@@ -114,6 +115,12 @@ DearContentica is built with a strict privacy-first architecture:
 4. Click, impression & CTR analytics report with 30-day top pairs, weak suggestions, and unrecommended posts under DearContentica > Report.
 
 == Changelog ==
+
+= 1.3.1 =
+* Added compact content vector generation and {prefix}dearc_vectors table (DB version 1.3.1) for local machine learning similarity.
+* Implemented asynchronous background vector calculation and resumable batch backfill.
+* Added internal functions dearc_get_post_vector() and dearc_vector_cosine_similarity() for Phase 4c.
+* Preserved strict local privacy: article vectors are derived only from site content and nothing leaves the server.
 
 = 1.3.0 =
 * Added `[dearcontentica_related_articles]` alias shortcode supporting `count`, `heading`, and `fallback` attribute overrides.

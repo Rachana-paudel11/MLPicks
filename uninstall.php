@@ -22,13 +22,19 @@ if ( is_multisite() ) {
 		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_clicks" );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Drops plugin custom table on uninstall.
 		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_views" );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Drops plugin custom table on uninstall.
+		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_vectors" );
 		wp_unschedule_hook( 'dearc_process_backfill_batch' );
+		wp_unschedule_hook( 'dearc_process_vector_backfill_batch' );
 		wp_unschedule_hook( 'dearc_compute_related' );
+		wp_unschedule_hook( 'dearc_compute_vector' );
 		wp_unschedule_hook( 'dearc_nightly_views_rollup' );
 		delete_transient( 'dearc_click_ratelimit_bucket' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transient cleanup on uninstall.
 		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_dearc_rl_%' OR option_name LIKE '_transient_timeout_dearc_rl_%'" );
 		delete_option( 'dearc_backfill_state' );
+		delete_option( 'dearc_vector_backfill_state' );
+		delete_option( 'dearc_global_idf_cache' );
 		delete_option( 'dearc_settings' );
 		delete_option( 'dearc_db_version' );
 		delete_option( 'dearc_discovery_cache_salt' );
@@ -45,19 +51,25 @@ if ( is_multisite() ) {
 		restore_current_blog();
 	}
 } else {
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SchemaChange -- Drops plugin custom table on uninstall.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Drops plugin custom table on uninstall.
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_related" );
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SchemaChange -- Drops plugin custom table on uninstall.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Drops plugin custom table on uninstall.
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_clicks" );
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SchemaChange -- Drops plugin custom table on uninstall.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Drops plugin custom table on uninstall.
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_views" );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Drops plugin custom table on uninstall.
+	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_vectors" );
 	wp_unschedule_hook( 'dearc_process_backfill_batch' );
+	wp_unschedule_hook( 'dearc_process_vector_backfill_batch' );
 	wp_unschedule_hook( 'dearc_compute_related' );
+	wp_unschedule_hook( 'dearc_compute_vector' );
 	wp_unschedule_hook( 'dearc_nightly_views_rollup' );
 	delete_transient( 'dearc_click_ratelimit_bucket' );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transient cleanup on uninstall.
 	$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_dearc_rl_%' OR option_name LIKE '_transient_timeout_dearc_rl_%'" );
 	delete_option( 'dearc_backfill_state' );
+	delete_option( 'dearc_vector_backfill_state' );
+	delete_option( 'dearc_global_idf_cache' );
 	delete_option( 'dearc_settings' );
 	delete_option( 'dearc_db_version' );
 	delete_option( 'dearc_discovery_cache_salt' );

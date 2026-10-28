@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 if ( ! defined( 'DEARC_DB_VERSION' ) ) {
-	define( 'DEARC_DB_VERSION', '1.3.0' );
+	define( 'DEARC_DB_VERSION', '1.3.1' );
 }
 
 /**
@@ -24,6 +24,7 @@ function dearc_install_tables(): void {
 	$table_related   = $wpdb->prefix . 'dearc_related';
 	$table_clicks    = $wpdb->prefix . 'dearc_clicks';
 	$table_views     = $wpdb->prefix . 'dearc_views';
+	$table_vectors   = $wpdb->prefix . 'dearc_vectors';
 	$charset_collate = $wpdb->get_charset_collate();
 
 	// dbDelta requires exact formatting:
@@ -53,7 +54,14 @@ function dearc_install_tables(): void {
 		views int(10) unsigned NOT NULL DEFAULT 0,
 		PRIMARY KEY  (post_id, day),
 		KEY day (day)
-	) {$charset_collate};";
+	) {$charset_collate};
+	CREATE TABLE {$table_vectors} (
+		post_id bigint(20) unsigned NOT NULL,
+		terms_json text NOT NULL,
+		norm float NOT NULL DEFAULT 0,
+		updated_at datetime NOT NULL,
+		PRIMARY KEY  (post_id)
+	) ENGINE=InnoDB {$charset_collate};";
 
 	require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 	dbDelta( $sql );
@@ -89,6 +97,12 @@ function dearc_check_db_version(): void {
 				if ( false === $alter_imp ) {
 					return;
 				}
+			}
+		}
+
+		if ( version_compare( (string) $installed_version, '1.3.1', '<' ) ) {
+			if ( function_exists( 'dearc_start_vector_backfill' ) ) {
+				dearc_start_vector_backfill();
 			}
 		}
 
