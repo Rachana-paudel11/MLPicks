@@ -75,6 +75,117 @@ Goal: Free, high-performance, privacy-first WordPress plugin that displays a "Re
 
 ## What Is Deliberately Left for Later
 1. **Meaning-Based Vector Embeddings**: External vector databases or deep semantic embeddings requiring heavy background compute.
-2. **Local Machine Learning Models**: On-server neural networks, Python/TensorFlow runtimes, or language model dependencies.
+2. **Heavy Neural Network Frameworks**: On-server Python/TensorFlow runtimes or external language model dependencies (DearContentica uses native pure-PHP SGD linear models).
 3. **Third-Party AI Cloud Services**: Off-site SaaS API calls or data-sharing architectures (the plugin remains strictly self-hosted; nothing leaves the server).
 4. **Paid & Commercial Pro Features**: Commercial licensing, paywalls, or multi-tier feature locks.
+
+---
+
+## Roadmap and Approved Decisions
+
+This roadmap documents the architectural decisions, discovery shortcodes, native PHP ML system, and phased implementation schedule for versions 1.3.0+.
+
+### 1. Discovery Shortcodes & Attributes
+1. **`[dearcontentica_recent_articles]`** (Phase 1):
+   - Newest published articles first.
+   - Attributes:
+     - `count` (int, 1–12, default `4`): Upper limit on returned cards.
+     - `category` (string, default `''`): Comma-separated category slugs or term IDs.
+     - `post_type` (string|array, default: enabled types): Post types to query.
+     - `exclude_current` (string|bool, default `'yes'`): Excludes current post on singular views.
+     - `heading` (string, default `'Recent articles'`): Header text.
+   - Safety: Sanitizes all attributes. Bounded by `dearc_is_suggestable_post()`, global excluded categories, and excluded post IDs.
+   - Scope: `_dearc_hide` suppresses ONLY the related box; it does NOT suppress `[dearcontentica_recent_articles]`.
+   - Caching: 10-minute transient lifetime (`600` seconds) keyed by attributes, current post ID, and `dearc_discovery_cache_salt`.
+2. **`[dearcontentica_most_read]`** (Phase 2):
+   - Most-read articles across the site.
+   - Attributes:
+     - `count` (int, 1–12, default `4`).
+     - `period` (string, default `'30'`): Supported windows: `'7'` (7 days), `'30'` (30 days), `'all'` (all time).
+     - `category` (string, default `''`): Category slug or ID filtering.
+     - `heading` (string, default `'Most read'`).
+   - **Trending Decision**: "Trending" is implemented as a short-window view query (e.g. `period="2"`) within `[dearcontentica_most_read]`. No separate `[dearcontentica_trending]` shortcode or extra tables are created.
+3. **`[dearcontentica_related_articles]`** (Phase 3):
+   - Clean alias of `[dearcontentica]`, supporting attribute overrides (`count`, `heading`, `fallback`).
+4. **`[dearcontentica_recommendations]`** (Phase 4):
+   - Personalized recommendations based on reading history, content similarity, and transitions.
+   - Attributes:
+     - `count` (int, 1–12, default `4`).
+     - `heading` (string, default `'Recommended for you'`).
+
+### 2. Privacy Decisions & Disclosures
+- **Browser-Side History**: Reading history (last 10 post IDs with timestamps) is stored exclusively in visitor `localStorage`, never on the server.
+- **Personalization Default**: Personalization is OFF by default in settings.
+- **No `wp_usermeta` History in v1**: User meta storage is skipped in version 1 to preserve a 100% zero-PII stance. Persisting history in user accounts later legally requires explicit opt-in consent and registration with WordPress Personal Data Exporters (`wp_privacy_personal_data_exporters`) and Erasers (`wp_privacy_personal_data_erasers`).
+- **Supported Consent Signals**:
+  - `window.dearc_has_consent()`
+  - WP Consent API (`wp_has_consent('preferences')`)
+  - Major CMP banner hooks (Cookiebot, Complianz).
+  - When no consent signal is present, personalization remains disabled and the shortcode falls back to static most-read articles.
+- **Privacy Policy & Readme Disclosures**:
+  - Disclose `localStorage` article ID storage and the anonymous `/view` beacon.
+  - State plainly that view counts are protected by rate limits and in-memory crawler filtering, but can still be inflated by a determined script.
+
+### 3. Native PHP Machine Learning Architecture
+- **Features ($x_1, x_2, x_3 \in [0.0, 1.0]$)**:
+  1. $x_1$ (`content_similarity`): Cosine similarity between candidate vector and the visitor's time-decayed centroid profile vector ($\tau = 7$ days half-life).
+  2. $x_2$ (`transition_score`): Smoothed conditional transition probability from the visitor's most recently read post.
+  3. $x_3$ (`popularity_score`): Log-normalized 30-day view count.
+- **Model**: Logistic Regression with Sigmoid scoring:
+  $$\text{score} = \sigma\left(w_0 + w_1 x_1 + w_2 x_2 + w_3 x_3\right)$$
+- **Training**: Mini-batch Stochastic Gradient Descent (SGD) in pure PHP via background WP-Cron.
+  - Loss: Binary Cross-Entropy with $L_2$ Ridge Regularization ($\lambda = 0.01$).
+  - Training Examples: Generated from anonymous transition counts in `{prefix}dearc_transitions`. Positive example ($y=1$): observed $(A \to B)$. Negative examples ($y=0$): unobserved $(A \to C)$.
+  - **Negative Sampling Rules**: Negative candidate selection must NEVER pick the positive post, the source post, or any post failing `dearc_is_suggestable_post()`.
+- **Cold Start & History Tiers**:
+  - 0 history: Automatically serves 30-day most-read articles.
+  - 1 history: Blends single-article content match + transitions + most-read.
+  - 2+ history: Full time-decayed centroid profile.
+- **Learned vs. Fixed Formula**:
+  - *Learned*: The blend weights $(w_1, w_2, w_3)$, bias $w_0$, and empirical transition matrix.
+  - *Fixed Formula*: Tokenization, TF-IDF weights, cosine similarity, exponential time decay, Laplace smoothing, fallback thresholds. No claims that the system "understands readers".
+- **Model Storage**: Saved in `wp_options` under `dearc_ml_model` (`autoload = false`) with lightweight `dearc_ml_model_meta`.
+
+### 4. Evaluation Protocol (`wpeval` Only)
+- **Dataset**: At least 3,000 simulated reading sessions across 3+ topic clusters on `wpeval`.
+- **Split**: 70% train, 15% validation, 15% strictly held-out test split (never tuned against).
+- **Repetition**: Repeated over 5 fixed random seeds with mean and spread reported.
+- **Metrics**: Hit Rate @ 5 and Precision @ 5.
+- **Baselines to Beat**: Random, Recent, Most-Read, Content-Only (TF-IDF), and Fixed-Weight Blend.
+- **Honest Limitations**: Simulated sessions follow topic rules; a win demonstrates mathematical correctness and baseline superiority, but does NOT prove real-world reader engagement.
+
+### 5. Database Schema & Migration Schedule
+- **Version 1.3.0 (Phase 2)**:
+  - `{prefix}dearc_views` (`post_id`, `day`, `views`). Primary key: `(post_id, day)`. Key: `day`.
+- **Version 1.3.1 (Phase 4a)**:
+  - `{prefix}dearc_vectors` (`post_id`, `terms_json`, `norm`, `updated_at`). Primary key: `post_id`.
+- **Version 1.3.2 (Phase 4b)**:
+  - `{prefix}dearc_transitions` (`from_post_id`, `to_post_id`, `weight`, `updated_at`). Primary key: `(from_post_id, to_post_id)`.
+- All tables created via `dbDelta()` with version checks in `dearc_check_db_version()`. Cleaned up on uninstall.
+
+### 6. Tracking Separation & Loop Safety
+- **Analytics Integrity**:
+  - Real related suggestions carry `data-related-id="123"` and container `data-post-id="456"`.
+  - Discovery cards carry `data-discovery-type="recent|most_read|personalized"` and **NEVER `data-related-id`**.
+  - Related-posts CTR in `class-dearc-report.php` remains 100% unpolluted.
+- **Loop Safety**:
+  - Never call `the_content`, `get_the_excerpt`, `apply_filters('the_content')`, `do_shortcode`, or `do_blocks` on candidate posts.
+  - Enforce static re-entrancy lock `DearC_Display::$is_rendering`.
+  - One-box rule: Identical shortcodes on the same page render only once, while distinct boxes (related and recent) may coexist.
+
+### 7. Implementation Phasing & "Done When" Criteria
+- **Phase 1: Shared card renderer & recent articles**:
+  - *Done When*: Modular card helpers created; 10 posts render identical HTML before/after; Step 11 & 12 tests pass; `[dearcontentica_recent_articles]` implemented with sanitization, loop safety, 10-minute cache & invalidation; `uninstall.php` cleans transients; release zip built with `git archive` containing no local handoff files.
+- **Phase 2: View tracking & most-read**:
+  - *Done When*: DB version 1.3.0 provisions `dearc_views`; `/view` REST route logs views with browser deduplication and rate limiting; `[dearcontentica_most_read]` supports 7d, 30d, all-time, and 2d (trending); automated tests pass on `wpeval`.
+- **Phase 3: Related alias**:
+  - *Done When*: `[dearcontentica_related_articles]` functions as an alias with attribute overrides and passes tests on `wpeval`.
+- **Phase 4a: Article vectors**:
+  - *Done When*: DB version 1.3.1 provisions `dearc_vectors`; background cron builds top-50 TF-IDF vectors; automated tests pass on `wpeval`.
+- **Phase 4b: Transitions**:
+  - *Done When*: DB version 1.3.2 provisions `dearc_transitions`; transition pairs recorded anonymously; negative sampling adheres to constraints and passes tests on `wpeval`.
+- **Phase 4c: Training, endpoint & frontend script**:
+  - *Done When*: Pure-PHP SGD trains logistic regression; `/recommendations` responds $< 25\text{ms}$; frontend swaps placeholder cards with zero CLS; consent hooks function; automated tests pass on `wpeval`.
+- **Phase 4d: Evaluation & release**:
+  - *Done When*: 3,000+ simulated sessions across 5 seeds benchmark ML blend against baselines on `wpeval`; documentation & POT updated; clean release package built with `git archive`.
+
