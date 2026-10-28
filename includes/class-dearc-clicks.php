@@ -571,20 +571,23 @@ function dearc_handle_view_tracking( WP_REST_Request $request ): WP_REST_Respons
 }
 
 /**
- * Nightly WP-Cron job: rolls rows older than 90 days into an archive row per post (day = 1970-01-01)
- * and deletes the old daily rows, preserving 100% of the "all time" view total.
+ * Nightly WP-Cron job: atomically rolls rows older than 90 days into an archive row per post (day = 1970-01-01)
+ * and deletes the old daily rows, preserving 100% of the "all time" view total with transaction safety.
  *
- * @return void
+ * @return bool True on successful roll-up commit, false on failure/rollback.
  */
-function dearc_run_views_rollup(): void {
+function dearc_run_views_rollup(): bool {
 	global $wpdb;
 	$table_views = $wpdb->prefix . 'dearc_views';
 	$cutoff_date = gmdate( 'Y-m-d', strtotime( '-90 days' ) );
 
 	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name cannot be prepared with %s.
-	// 1. Roll older rows into 1970-01-01 archive row per post.
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-	$wpdb->query(
+	$wpdb->query( 'START TRANSACTION' );
+
+	// 1. Roll older rows into 1970-01-01 archive row per post using one cutoff date value.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	$insert_res = $wpdb->query(
 		$wpdb->prepare(
 			"INSERT INTO {$table_views} (post_id, day, views)
 			SELECT post_id, '1970-01-01', SUM(views)
@@ -596,15 +599,25 @@ function dearc_run_views_rollup(): void {
 		)
 	);
 
-	// 2. Delete the summarized rows older than 90 days (keeping 1970-01-01).
+	// 2. Delete the summarized rows older than 90 days (strictly keeping 1970-01-01).
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-	$wpdb->query(
+	$delete_res = $wpdb->query(
 		$wpdb->prepare(
 			"DELETE FROM {$table_views} WHERE day < %s AND day != '1970-01-01'",
 			$cutoff_date
 		)
 	);
+
+	if ( false === $insert_res || false === $delete_res ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$wpdb->query( 'ROLLBACK' );
+		return false;
+	}
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	$wpdb->query( 'COMMIT' );
 	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	return true;
 }
 add_action( 'dearc_nightly_views_rollup', 'dearc_run_views_rollup' );
 
