@@ -24,6 +24,13 @@ class DearC_Display {
 	private static $rendered_posts = array();
 
 	/**
+	 * Registry of rendered discovery shortcodes per request to enforce one-box rules.
+	 *
+	 * @var array<string, bool>
+	 */
+	private static $rendered_discovery_shortcodes = array();
+
+	/**
 	 * Re-entrancy guard to prevent recursive execution during rendering.
 	 *
 	 * @var bool
@@ -38,7 +45,19 @@ class DearC_Display {
 	public static function init(): void {
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'register_display_assets' ) );
 		add_shortcode( 'dearcontentica', array( __CLASS__, 'shortcode' ) );
+		add_shortcode( 'dearcontentica_recent_articles', array( __CLASS__, 'recent_articles_shortcode' ) );
 		add_filter( 'the_content', array( __CLASS__, 'auto_place_related' ), 20 );
+	}
+
+	/**
+	 * Reset rendered registries (primarily for automated testing).
+	 *
+	 * @return void
+	 */
+	public static function reset_rendered(): void {
+		self::$rendered_posts                = array();
+		self::$rendered_discovery_shortcodes = array();
+		self::$is_rendering                  = false;
 	}
 
 	/**
@@ -61,15 +80,6 @@ class DearC_Display {
 		self::$rendered_posts[ $post_id ] = true;
 	}
 
-	/**
-	 * Reset the rendered registry and rendering lock (useful for testing).
-	 *
-	 * @return void
-	 */
-	public static function reset_rendered(): void {
-		self::$rendered_posts = array();
-		self::$is_rendering   = false;
-	}
 
 	/**
 	 * Register DearContentica stylesheet and scripts.
@@ -314,81 +324,338 @@ class DearC_Display {
 		if ( ! empty( $real_ids ) ) {
 			$heading_id = 'dearc-heading-' . $post_id;
 			$output    .= '<h3 id="' . esc_attr( $heading_id ) . '" class="dearc-heading">' . esc_html( $heading ) . '</h3>';
-			$output    .= '<ul class="dearc-grid" aria-labelledby="' . esc_attr( $heading_id ) . '">';
-
-			foreach ( $real_ids as $rel_id ) {
-				$rel_id = (int) $rel_id;
-				if ( ! dearc_is_suggestable_post( $rel_id ) ) {
-					continue;
-				}
-				$title     = get_the_title( $rel_id );
-				$permalink = get_permalink( $rel_id );
-
-				$output .= '<li class="dearc-card" data-related-id="' . esc_attr( $rel_id ) . '">';
-				$output .= '<a href="' . esc_url( $permalink ) . '" class="dearc-card-link" data-related-id="' . esc_attr( $rel_id ) . '">';
-
-				if ( has_post_thumbnail( $rel_id ) ) {
-					$thumb   = get_the_post_thumbnail(
-						$rel_id,
-						'medium',
-						array(
-							'class'   => 'dearc-thumb',
-							'alt'     => '',
-							'loading' => 'lazy',
-						)
-					);
-					$output .= '<span class="dearc-thumb-wrap">' . $thumb . '</span>';
-				}
-
-				$output .= '<span class="dearc-card-title">' . esc_html( $title ) . '</span>';
-				$output .= '</a>';
-				$output .= '</li>';
-			}
-
-			$output .= '</ul>';
+			$output    .= self::render_cards_grid(
+				$real_ids,
+				array(
+					'heading_id'   => $heading_id,
+					'card_options' => array( 'track_related' => true ),
+				)
+			);
 		}
 
 		// Group 2: Filler newest posts under separate heading (no tracking attributes).
 		if ( ! empty( $filler_ids ) ) {
 			$fallback_heading_id = 'dearc-heading-fallback-' . $post_id;
 			$output             .= '<h3 id="' . esc_attr( $fallback_heading_id ) . '" class="dearc-heading dearc-heading-fallback">' . esc_html__( 'Latest posts', 'dearcontentica' ) . '</h3>';
-			$output             .= '<ul class="dearc-grid" aria-labelledby="' . esc_attr( $fallback_heading_id ) . '">';
-
-			foreach ( $filler_ids as $f_id ) {
-				$f_id = (int) $f_id;
-				if ( ! dearc_is_suggestable_post( $f_id ) ) {
-					continue;
-				}
-				$title     = get_the_title( $f_id );
-				$permalink = get_permalink( $f_id );
-
-				$output .= '<li class="dearc-card dearc-card-fallback">';
-				$output .= '<a href="' . esc_url( $permalink ) . '" class="dearc-card-link">';
-
-				if ( has_post_thumbnail( $f_id ) ) {
-					$thumb   = get_the_post_thumbnail(
-						$f_id,
-						'medium',
-						array(
-							'class'   => 'dearc-thumb',
-							'alt'     => '',
-							'loading' => 'lazy',
-						)
-					);
-					$output .= '<span class="dearc-thumb-wrap">' . $thumb . '</span>';
-				}
-
-				$output .= '<span class="dearc-card-title">' . esc_html( $title ) . '</span>';
-				$output .= '</a>';
-				$output .= '</li>';
-			}
-
-			$output .= '</ul>';
+			$output             .= self::render_cards_grid(
+				$filler_ids,
+				array(
+					'heading_id'   => $fallback_heading_id,
+					'card_options' => array(
+						'extra_card_class' => 'dearc-card-fallback',
+						'track_related'    => false,
+					),
+				)
+			);
 		}
 
 		$output .= '</section>';
 
 		self::$is_rendering = false;
+		return $output;
+	}
+
+	/**
+	 * Render a single recommendation card item.
+	 *
+	 * @param int                  $post_id Post ID.
+	 * @param array<string, mixed> $options {
+	 *     Optional. Array of display options.
+	 *
+	 *     @type bool   $track_related    Whether to include data-related-id for click/impression tracking.
+	 *     @type string $extra_card_class Additional CSS class for the <li> element.
+	 * }
+	 * @return string Rendered <li> card markup.
+	 */
+	public static function render_card_item( int $post_id, array $options = array() ): string {
+		$post_id = (int) $post_id;
+		if ( ! dearc_is_suggestable_post( $post_id ) ) {
+			return '';
+		}
+
+		$title     = get_the_title( $post_id );
+		$permalink = get_permalink( $post_id );
+
+		$classes = array( 'dearc-card' );
+		if ( ! empty( $options['extra_card_class'] ) ) {
+			$classes[] = sanitize_html_class( $options['extra_card_class'] );
+		}
+
+		$li_attrs = 'class="' . esc_attr( implode( ' ', $classes ) ) . '"';
+		$a_attrs  = 'class="dearc-card-link"';
+
+		if ( ! empty( $options['track_related'] ) ) {
+			$li_attrs .= ' data-related-id="' . esc_attr( $post_id ) . '"';
+			$a_attrs  .= ' data-related-id="' . esc_attr( $post_id ) . '"';
+		}
+
+		$output  = '<li ' . $li_attrs . '>';
+		$output .= '<a href="' . esc_url( $permalink ) . '" ' . $a_attrs . '>';
+
+		if ( has_post_thumbnail( $post_id ) ) {
+			$thumb   = get_the_post_thumbnail(
+				$post_id,
+				'medium',
+				array(
+					'class'   => 'dearc-thumb',
+					'alt'     => '',
+					'loading' => 'lazy',
+				)
+			);
+			$output .= '<span class="dearc-thumb-wrap">' . $thumb . '</span>';
+		}
+
+		$output .= '<span class="dearc-card-title">' . esc_html( $title ) . '</span>';
+		$output .= '</a>';
+		$output .= '</li>';
+
+		return $output;
+	}
+
+	/**
+	 * Render a grid list of cards.
+	 *
+	 * @param int[]                $post_ids Array of post IDs.
+	 * @param array<string, mixed> $args {
+	 *     Optional. Grid arguments.
+	 *
+	 *     @type string               $heading_id   ID of heading for aria-labelledby.
+	 *     @type array<string, mixed> $card_options Options passed to render_card_item().
+	 * }
+	 * @return string Rendered <ul> grid markup.
+	 */
+	public static function render_cards_grid( array $post_ids, array $args = array() ): string {
+		if ( empty( $post_ids ) ) {
+			return '';
+		}
+
+		$heading_id   = ! empty( $args['heading_id'] ) ? (string) $args['heading_id'] : '';
+		$card_options = ! empty( $args['card_options'] ) && is_array( $args['card_options'] ) ? $args['card_options'] : array();
+
+		$aria_attr = $heading_id ? ' aria-labelledby="' . esc_attr( $heading_id ) . '"' : '';
+		$output    = '<ul class="dearc-grid"' . $aria_attr . '>';
+
+		foreach ( $post_ids as $pid ) {
+			$output .= self::render_card_item( (int) $pid, $card_options );
+		}
+
+		$output .= '</ul>';
+
+		return $output;
+	}
+
+	/**
+	 * Shortcode [dearcontentica_recent_articles] to render recent articles.
+	 *
+	 * @param array<string, mixed>|string $atts Shortcode attributes.
+	 * @return string Rendered recent articles HTML or empty string.
+	 */
+	public static function recent_articles_shortcode( $atts = array() ): string {
+		$parsed_atts = is_array( $atts ) ? $atts : array();
+		return self::render_recent_articles( $parsed_atts );
+	}
+
+	/**
+	 * Render recent articles box.
+	 *
+	 * @param array<string, mixed> $atts Display attributes.
+	 * @return string Rendered box HTML or empty string.
+	 */
+	public static function render_recent_articles( array $atts = array() ): string {
+		if ( self::$is_rendering ) {
+			return '';
+		}
+
+		$current_post_id = get_the_ID();
+		$current_post_id = $current_post_id ? (int) $current_post_id : 0;
+
+		$defaults = array(
+			'count'           => 4,
+			'category'        => '',
+			'post_type'       => '',
+			'exclude_current' => 'yes',
+			'heading'         => __( 'Recent articles', 'dearcontentica' ),
+		);
+
+		$parsed = shortcode_atts( $defaults, $atts, 'dearcontentica_recent_articles' );
+
+		// 1. Sanitize attributes.
+		$count           = max( 1, min( 12, absint( $parsed['count'] ) ) );
+		$heading         = sanitize_text_field( $parsed['heading'] );
+		$raw_exclude     = strtolower( trim( (string) $parsed['exclude_current'] ) );
+		$exclude_current = in_array( $raw_exclude, array( 'yes', 'true', '1' ), true );
+
+		// Sanitize post types.
+		$enabled_types = dearc_get_enabled_post_types();
+		if ( ! empty( $parsed['post_type'] ) ) {
+			$raw_types  = is_array( $parsed['post_type'] ) ? $parsed['post_type'] : explode( ',', (string) $parsed['post_type'] );
+			$post_types = array_values( array_intersect( array_map( 'sanitize_key', array_map( 'trim', $raw_types ) ), get_post_types( array( 'public' => true ) ) ) );
+			if ( empty( $post_types ) ) {
+				$post_types = $enabled_types;
+			}
+		} else {
+			$post_types = $enabled_types;
+		}
+
+		// Sanitize category tokens.
+		$raw_cat   = trim( (string) $parsed['category'] );
+		$cat_slugs = array();
+		$cat_ids   = array();
+		if ( '' !== $raw_cat ) {
+			$cat_tokens = array_map( 'trim', explode( ',', $raw_cat ) );
+			foreach ( $cat_tokens as $token ) {
+				if ( is_numeric( $token ) ) {
+					$cat_ids[] = absint( $token );
+				} elseif ( ! empty( $token ) ) {
+					$cat_slugs[] = sanitize_title( $token );
+				}
+			}
+		}
+
+		// 2. Enforce one-box rule for identical recent shortcodes on the same post.
+		$sanitized_sig = serialize( array( $count, $heading, $exclude_current, $post_types, $cat_slugs, $cat_ids ) );
+		$dedup_key     = 'recent_' . $current_post_id . '_' . md5( $sanitized_sig );
+		if ( isset( self::$rendered_discovery_shortcodes[ $dedup_key ] ) ) {
+			return '';
+		}
+
+		// 3. Transient caching (10-minute lifetime).
+		$cache_salt    = (int) get_option( 'dearc_discovery_cache_salt', 1 );
+		$transient_key = 'dearc_rec_' . md5( $sanitized_sig . '_' . $current_post_id . '_' . $cache_salt );
+		$cached_html   = get_transient( $transient_key );
+		if ( false !== $cached_html && is_string( $cached_html ) ) {
+			self::$rendered_discovery_shortcodes[ $dedup_key ] = true;
+			if ( '' !== $cached_html ) {
+				wp_enqueue_style( 'dearcontentica' );
+			}
+			return $cached_html;
+		}
+
+		self::$is_rendering = true;
+
+		// 4. Build query.
+		$settings      = dearc_get_settings();
+		$excluded_pids = ! empty( $settings['excluded_post_ids'] ) ? array_map( 'absint', $settings['excluded_post_ids'] ) : array();
+		$excluded_cats = ! empty( $settings['excluded_categories'] ) ? array_map( 'absint', $settings['excluded_categories'] ) : array();
+
+		$post__not_in = $excluded_pids;
+		if ( $exclude_current && $current_post_id > 0 ) {
+			$post__not_in[] = $current_post_id;
+		}
+		$post__not_in = array_values( array_unique( $post__not_in ) );
+
+		$tax_query = array();
+		if ( ! empty( $cat_ids ) || ! empty( $cat_slugs ) ) {
+			if ( ! empty( $cat_ids ) ) {
+				$tax_query[] = array(
+					'taxonomy' => 'category',
+					'field'    => 'term_id',
+					'terms'    => $cat_ids,
+				);
+			}
+			if ( ! empty( $cat_slugs ) ) {
+				$tax_query[] = array(
+					'taxonomy' => 'category',
+					'field'    => 'slug',
+					'terms'    => $cat_slugs,
+				);
+			}
+		}
+
+		if ( ! empty( $excluded_cats ) ) {
+			$tax_query[] = array(
+				'taxonomy' => 'category',
+				'field'    => 'term_id',
+				'terms'    => $excluded_cats,
+				'operator' => 'NOT IN',
+			);
+		}
+
+		if ( count( $tax_query ) > 1 ) {
+			$tax_query['relation'] = 'AND';
+		}
+
+		$query_args = array(
+			'post_type'              => $post_types,
+			'post_status'            => 'publish',
+			'posts_per_page'         => min( 30, $count + 10 ),
+			'has_password'           => false,
+			'orderby'                => 'date',
+			'order'                  => 'DESC',
+			'fields'                 => 'ids',
+			'no_found_rows'          => true,
+			'update_post_meta_cache' => false,
+			'update_post_term_cache' => false,
+		);
+
+		if ( ! empty( $post__not_in ) ) {
+			$query_args['post__not_in'] = $post__not_in;
+		}
+
+		if ( ! empty( $tax_query ) ) {
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+			$query_args['tax_query'] = $tax_query;
+		}
+
+		$q = new WP_Query( $query_args );
+
+		$qualifying_ids = array();
+		if ( ! empty( $q->posts ) ) {
+			foreach ( $q->posts as $cand_id ) {
+				$cand_id = (int) $cand_id;
+				if ( ! dearc_is_suggestable_post( $cand_id ) ) {
+					continue;
+				}
+				$qualifying_ids[] = $cand_id;
+				if ( count( $qualifying_ids ) >= $count ) {
+					break;
+				}
+			}
+		}
+
+		if ( empty( $qualifying_ids ) ) {
+			self::$is_rendering                                = false;
+			self::$rendered_discovery_shortcodes[ $dedup_key ] = true;
+			set_transient( $transient_key, '', 600 );
+			return '';
+		}
+
+		// 5. Enqueue stylesheet only (discovery cards have no tracking beacon, so JS is not required).
+		wp_enqueue_style( 'dearcontentica' );
+
+		// 6. Prime post and thumbnail caches.
+		if ( function_exists( '_prime_post_caches' ) ) {
+			_prime_post_caches( $qualifying_ids, false, true );
+		}
+		if ( function_exists( 'update_post_thumbnail_cache' ) ) {
+			$dummy_query                    = new stdClass();
+			$dummy_query->posts             = $qualifying_ids;
+			$dummy_query->thumbnails_cached = false;
+			update_post_thumbnail_cache( $dummy_query );
+		}
+
+		// 7. Render markup.
+		$heading_id = 'dearc-recent-heading-' . ( $current_post_id > 0 ? $current_post_id : 'global' ) . '-' . substr( md5( $sanitized_sig ), 0, 6 );
+
+		$output  = '<section class="dearc-related-container dearc-discovery-container" data-discovery-type="recent" aria-label="' . esc_attr( $heading ) . '">';
+		$output .= '<h3 id="' . esc_attr( $heading_id ) . '" class="dearc-heading">' . esc_html( $heading ) . '</h3>';
+		$output .= self::render_cards_grid(
+			$qualifying_ids,
+			array(
+				'heading_id'   => $heading_id,
+				'card_options' => array(
+					'extra_card_class' => 'dearc-card-recent',
+					'track_related'    => false,
+				),
+			)
+		);
+		$output .= '</section>';
+
+		self::$is_rendering                                = false;
+		self::$rendered_discovery_shortcodes[ $dedup_key ] = true;
+
+		set_transient( $transient_key, $output, 600 );
+
 		return $output;
 	}
 

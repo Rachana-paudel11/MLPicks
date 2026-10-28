@@ -38,6 +38,16 @@ function dearc_get_related_html( int $post_id ): string {
 }
 
 /**
+ * Public template function to get recent articles HTML.
+ *
+ * @param array<string, mixed> $args Display arguments.
+ * @return string Escaped HTML markup or empty string.
+ */
+function dearc_get_recent_articles_html( array $args = array() ): string {
+	return DearC_Display::render_recent_articles( $args );
+}
+
+/**
  * Add settings action link on Plugins screen.
  *
  * @param array<string, string> $links Existing action links.

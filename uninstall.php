@@ -28,6 +28,9 @@ if ( is_multisite() ) {
 		delete_option( 'dearc_backfill_state' );
 		delete_option( 'dearc_settings' );
 		delete_option( 'dearc_db_version' );
+		delete_option( 'dearc_discovery_cache_salt' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transient cleanup on uninstall.
+		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_dearc_rec_%' OR option_name LIKE '_transient_timeout_dearc_rec_%'" );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Bulk meta cleanup on uninstall.
 		$wpdb->delete( $wpdb->postmeta, array( 'meta_key' => '_dearc_hand_picked' ) );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Bulk meta cleanup on uninstall.
@@ -35,9 +38,9 @@ if ( is_multisite() ) {
 		restore_current_blog();
 	}
 } else {
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Drops plugin custom table on uninstall.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SchemaChange -- Drops plugin custom table on uninstall.
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_related" );
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Drops plugin custom table on uninstall.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SchemaChange -- Drops plugin custom table on uninstall.
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_clicks" );
 	wp_unschedule_hook( 'dearc_process_backfill_batch' );
 	wp_unschedule_hook( 'dearc_compute_related' );
@@ -47,6 +50,9 @@ if ( is_multisite() ) {
 	delete_option( 'dearc_backfill_state' );
 	delete_option( 'dearc_settings' );
 	delete_option( 'dearc_db_version' );
+	delete_option( 'dearc_discovery_cache_salt' );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transient cleanup on uninstall.
+	$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_dearc_rec_%' OR option_name LIKE '_transient_timeout_dearc_rec_%'" );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Bulk meta cleanup on uninstall.
 	$wpdb->delete( $wpdb->postmeta, array( 'meta_key' => '_dearc_hand_picked' ) );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Bulk meta cleanup on uninstall.

@@ -53,13 +53,25 @@ function dearc_handle_post_status_transition( string $new_status, string $old_st
 		if ( ! wp_next_scheduled( 'dearc_compute_related', array( $post_id ) ) ) {
 			wp_schedule_single_event( time(), 'dearc_compute_related', array( $post_id ) );
 		}
+		dearc_invalidate_discovery_cache();
 	} elseif ( 'publish' === $old_status && 'publish' !== $new_status ) {
 		// Unpublished or moved to draft/trash: clear cron and remove saved relationships.
 		wp_clear_scheduled_hook( 'dearc_compute_related', array( $post_id ) );
 		dearc_delete_post_related_rows( $post_id );
+		dearc_invalidate_discovery_cache();
 	}
 }
 add_action( 'transition_post_status', 'dearc_handle_post_status_transition', 10, 3 );
+
+/**
+ * Invalidate article discovery cached transient output.
+ *
+ * @return void
+ */
+function dearc_invalidate_discovery_cache(): void {
+	$current_salt = (int) get_option( 'dearc_discovery_cache_salt', 1 );
+	update_option( 'dearc_discovery_cache_salt', $current_salt + 1, false );
+}
 
 /**
  * Cleanup relationships when a post is permanently deleted.
@@ -70,6 +82,7 @@ add_action( 'transition_post_status', 'dearc_handle_post_status_transition', 10,
 function dearc_handle_post_deleted( int $post_id ): void {
 	wp_clear_scheduled_hook( 'dearc_compute_related', array( $post_id ) );
 	dearc_delete_post_related_rows( $post_id );
+	dearc_invalidate_discovery_cache();
 }
 add_action( 'deleted_post', 'dearc_handle_post_deleted' );
 
@@ -82,6 +95,7 @@ add_action( 'deleted_post', 'dearc_handle_post_deleted' );
 function dearc_handle_post_trashed( int $post_id ): void {
 	wp_clear_scheduled_hook( 'dearc_compute_related', array( $post_id ) );
 	dearc_delete_post_related_rows( $post_id );
+	dearc_invalidate_discovery_cache();
 }
 add_action( 'trash_post', 'dearc_handle_post_trashed' );
 

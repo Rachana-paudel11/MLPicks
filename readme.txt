@@ -62,6 +62,19 @@ Yes. On the post editing screen, use the "Hand-picked suggestions" meta box to s
 = How do I display the box manually? =
 You can disable automatic placement in **DearContentica > Settings** and place the `[dearcontentica]` shortcode anywhere in your content, or call `<?php echo dearc_get_related_html( get_the_ID() ); ?>` in your theme template.
 
+= How do I display recent articles? =
+Use the `[dearcontentica_recent_articles]` shortcode. Supported attributes include:
+* `count`: Maximum number of articles to show (1 to 12, default: 4).
+* `category`: Comma-separated category slugs or term IDs to filter by.
+* `post_type`: Comma-separated post types (default: enabled post types from settings).
+* `exclude_current`: Whether to exclude the current article on singular views (yes or no, default: yes).
+* `heading`: Custom heading text (default: "Recent articles").
+
+Recent article lists are cached for 10 minutes and automatically refreshed whenever content is published, updated, or removed.
+
+= What does "Hide the Read next box on this post" do? =
+Checking "Hide the Read next box on this post" in the post editor suppresses only the related suggestions box (both automatic placement and the `[dearcontentica]` shortcode). It does not hide discovery shortcodes such as `[dearcontentica_recent_articles]`.
+
 = How are impressions tracked, and is CTR exact? =
 Impressions are counted per page load when the suggestions box enters the viewport. Because counts are per page load, browser reloads and some automated crawlers or bots may inflate impressions, meaning click-through rate (CTR) is approximate.
 
@@ -85,6 +98,13 @@ DearContentica is built with a strict privacy-first architecture:
 4. Click, impression & CTR analytics report with 30-day top pairs, weak suggestions, and unrecommended posts under DearContentica > Report.
 
 == Changelog ==
+
+= 1.3.0 =
+* Extracted shared, accessible card grid and item rendering engine in DearC_Display.
+* Added `[dearcontentica_recent_articles]` discovery shortcode with count, category, post_type, exclude_current, and heading attributes.
+* Added 10-minute transient caching for recent articles with automatic cache invalidation on post publish, edit, trash, and delete.
+* Clarified that `_dearc_hide` selectively suppresses only the related content box.
+* Added discovery cache transient and salt cleanup to uninstallation routine.
 
 = 1.2.0 =
 * Reorganized admin pages under a unified top-level "DearContentica" menu (Settings and Report).
