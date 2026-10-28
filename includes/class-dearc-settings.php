@@ -125,91 +125,100 @@ function dearc_register_settings(): void {
 		)
 	);
 
+	// Tab 1: Display & Placement section.
 	add_settings_section(
-		'dearc_main_section',
+		'dearc_display_section',
 		'',
 		'__return_null',
-		'dearcontentica'
-	);
-
-	add_settings_field(
-		'dearc_suggestion_count',
-		__( 'Number of suggestions', 'dearcontentica' ),
-		'dearc_render_suggestion_count_field',
-		'dearcontentica',
-		'dearc_main_section'
-	);
-
-	add_settings_field(
-		'dearc_enabled_post_types',
-		__( 'Enabled post types', 'dearcontentica' ),
-		'dearc_render_post_types_field',
-		'dearcontentica',
-		'dearc_main_section'
-	);
-
-	add_settings_field(
-		'dearc_auto_placement',
-		__( 'Automatic placement', 'dearcontentica' ),
-		'dearc_render_auto_placement_field',
-		'dearcontentica',
-		'dearc_main_section'
-	);
-
-	add_settings_field(
-		'dearc_shortcode_display',
-		__( 'Available shortcodes', 'dearcontentica' ),
-		'dearc_render_shortcode_field',
-		'dearcontentica',
-		'dearc_main_section'
-	);
-
-	add_settings_field(
-		'dearc_fallback_mode',
-		__( 'If not enough related posts', 'dearcontentica' ),
-		'dearc_render_fallback_mode_field',
-		'dearcontentica',
-		'dearc_main_section'
-	);
-
-	add_settings_field(
-		'dearc_track_impressions',
-		__( 'Track impressions', 'dearcontentica' ),
-		'dearc_render_track_impressions_field',
-		'dearcontentica',
-		'dearc_main_section'
-	);
-
-	add_settings_field(
-		'dearc_ignore_editor_views',
-		__( 'Ignore editor views', 'dearcontentica' ),
-		'dearc_render_ignore_editor_views_field',
-		'dearcontentica',
-		'dearc_main_section'
+		'dearcontentica_display'
 	);
 
 	add_settings_field(
 		'dearc_heading_text',
 		__( 'Heading text', 'dearcontentica' ),
 		'dearc_render_heading_text_field',
-		'dearcontentica',
-		'dearc_main_section'
+		'dearcontentica_display',
+		'dearc_display_section'
+	);
+
+	add_settings_field(
+		'dearc_suggestion_count',
+		__( 'Number of suggestions', 'dearcontentica' ),
+		'dearc_render_suggestion_count_field',
+		'dearcontentica_display',
+		'dearc_display_section'
+	);
+
+	add_settings_field(
+		'dearc_fallback_mode',
+		__( 'If not enough related posts', 'dearcontentica' ),
+		'dearc_render_fallback_mode_field',
+		'dearcontentica_display',
+		'dearc_display_section'
+	);
+
+	add_settings_field(
+		'dearc_auto_placement',
+		__( 'Automatic placement', 'dearcontentica' ),
+		'dearc_render_auto_placement_field',
+		'dearcontentica_display',
+		'dearc_display_section'
+	);
+
+	add_settings_field(
+		'dearc_enabled_post_types',
+		__( 'Enabled post types', 'dearcontentica' ),
+		'dearc_render_post_types_field',
+		'dearcontentica_display',
+		'dearc_display_section'
+	);
+
+	// Tab 2: Exclusions & Privacy section.
+	add_settings_section(
+		'dearc_exclusions_section',
+		'',
+		'__return_null',
+		'dearcontentica_exclusions'
 	);
 
 	add_settings_field(
 		'dearc_excluded_categories',
 		__( 'Categories to exclude', 'dearcontentica' ),
 		'dearc_render_excluded_categories_field',
-		'dearcontentica',
-		'dearc_main_section'
+		'dearcontentica_exclusions',
+		'dearc_exclusions_section'
 	);
 
 	add_settings_field(
 		'dearc_excluded_post_ids',
 		__( 'Post IDs to exclude', 'dearcontentica' ),
 		'dearc_render_excluded_post_ids_field',
-		'dearcontentica',
-		'dearc_main_section'
+		'dearcontentica_exclusions',
+		'dearc_exclusions_section'
+	);
+
+	add_settings_field(
+		'dearc_track_impressions',
+		__( 'Track impressions', 'dearcontentica' ),
+		'dearc_render_track_impressions_field',
+		'dearcontentica_exclusions',
+		'dearc_exclusions_section'
+	);
+
+	add_settings_field(
+		'dearc_ignore_editor_views',
+		__( 'Ignore editor views', 'dearcontentica' ),
+		'dearc_render_ignore_editor_views_field',
+		'dearcontentica_exclusions',
+		'dearc_exclusions_section'
+	);
+
+	// Fallback empty section on 'dearcontentica' for backwards compatibility.
+	add_settings_section(
+		'dearc_main_section',
+		'',
+		'__return_null',
+		'dearcontentica'
 	);
 }
 add_action( 'admin_init', 'dearc_register_settings' );
@@ -490,23 +499,98 @@ function dearc_render_settings_page(): void {
 			visibility: visible;
 			opacity: 1;
 		}
-		.dearc-shortcodes-panel {
-			max-width: 820px;
-			margin-top: 6px;
+		.dearc-settings-wrap {
+			max-width: 960px;
 		}
-		.dearc-sc-card {
+		.dearc-tab-nav {
+			margin: 18px 0 0;
+			border-bottom: 1px solid #c3c4c7;
+		}
+		.dearc-tab-nav .nav-tab {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			padding: 9px 16px;
+			font-size: 13px;
+			font-weight: 500;
+			color: #50575e;
+			text-decoration: none;
+			background: #f0f0f1;
+			border: 1px solid #c3c4c7;
+			border-bottom: none;
+			border-radius: 4px 4px 0 0;
+			margin-right: 4px;
+			transition: background 0.15s ease, color 0.15s ease;
+		}
+		.dearc-tab-nav .nav-tab .dashicons {
+			font-size: 17px;
+			width: 17px;
+			height: 17px;
+			line-height: 1;
+		}
+		.dearc-tab-nav .nav-tab:hover {
+			background: #fff;
+			color: #1d2327;
+		}
+		.dearc-tab-nav .nav-tab-active,
+		.dearc-tab-nav .nav-tab-active:hover {
+			background: #fff;
+			color: #1d2327;
+			font-weight: 600;
+			border-bottom: 1px solid #fff;
+			margin-bottom: -1px;
+		}
+		.dearc-tab-panel {
 			background: #fff;
 			border: 1px solid #c3c4c7;
-			border-radius: 4px;
-			padding: 14px 16px;
-			margin-bottom: 14px;
+			border-top: none;
+			border-radius: 0 0 4px 4px;
+			padding: 24px 28px;
 			box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+		}
+		.dearc-tab-intro {
+			margin: 0 0 16px;
+			padding-bottom: 12px;
+			border-bottom: 1px solid #f0f0f1;
+			color: #646970;
+			font-size: 13px;
+		}
+		.dearc-tab-panel .form-table {
+			margin-top: 0;
+		}
+		.dearc-tab-panel .form-table th {
+			width: 220px;
+			padding: 16px 12px 16px 0;
+			font-weight: 600;
+			color: #1d2327;
+			vertical-align: top;
+		}
+		.dearc-tab-panel .form-table td {
+			padding: 14px 10px;
+		}
+		.dearc-tab-panel .form-table tr {
+			border-bottom: 1px solid #f6f7f7;
+		}
+		.dearc-tab-panel .form-table tr:last-child {
+			border-bottom: none;
+		}
+		.dearc-shortcodes-panel {
+			max-width: 100%;
+			margin-top: 4px;
+		}
+		.dearc-sc-card {
+			background: #fcfcfc;
+			border: 1px solid #dcdcde;
+			border-radius: 4px;
+			padding: 16px 18px;
+			margin-bottom: 16px;
+			box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 		}
 		.dearc-sc-card:last-child {
 			margin-bottom: 0;
 		}
 		.dearc-sc-title {
-			margin: 0 0 6px;
+			margin: 0 0 8px;
 			font-size: 14px;
 			font-weight: 600;
 			color: #1d2327;
@@ -520,23 +604,23 @@ function dearc_render_settings_page(): void {
 			background: #f0f0f1;
 			border: 1px solid #dcdcde;
 			border-radius: 3px;
-			padding: 2px 6px;
+			padding: 2px 7px;
 			font-family: monospace;
 			font-size: 13px;
 			font-weight: 600;
 			color: #2271b1;
 		}
 		.dearc-sc-desc {
-			margin: 0 0 10px;
+			margin: 0 0 12px;
 			color: #50575e;
 			font-size: 13px;
-			line-height: 1.4;
+			line-height: 1.45;
 		}
 		.dearc-sc-snippets {
 			display: flex;
 			flex-direction: column;
 			gap: 8px;
-			margin-bottom: 10px;
+			margin-bottom: 12px;
 		}
 		.dearc-sc-row {
 			display: flex;
@@ -545,17 +629,17 @@ function dearc_render_settings_page(): void {
 			flex-wrap: wrap;
 		}
 		.dearc-sc-input {
-			flex: 1 1 280px;
-			max-width: 440px;
+			flex: 1 1 360px;
+			max-width: 540px;
 			font-family: monospace;
 			font-size: 13px;
-			background: #f6f7f7 !important;
+			background: #fff !important;
 			cursor: pointer;
 		}
 		.dearc-sc-attrs {
-			margin: 8px 0 0;
-			padding: 8px 12px;
-			background: #f6f7f7;
+			margin: 10px 0 0;
+			padding: 10px 14px;
+			background: #f0f0f1;
 			border-left: 3px solid #2271b1;
 			border-radius: 0 3px 3px 0;
 			font-size: 12px;
@@ -567,7 +651,7 @@ function dearc_render_settings_page(): void {
 			list-style: disc;
 		}
 	</style>
-	<div class="wrap">
+	<div class="wrap dearc-settings-wrap">
 		<h1>
 			<?php echo esc_html__( 'DearContentica Settings', 'dearcontentica' ); ?>
 			<a href="<?php echo esc_url( admin_url( 'admin.php?page=dearcontentica-report' ) ); ?>" class="page-title-action"><?php echo esc_html__( 'View Click Report', 'dearcontentica' ); ?></a>
@@ -589,29 +673,123 @@ function dearc_render_settings_page(): void {
 				</p>
 			</div>
 		<?php endif; ?>
-		<?php if ( $total_published > 0 && $excluded_coverage > ( $total_published / 2 ) ) : ?>
-			<div class="notice notice-warning">
-				<p>
-					<?php
-					printf(
-						/* translators: 1: number of excluded posts, 2: total published posts, 3: percentage */
-						esc_html__( 'Warning: The selected excluded categories cover %1$d of %2$d (%3$d%%) published posts. This may severely limit suggestion quality and candidate availability.', 'dearcontentica' ),
-						(int) $excluded_coverage,
-						(int) $total_published,
-						(int) round( ( $excluded_coverage / $total_published ) * 100 )
-					);
-					?>
+
+		<form action="options.php" method="post" id="dearc-settings-form">
+			<?php settings_fields( 'dearc_settings_group' ); ?>
+
+			<nav class="nav-tab-wrapper dearc-tab-nav" aria-label="<?php esc_attr_e( 'Settings Tabs', 'dearcontentica' ); ?>">
+				<a href="#display" class="nav-tab nav-tab-active" data-tab="dearc-tab-display">
+					<span class="dashicons dashicons-admin-appearance"></span>
+					<?php echo esc_html__( 'Display & Placement', 'dearcontentica' ); ?>
+				</a>
+				<a href="#exclusions" class="nav-tab" data-tab="dearc-tab-exclusions">
+					<span class="dashicons dashicons-shield"></span>
+					<?php echo esc_html__( 'Exclusions & Privacy', 'dearcontentica' ); ?>
+				</a>
+				<a href="#shortcodes" class="nav-tab" data-tab="dearc-tab-shortcodes">
+					<span class="dashicons dashicons-shortcode"></span>
+					<?php echo esc_html__( 'Shortcodes Guide', 'dearcontentica' ); ?>
+				</a>
+			</nav>
+
+			<!-- Tab 1: Display & Placement -->
+			<div id="dearc-tab-display" class="dearc-tab-panel is-active">
+				<p class="dearc-tab-intro">
+					<?php echo esc_html__( 'Configure the recommendation box appearance, suggestion limits, fallback behavior, and eligible post types.', 'dearcontentica' ); ?>
 				</p>
+				<?php do_settings_sections( 'dearcontentica_display' ); ?>
+				<?php do_settings_sections( 'dearcontentica' ); ?>
 			</div>
-		<?php endif; ?>
-		<form action="options.php" method="post">
-			<?php
-			settings_fields( 'dearc_settings_group' );
-			do_settings_sections( 'dearcontentica' );
-			submit_button();
-			?>
+
+			<!-- Tab 2: Exclusions & Privacy -->
+			<div id="dearc-tab-exclusions" class="dearc-tab-panel" style="display: none;">
+				<p class="dearc-tab-intro">
+					<?php echo esc_html__( 'Define which content should never be suggested and configure privacy-safe impression and view tracking.', 'dearcontentica' ); ?>
+				</p>
+				<?php if ( $total_published > 0 && $excluded_coverage > ( $total_published / 2 ) ) : ?>
+					<div class="notice notice-warning inline" style="margin: 0 0 16px;">
+						<p>
+							<?php
+							printf(
+								/* translators: 1: number of excluded posts, 2: total published posts, 3: percentage */
+								esc_html__( 'Warning: The selected excluded categories cover %1$d of %2$d (%3$d%%) published posts. This may severely limit suggestion quality and candidate availability.', 'dearcontentica' ),
+								(int) $excluded_coverage,
+								(int) $total_published,
+								(int) round( ( $excluded_coverage / $total_published ) * 100 )
+							);
+							?>
+						</p>
+					</div>
+				<?php endif; ?>
+				<?php do_settings_sections( 'dearcontentica_exclusions' ); ?>
+			</div>
+
+			<!-- Tab 3: Shortcodes Guide -->
+			<div id="dearc-tab-shortcodes" class="dearc-tab-panel" style="display: none;">
+				<p class="dearc-tab-intro">
+					<?php echo esc_html__( 'Use these shortcodes to manually place recommendations anywhere inside post content, page templates, or widget blocks.', 'dearcontentica' ); ?>
+				</p>
+				<?php dearc_render_shortcode_field(); ?>
+			</div>
+
+			<div class="dearc-submit-wrap" style="margin-top: 20px;">
+				<?php submit_button(); ?>
+			</div>
 		</form>
 	</div>
+	<script>
+		document.addEventListener( 'DOMContentLoaded', function() {
+			var tabs = document.querySelectorAll( '.dearc-tab-nav .nav-tab' );
+			var panels = document.querySelectorAll( '.dearc-tab-panel' );
+			var submitWrap = document.querySelector( '.dearc-submit-wrap' );
+
+			function switchTab( targetId ) {
+				if ( ! targetId ) return;
+				var activeTab = document.querySelector( '.dearc-tab-nav .nav-tab[data-tab="' + targetId + '"]' );
+				var activePanel = document.getElementById( targetId );
+				if ( ! activeTab || ! activePanel ) return;
+
+				tabs.forEach( function( t ) { t.classList.remove( 'nav-tab-active' ); } );
+				panels.forEach( function( p ) { p.style.display = 'none'; p.classList.remove( 'is-active' ); } );
+
+				activeTab.classList.add( 'nav-tab-active' );
+				activePanel.style.display = 'block';
+				activePanel.classList.add( 'is-active' );
+
+				if ( submitWrap ) {
+					submitWrap.style.display = ( targetId === 'dearc-tab-shortcodes' ) ? 'none' : 'block';
+				}
+
+				try {
+					localStorage.setItem( 'dearc_active_tab', targetId );
+				} catch( e ) {}
+			}
+
+			tabs.forEach( function( tab ) {
+				tab.addEventListener( 'click', function( e ) {
+					e.preventDefault();
+					var targetId = this.getAttribute( 'data-tab' );
+					switchTab( targetId );
+					if ( history.replaceState ) {
+						history.replaceState( null, null, '#' + targetId.replace( 'dearc-tab-', '' ) );
+					}
+				} );
+			} );
+
+			var hash = window.location.hash ? 'dearc-tab-' + window.location.hash.replace( '#', '' ) : null;
+			var saved = null;
+			try {
+				saved = localStorage.getItem( 'dearc_active_tab' );
+			} catch( e ) {}
+
+			var initial = hash || saved || 'dearc-tab-display';
+			if ( document.getElementById( initial ) ) {
+				switchTab( initial );
+			} else {
+				switchTab( 'dearc-tab-display' );
+			}
+		} );
+	</script>
 	<?php
 }
 
@@ -678,6 +856,10 @@ function dearc_render_shortcode_field(): void {
 				<span><?php echo esc_html__( 'Related Articles', 'dearcontentica' ); ?></span>
 				<span class="dearc-sc-badge">[dearcontentica]</span>
 				<span class="dearc-sc-badge">[dearcontentica_related_articles]</span>
+				<span class="dearc-tooltip-wrap">
+					<span class="dashicons dashicons-editor-help" tabindex="0" aria-label="<?php esc_attr_e( 'Help information', 'dearcontentica' ); ?>"></span>
+					<span class="dearc-tooltip-text" role="tooltip"><?php echo esc_html__( 'Paste [dearcontentica] anywhere inside a post or block template to place the suggestions box at that exact position instead of automatically at the bottom.', 'dearcontentica' ); ?></span>
+				</span>
 			</h4>
 			<p class="dearc-sc-desc">
 				<?php echo esc_html__( 'Places the related articles box at an exact position inside post content or page templates instead of automatically at the bottom.', 'dearcontentica' ); ?>
