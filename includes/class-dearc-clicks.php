@@ -512,13 +512,14 @@ function dearc_handle_view_tracking( WP_REST_Request $request ): WP_REST_Respons
 		);
 	}
 
-	// Filterable per-post minute bucket rate limit to throttle scripted floods.
-	$minute_bucket        = (int) ( time() / 60 );
-	$rate_limit_transient = 'dearc_vw_' . $post_id . '_' . $minute_bucket;
-	$current_rate         = (int) get_transient( $rate_limit_transient );
-	$max_views_per_minute = (int) apply_filters( 'dearc_view_rate_limit', 120, $post_id );
+	$minute_bucket = (int) ( time() / 60 );
 
-	if ( $current_rate >= $max_views_per_minute ) {
+	// 1. Site-wide minute bucket rate limit to throttle distributed floods across many posts.
+	$sitewide_transient = 'dearc_vw_all_' . $minute_bucket;
+	$current_sitewide   = (int) get_transient( $sitewide_transient );
+	$max_sitewide_views = (int) apply_filters( 'dearc_view_sitewide_rate_limit', 600 );
+
+	if ( $max_sitewide_views > 0 && $current_sitewide >= $max_sitewide_views ) {
 		return new WP_REST_Response(
 			array(
 				'code'    => 'rate_limited',
@@ -527,6 +528,22 @@ function dearc_handle_view_tracking( WP_REST_Request $request ): WP_REST_Respons
 			429
 		);
 	}
+
+	// 2. Filterable per-post minute bucket rate limit to throttle single-post floods.
+	$rate_limit_transient = 'dearc_vw_' . $post_id . '_' . $minute_bucket;
+	$current_rate         = (int) get_transient( $rate_limit_transient );
+	$max_views_per_minute = (int) apply_filters( 'dearc_view_rate_limit', 120, $post_id );
+
+	if ( $max_views_per_minute > 0 && $current_rate >= $max_views_per_minute ) {
+		return new WP_REST_Response(
+			array(
+				'code'    => 'rate_limited',
+				'message' => 'Too many requests.',
+			),
+			429
+		);
+	}
+	set_transient( $sitewide_transient, $current_sitewide + 1, 120 );
 	set_transient( $rate_limit_transient, $current_rate + 1, 120 );
 
 	// Record view atomically. Zero PII: only post_id, current date, and incremented view count.
