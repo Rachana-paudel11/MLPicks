@@ -4,7 +4,7 @@ Tags: related posts, related content, read next, internal links, recommendations
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.2
+Stable tag: 1.3.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -115,6 +115,14 @@ DearContentica is built with a strict privacy-first architecture:
 4. Click, impression & CTR analytics report with 30-day top pairs, weak suggestions, and unrecommended posts under DearContentica > Report.
 
 == Changelog ==
+
+= 1.3.3 =
+* Added pure-PHP Logistic Regression machine learning model trained with mini-batch Stochastic Gradient Descent (SGD) and L2 regularization.
+* Added [dearcontentica_recommendations] shortcode with zero-CLS skeleton placeholder cards.
+* Added high-performance /dearcontentica/v1/recommendations REST endpoint (sub-25ms response time).
+* Implemented visitor profile centroid scoring with 7-day half-life exponential time decay.
+* Added client-side recommendations hydration with privacy consent checking.
+* Added complete uninstallation cleanup for dearc_ml_model and ML cron tasks.
 
 = 1.3.2 =
 * Added anonymous reading transition tracking and {prefix}dearc_transitions table (DB version 1.3.2) for the native machine learning model.

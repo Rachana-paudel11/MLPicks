@@ -40,6 +40,9 @@ if ( is_multisite() ) {
 		delete_option( 'dearc_settings' );
 		delete_option( 'dearc_db_version' );
 		delete_option( 'dearc_discovery_cache_salt' );
+		delete_option( 'dearc_ml_model' );
+		delete_option( 'dearc_ml_model_meta' );
+		wp_unschedule_hook( 'dearc_train_ml_model' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transient cleanup on uninstall.
 		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_dearc_rec_%' OR option_name LIKE '_transient_timeout_dearc_rec_%'" );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transient cleanup on uninstall.
@@ -77,6 +80,9 @@ if ( is_multisite() ) {
 	delete_option( 'dearc_settings' );
 	delete_option( 'dearc_db_version' );
 	delete_option( 'dearc_discovery_cache_salt' );
+	delete_option( 'dearc_ml_model' );
+	delete_option( 'dearc_ml_model_meta' );
+	wp_unschedule_hook( 'dearc_train_ml_model' );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transient cleanup on uninstall.
 	$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_dearc_rec_%' OR option_name LIKE '_transient_timeout_dearc_rec_%'" );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transient cleanup on uninstall.

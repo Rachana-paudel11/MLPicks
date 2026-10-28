@@ -190,8 +190,88 @@ function dearc_register_click_route(): void {
 			),
 		)
 	);
+
+	register_rest_route(
+		'dearcontentica/v1',
+		'/recommendations',
+		array(
+			'methods'             => WP_REST_Server::READABLE,
+			'callback'            => 'dearc_handle_recommendations_route',
+			'permission_callback' => '__return_true',
+			'args'                => array(
+				'history' => array(
+					'required' => false,
+				),
+				'count'   => array(
+					'required'          => false,
+					'type'              => 'integer',
+					'default'           => 4,
+					'sanitize_callback' => 'absint',
+				),
+				'exclude' => array(
+					'required'          => false,
+					'type'              => 'integer',
+					'sanitize_callback' => 'absint',
+				),
+			),
+		)
+	);
 }
 add_action( 'rest_api_init', 'dearc_register_click_route' );
+
+/**
+ * Handle recommendations REST API route.
+ *
+ * @param WP_REST_Request $request Request object.
+ * @return WP_REST_Response Response object.
+ */
+function dearc_handle_recommendations_route( WP_REST_Request $request ): WP_REST_Response {
+	$raw_count = $request->get_param( 'count' );
+	$count     = max( 1, min( 12, absint( $raw_count ? $raw_count : 4 ) ) );
+	$exclude   = absint( $request->get_param( 'exclude' ) );
+
+	$raw_history = $request->get_param( 'history' );
+	$history     = array();
+
+	if ( ! empty( $raw_history ) ) {
+		if ( is_string( $raw_history ) ) {
+			$decoded = json_decode( $raw_history, true );
+			if ( is_array( $decoded ) ) {
+				$history = $decoded;
+			} else {
+				$parts = explode( ',', $raw_history );
+				foreach ( $parts as $p ) {
+					$pid = absint( trim( $p ) );
+					if ( $pid > 0 ) {
+						$history[] = array(
+							'id'   => $pid,
+							'time' => time(),
+						);
+					}
+				}
+			}
+		} elseif ( is_array( $raw_history ) ) {
+			$history = $raw_history;
+		}
+	}
+
+	$exclude_ids = $exclude > 0 ? array( $exclude ) : array();
+
+	if ( ! class_exists( 'DearC_ML' ) ) {
+		require_once plugin_dir_path( __FILE__ ) . 'class-dearc-ml.php';
+	}
+
+	$results = DearC_ML::get_recommendations( $history, $count, $exclude_ids );
+
+	return new WP_REST_Response(
+		array(
+			'success' => true,
+			'tier'    => $results['tier'],
+			'items'   => $results['posts'],
+		),
+		200
+	);
+}
 
 /**
  * Handle incoming click tracking request.

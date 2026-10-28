@@ -335,6 +335,19 @@ function dearc_cron_compute_vector( int $post_id ): void {
 add_action( 'dearc_compute_vector', 'dearc_cron_compute_vector' );
 
 /**
+ * WP-Cron handler for background ML model training.
+ *
+ * @return array<string, mixed> Training summary.
+ */
+function dearc_cron_train_ml_model(): array {
+	if ( ! class_exists( 'DearC_ML' ) ) {
+		require_once plugin_dir_path( __FILE__ ) . 'class-dearc-ml.php';
+	}
+	return DearC_ML::train_model();
+}
+add_action( 'dearc_train_ml_model', 'dearc_cron_train_ml_model' );
+
+/**
  * Start or resume the batch vector backfill process.
  *
  * @param bool $force_restart Whether to reset progress and restart from the beginning.

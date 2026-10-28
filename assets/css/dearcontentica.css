@@ -115,3 +115,26 @@
 	font-family: inherit;
 	color: inherit;
 }
+
+/* Recommendations Skeleton Placeholders (Zero CLS) */
+.dearc-card-placeholder .dearc-card-link {
+	pointer-events: none;
+	user-select: none;
+}
+.dearc-skeleton-thumb {
+	background-color: color-mix(in srgb, currentColor 8%, transparent);
+	animation: dearc-skeleton-pulse 1.5s infinite ease-in-out;
+}
+.dearc-skeleton-title {
+	display: block;
+	height: 1.15rem;
+	width: 85%;
+	background-color: color-mix(in srgb, currentColor 8%, transparent);
+	border-radius: 3px;
+	animation: dearc-skeleton-pulse 1.5s infinite ease-in-out;
+}
+@keyframes dearc-skeleton-pulse {
+	0%, 100% { opacity: 0.6; }
+	50% { opacity: 0.25; }
+}
+

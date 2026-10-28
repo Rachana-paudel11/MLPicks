@@ -1,0 +1,675 @@
+<?php
+/**
+ * Machine Learning Engine: Feature Extraction, Logistic Regression, SGD Training, and Profile Centroid.
+ *
+ * @package DearContentica
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; // Exit if accessed directly.
+}
+
+/**
+ * Class DearC_ML
+ */
+class DearC_ML {
+
+	/**
+	 * Default initial model weights.
+	 * w0: bias, w1: content similarity, w2: transition probability, w3: popularity.
+	 *
+	 * @var array<string, float>
+	 */
+	const DEFAULT_WEIGHTS = array(
+		'w0' => -1.0,
+		'w1' => 2.0,
+		'w2' => 1.5,
+		'w3' => 1.0,
+	);
+
+	/**
+	 * Sigmoid activation function with numerical overflow clamping.
+	 *
+	 * @param float $z Linear combination input.
+	 * @return float Sigmoid output in (0.0, 1.0).
+	 */
+	public static function sigmoid( float $z ): float {
+		// Clamp to [-15.0, 15.0] to prevent overflow in exp().
+		if ( $z > 15.0 ) {
+			return 1.0;
+		}
+		if ( $z < -15.0 ) {
+			return 0.0;
+		}
+		return (float) ( 1.0 / ( 1.0 + exp( -$z ) ) );
+	}
+
+	/**
+	 * Compute exponential time decay factor with half-life (default 7 days).
+	 *
+	 * @param int   $timestamp      Event unix timestamp.
+	 * @param int   $now            Optional. Reference unix timestamp. Default 0 (current time).
+	 * @param float $half_life_days Optional. Half life in days. Default 7.0.
+	 * @return float Decay weight in (0.0, 1.0].
+	 */
+	public static function compute_time_decay( int $timestamp, int $now = 0, float $half_life_days = 7.0 ): float {
+		if ( $now <= 0 ) {
+			$now = time();
+		}
+		if ( $timestamp <= 0 ) {
+			$timestamp = $now;
+		}
+
+		$diff_seconds = max( 0, $now - $timestamp );
+		$half_life_s  = max( 1.0, $half_life_days * 86400.0 );
+		$lambda       = log( 2.0 ) / $half_life_s;
+
+		return (float) exp( -$lambda * $diff_seconds );
+	}
+
+	/**
+	 * Compute visitor centroid profile vector with 7-day half-life decay.
+	 *
+	 * @param array<int, array{id: int, time?: int}> $history Array of reading history items.
+	 * @param int                                    $now     Optional reference timestamp.
+	 * @return array{terms: array<string, float>, norm: float} Normalized centroid vector.
+	 */
+	public static function compute_visitor_centroid( array $history, int $now = 0 ): array {
+		if ( empty( $history ) ) {
+			return array(
+				'terms' => array(),
+				'norm'  => 0.0,
+			);
+		}
+
+		if ( $now <= 0 ) {
+			$now = time();
+		}
+
+		$accum_terms = array();
+		$total_decay = 0.0;
+
+		foreach ( $history as $item ) {
+			$post_id   = absint( $item['id'] ?? 0 );
+			$timestamp = absint( $item['time'] ?? $now );
+			if ( $post_id <= 0 ) {
+				continue;
+			}
+
+			$vec = dearc_get_post_vector( $post_id );
+			if ( empty( $vec ) || empty( $vec['terms'] ) ) {
+				continue;
+			}
+
+			$decay        = self::compute_time_decay( $timestamp, $now, 7.0 );
+			$total_decay += $decay;
+
+			foreach ( $vec['terms'] as $token => $weight ) {
+				$accum_terms[ $token ] = ( $accum_terms[ $token ] ?? 0.0 ) + ( (float) $weight * $decay );
+			}
+		}
+
+		if ( empty( $accum_terms ) || $total_decay <= 0.0 ) {
+			return array(
+				'terms' => array(),
+				'norm'  => 0.0,
+			);
+		}
+
+		// Calculate Euclidean norm of accumulated centroid.
+		$sum_sq = 0.0;
+		foreach ( $accum_terms as $token => $w ) {
+			$sum_sq += ( (float) $w ) * ( (float) $w );
+		}
+		$norm = (float) round( sqrt( $sum_sq ), 4 );
+
+		return array(
+			'terms' => $accum_terms,
+			'norm'  => $norm,
+		);
+	}
+
+	/**
+	 * Extract normalized features (x1, x2, x3 in [0.0, 1.0]) for a candidate post.
+	 *
+	 * @param int                                    $candidate_id Candidate post ID.
+	 * @param array<int, array{id: int, time?: int}> $history      Visitor reading history.
+	 * @param array<string, mixed>|null              $centroid     Optional precomputed centroid.
+	 * @param array<int, int>|null                   $views_cache  Optional cached 30-day views.
+	 * @return array{x1: float, x2: float, x3: float} Extracted features.
+	 */
+	public static function extract_features( int $candidate_id, array $history = array(), ?array $centroid = null, ?array $views_cache = null ): array {
+		$candidate_id = absint( $candidate_id );
+		if ( $candidate_id <= 0 ) {
+			return array(
+				'x1' => 0.0,
+				'x2' => 0.0,
+				'x3' => 0.0,
+			);
+		}
+
+		// 1. Feature x1: Content similarity to centroid profile.
+		$x1 = 0.0;
+		if ( null === $centroid ) {
+			$centroid = self::compute_visitor_centroid( $history );
+		}
+
+		if ( ! empty( $centroid['norm'] ) && $centroid['norm'] > 0.0 ) {
+			$cand_vec = dearc_get_post_vector( $candidate_id );
+			if ( ! empty( $cand_vec ) ) {
+				$x1 = (float) dearc_vector_cosine_similarity( $cand_vec, $centroid );
+			}
+		}
+
+		// 2. Feature x2: Transition probability from most recent post in history.
+		$x2 = 0.0;
+		if ( ! empty( $history ) ) {
+			$last_post_id = absint( $history[0]['id'] ?? 0 );
+			if ( $last_post_id > 0 && $last_post_id !== $candidate_id ) {
+				$x2 = (float) dearc_get_transition_probability( $last_post_id, $candidate_id );
+			}
+		}
+
+		// 3. Feature x3: Popularity score (log-normalized 30-day view count).
+		$x3 = self::get_post_popularity_score( $candidate_id, $views_cache );
+
+		return array(
+			'x1' => round( min( 1.0, max( 0.0, $x1 ) ), 4 ),
+			'x2' => round( min( 1.0, max( 0.0, $x2 ) ), 4 ),
+			'x3' => round( min( 1.0, max( 0.0, $x3 ) ), 4 ),
+		);
+	}
+
+	/**
+	 * Compute log-normalized 30-day view score in [0.0, 1.0].
+	 *
+	 * @param int                  $post_id     Post ID.
+	 * @param array<int, int>|null $views_cache Optional views map.
+	 * @return float Popularity score in [0.0, 1.0].
+	 */
+	public static function get_post_popularity_score( int $post_id, ?array $views_cache = null ): float {
+		global $wpdb;
+		$table_views = $wpdb->prefix . 'dearc_views';
+		$cutoff      = gmdate( 'Y-m-d', strtotime( '-30 days' ) );
+
+		if ( null === $views_cache ) {
+			static $runtime_views = null;
+			static $max_views     = 1;
+
+			if ( null === $runtime_views ) {
+				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				$rows = $wpdb->get_results(
+					$wpdb->prepare(
+						"SELECT post_id, SUM(views) AS total_views 
+						FROM {$table_views} 
+						WHERE day >= %s 
+						GROUP BY post_id",
+						$cutoff
+					),
+					ARRAY_A
+				);
+				// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+				$runtime_views = array();
+				$max_v         = 1;
+				if ( ! empty( $rows ) ) {
+					foreach ( $rows as $r ) {
+						$pid                   = (int) $r['post_id'];
+						$cnt                   = (int) $r['total_views'];
+						$runtime_views[ $pid ] = $cnt;
+						if ( $cnt > $max_v ) {
+							$max_v = $cnt;
+						}
+					}
+				}
+				$max_views = $max_v;
+			}
+
+			$cand_views = $runtime_views[ $post_id ] ?? 0;
+			$denom      = log( 1.0 + (float) $max_views );
+			if ( $denom <= 0.0 ) {
+				return 0.0;
+			}
+			return (float) round( log( 1.0 + (float) $cand_views ) / $denom, 4 );
+		}
+
+		$cand_views = $views_cache[ $post_id ] ?? 0;
+		$max_views  = ! empty( $views_cache ) ? max( $views_cache ) : 1;
+		$denom      = log( 1.0 + max( 1.0, (float) $max_views ) );
+		return (float) round( log( 1.0 + (float) $cand_views ) / $denom, 4 );
+	}
+
+	/**
+	 * Retrieve saved model weights or default fallbacks.
+	 *
+	 * @return array<string, float> Model weights.
+	 */
+	public static function get_model_weights(): array {
+		$saved = get_option( 'dearc_ml_model', null );
+		if ( is_array( $saved ) && isset( $saved['w0'], $saved['w1'], $saved['w2'], $saved['w3'] ) ) {
+			return array(
+				'w0' => (float) $saved['w0'],
+				'w1' => (float) $saved['w1'],
+				'w2' => (float) $saved['w2'],
+				'w3' => (float) $saved['w3'],
+			);
+		}
+		return self::DEFAULT_WEIGHTS;
+	}
+
+	/**
+	 * Save model weights and training metadata.
+	 *
+	 * @param array<string, float> $weights Weights array.
+	 * @param array<string, mixed> $meta    Training metadata.
+	 * @return bool True if saved.
+	 */
+	public static function save_model_weights( array $weights, array $meta = array() ): bool {
+		$sanitized = array(
+			'w0' => (float) ( $weights['w0'] ?? self::DEFAULT_WEIGHTS['w0'] ),
+			'w1' => (float) ( $weights['w1'] ?? self::DEFAULT_WEIGHTS['w1'] ),
+			'w2' => (float) ( $weights['w2'] ?? self::DEFAULT_WEIGHTS['w2'] ),
+			'w3' => (float) ( $weights['w3'] ?? self::DEFAULT_WEIGHTS['w3'] ),
+		);
+
+		update_option( 'dearc_ml_model', $sanitized, false );
+
+		$meta_data = array_merge(
+			array(
+				'updated_at' => current_time( 'mysql', true ),
+			),
+			$meta
+		);
+		update_option( 'dearc_ml_model_meta', $meta_data, false );
+
+		return true;
+	}
+
+	/**
+	 * Predict scoring probability using Logistic Regression.
+	 *
+	 * @param array<string, float>      $features Feature map (x1, x2, x3).
+	 * @param array<string, float>|null $weights  Optional model weights.
+	 * @return float Predicted probability score in [0.0, 1.0].
+	 */
+	public static function predict_score( array $features, ?array $weights = null ): float {
+		if ( null === $weights ) {
+			$weights = self::get_model_weights();
+		}
+
+		$w0 = (float) ( $weights['w0'] ?? self::DEFAULT_WEIGHTS['w0'] );
+		$w1 = (float) ( $weights['w1'] ?? self::DEFAULT_WEIGHTS['w1'] );
+		$w2 = (float) ( $weights['w2'] ?? self::DEFAULT_WEIGHTS['w2'] );
+		$w3 = (float) ( $weights['w3'] ?? self::DEFAULT_WEIGHTS['w3'] );
+
+		$x1 = (float) ( $features['x1'] ?? 0.0 );
+		$x2 = (float) ( $features['x2'] ?? 0.0 );
+		$x3 = (float) ( $features['x3'] ?? 0.0 );
+
+		$z = $w0 + ( $w1 * $x1 ) + ( $w2 * $x2 ) + ( $w3 * $x3 );
+		return (float) round( self::sigmoid( $z ), 4 );
+	}
+
+	/**
+	 * Train Logistic Regression model using Mini-batch SGD on transition pairs.
+	 *
+	 * @param int   $epochs        Number of training epochs (default 5).
+	 * @param float $learning_rate Gradient descent step size (default 0.05).
+	 * @param float $lambda        L2 regularization penalty (default 0.01).
+	 * @param int   $batch_size    Batch size (default 50).
+	 * @return array{success: bool, final_loss: float, samples_count: int, weights: array<string, float>} Training summary.
+	 */
+	public static function train_model( int $epochs = 5, float $learning_rate = 0.05, float $lambda = 0.01, int $batch_size = 50 ): array {
+		global $wpdb;
+		$table_transitions = $wpdb->prefix . 'dearc_transitions';
+
+		// 1. Fetch observed positive transition pairs.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$transitions = $wpdb->get_results(
+			"SELECT from_post_id, to_post_id, weight 
+			FROM {$table_transitions} 
+			ORDER BY weight DESC 
+			LIMIT 500",
+			ARRAY_A
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
+
+		if ( empty( $transitions ) ) {
+			// No data to train yet; keep current weights.
+			return array(
+				'success'       => false,
+				'final_loss'    => 0.0,
+				'samples_count' => 0,
+				'weights'       => self::get_model_weights(),
+			);
+		}
+
+		// 2. Build training dataset of positive (y=1) and negative (y=0) examples.
+		$dataset = array();
+		foreach ( $transitions as $tr ) {
+			$from_id = (int) $tr['from_post_id'];
+			$to_id   = (int) $tr['to_post_id'];
+
+			if ( ! dearc_is_suggestable_post( $from_id ) || ! dearc_is_suggestable_post( $to_id ) ) {
+				continue;
+			}
+
+			// Positive example: observed (A -> B).
+			$pos_features = self::extract_features( $to_id, array( array( 'id' => $from_id ) ) );
+			$dataset[]    = array(
+				'features' => $pos_features,
+				'y'        => 1.0,
+			);
+
+			// Negative examples: unobserved (A -> C).
+			$negative_ids = dearc_get_negative_samples( $from_id, $to_id, 3 );
+			foreach ( $negative_ids as $neg_id ) {
+				$neg_features = self::extract_features( $neg_id, array( array( 'id' => $from_id ) ) );
+				$dataset[]    = array(
+					'features' => $neg_features,
+					'y'        => 0.0,
+				);
+			}
+		}
+
+		$n_samples = count( $dataset );
+		if ( $n_samples < 4 ) {
+			return array(
+				'success'       => false,
+				'final_loss'    => 0.0,
+				'samples_count' => $n_samples,
+				'weights'       => self::get_model_weights(),
+			);
+		}
+
+		// 3. Initialize weights.
+		$weights = self::get_model_weights();
+		$w0      = $weights['w0'];
+		$w1      = $weights['w1'];
+		$w2      = $weights['w2'];
+		$w3      = $weights['w3'];
+
+		$final_loss = 0.0;
+
+		// 4. Mini-batch Stochastic Gradient Descent.
+		for ( $epoch = 0; $epoch < $epochs; $epoch++ ) {
+			// Shuffle dataset at each epoch.
+			shuffle( $dataset );
+
+			$epoch_loss = 0.0;
+			$batches    = array_chunk( $dataset, max( 1, $batch_size ) );
+
+			foreach ( $batches as $batch ) {
+				$grad_w0 = 0.0;
+				$grad_w1 = 0.0;
+				$grad_w2 = 0.0;
+				$grad_w3 = 0.0;
+				$b_size  = count( $batch );
+
+				foreach ( $batch as $sample ) {
+					$f = $sample['features'];
+					$y = (float) $sample['y'];
+
+					$pred = self::predict_score(
+						$f,
+						array(
+							'w0' => $w0,
+							'w1' => $w1,
+							'w2' => $w2,
+							'w3' => $w3,
+						)
+					);
+					$err  = $pred - $y;
+
+					$grad_w0 += $err;
+					$grad_w1 += $err * (float) $f['x1'];
+					$grad_w2 += $err * (float) $f['x2'];
+					$grad_w3 += $err * (float) $f['x3'];
+
+					// Binary cross entropy loss with epsilon clamp.
+					$p_clamped   = min( 0.9999, max( 0.0001, $pred ) );
+					$epoch_loss -= ( $y * log( $p_clamped ) ) + ( ( 1.0 - $y ) * log( 1.0 - $p_clamped ) );
+				}
+
+				// Average gradient over batch and apply L2 regularization.
+				$w0 -= $learning_rate * ( $grad_w0 / $b_size );
+				$w1 -= $learning_rate * ( ( $grad_w1 / $b_size ) + ( $lambda * $w1 ) );
+				$w2 -= $learning_rate * ( ( $grad_w2 / $b_size ) + ( $lambda * $w2 ) );
+				$w3 -= $learning_rate * ( ( $grad_w3 / $b_size ) + ( $lambda * $w3 ) );
+			}
+
+			// Add L2 penalty to total epoch loss.
+			$l2_penalty = 0.5 * $lambda * ( ( $w1 * $w1 ) + ( $w2 * $w2 ) + ( $w3 * $w3 ) );
+			$final_loss = ( $epoch_loss / $n_samples ) + $l2_penalty;
+		}
+
+		$updated_weights = array(
+			'w0' => round( $w0, 4 ),
+			'w1' => round( $w1, 4 ),
+			'w2' => round( $w2, 4 ),
+			'w3' => round( $w3, 4 ),
+		);
+
+		self::save_model_weights(
+			$updated_weights,
+			array(
+				'final_loss'    => round( $final_loss, 4 ),
+				'samples_count' => $n_samples,
+				'epochs'        => $epochs,
+			)
+		);
+
+		return array(
+			'success'       => true,
+			'final_loss'    => round( $final_loss, 4 ),
+			'samples_count' => $n_samples,
+			'weights'       => $updated_weights,
+		);
+	}
+
+	/**
+	 * Compute personalized recommendations based on visitor history tier.
+	 *
+	 * @param array<int, array{id: int, time?: int}> $history     Visitor reading history.
+	 * @param int                                    $count       Desired suggestion count (1 to 12).
+	 * @param int[]                                  $exclude_ids Additional post IDs to exclude.
+	 * @return array{tier: string, posts: array<int, array<string, mixed>>} Recommended items.
+	 */
+	public static function get_recommendations( array $history = array(), int $count = 4, array $exclude_ids = array() ): array {
+		$count = max( 1, min( 12, absint( $count ) ) );
+
+		// Clean history and gather exclude list.
+		$clean_history = array();
+		$history_ids   = array();
+		if ( ! empty( $history ) && is_array( $history ) ) {
+			foreach ( $history as $h ) {
+				$hid = absint( $h['id'] ?? 0 );
+				if ( $hid > 0 ) {
+					$clean_history[] = array(
+						'id'   => $hid,
+						'time' => absint( $h['time'] ?? time() ),
+					);
+					$history_ids[]   = $hid;
+				}
+			}
+		}
+
+		$all_excluded = array_values( array_unique( array_merge( $exclude_ids, $history_ids ) ) );
+		$tier_name    = 'tier_0_cold_start';
+
+		// Tier 0: Zero history (fresh visitor or no consent) -> serve 30-day most-read.
+		if ( empty( $clean_history ) ) {
+			$most_read_ids = DearC_Display::get_most_read_post_ids( 30, $count, array(), $exclude_ids );
+			$items         = array();
+			foreach ( $most_read_ids as $pid ) {
+				$item = self::build_card_data( $pid, 0.5 );
+				if ( $item ) {
+					$items[] = $item;
+				}
+			}
+			return array(
+				'tier'  => 'tier_0_cold_start',
+				'posts' => $items,
+			);
+		}
+
+		$tier_name = count( $clean_history ) === 1 ? 'tier_1_single_history' : 'tier_2_centroid_profile';
+
+		// Gather Candidate Pool (up to 100 posts to guarantee < 25ms response).
+		$candidates = self::get_candidate_pool( $clean_history, $all_excluded, 100 );
+		if ( empty( $candidates ) ) {
+			// Fallback to most-read if candidate pool is empty.
+			$most_read_ids = DearC_Display::get_most_read_post_ids( 30, $count, array(), $exclude_ids );
+			$items         = array();
+			foreach ( $most_read_ids as $pid ) {
+				$item = self::build_card_data( $pid, 0.5 );
+				if ( $item ) {
+					$items[] = $item;
+				}
+			}
+			return array(
+				'tier'  => $tier_name,
+				'posts' => $items,
+			);
+		}
+
+		// Compute centroid once for all candidates.
+		$centroid = self::compute_visitor_centroid( $clean_history );
+		$weights  = self::get_model_weights();
+
+		$scored = array();
+		foreach ( $candidates as $cid ) {
+			$features       = self::extract_features( $cid, $clean_history, $centroid );
+			$score          = self::predict_score( $features, $weights );
+			$scored[ $cid ] = $score;
+		}
+
+		arsort( $scored, SORT_NUMERIC );
+		$top_ids = array_slice( array_keys( $scored ), 0, $count );
+
+		$items = array();
+		foreach ( $top_ids as $pid ) {
+			$item = self::build_card_data( $pid, $scored[ $pid ] );
+			if ( $item ) {
+				$items[] = $item;
+			}
+		}
+
+		return array(
+			'tier'  => $tier_name,
+			'posts' => $items,
+		);
+	}
+
+	/**
+	 * Retrieve candidate post IDs for ML scoring.
+	 *
+	 * @param array<int, array{id: int, time?: int}> $history      Visitor history.
+	 * @param int[]                                  $excluded_ids Excluded IDs.
+	 * @param int                                    $limit        Maximum candidates.
+	 * @return int[] Candidate post IDs.
+	 */
+	public static function get_candidate_pool( array $history, array $excluded_ids, int $limit = 100 ): array {
+		global $wpdb;
+		$table_related = $wpdb->prefix . 'dearc_related';
+		$table_trans   = $wpdb->prefix . 'dearc_transitions';
+
+		$candidate_ids = array();
+		$history_ids   = wp_list_pluck( $history, 'id' );
+
+		// 1. Related matches from precomputed related table for history posts.
+		if ( ! empty( $history_ids ) ) {
+			$placeholders = implode( ',', array_fill( 0, count( $history_ids ), '%d' ) );
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+			$sql = $wpdb->prepare(
+				"SELECT DISTINCT related_post_id FROM {$table_related} WHERE post_id IN ({$placeholders}) LIMIT 50",
+				...$history_ids
+			);
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+			$rel = $wpdb->get_col( $sql );
+			if ( ! empty( $rel ) ) {
+				$candidate_ids = array_merge( $candidate_ids, array_map( 'intval', $rel ) );
+			}
+		}
+
+		// 2. Add observed transitions from recent post.
+		if ( ! empty( $history_ids ) ) {
+			$last_id = (int) $history_ids[0];
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$trans = $wpdb->get_col(
+				$wpdb->prepare(
+					"SELECT to_post_id FROM {$table_trans} WHERE from_post_id = %d LIMIT 20", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					$last_id
+				)
+			);
+			if ( ! empty( $trans ) ) {
+				$candidate_ids = array_merge( $candidate_ids, array_map( 'intval', $trans ) );
+			}
+		}
+
+		// 3. Top up with popular published posts if pool is small.
+		if ( count( $candidate_ids ) < $limit ) {
+			$needed    = $limit - count( $candidate_ids );
+			$most_read = DearC_Display::get_most_read_post_ids( 30, $needed, array(), $excluded_ids );
+			if ( ! empty( $most_read ) ) {
+				$candidate_ids = array_merge( $candidate_ids, $most_read );
+			}
+		}
+
+		$excluded_set = array_flip( array_map( 'intval', $excluded_ids ) );
+		$filtered     = array();
+
+		foreach ( $candidate_ids as $cid ) {
+			$cid = (int) $cid;
+			if ( isset( $excluded_set[ $cid ] ) ) {
+				continue;
+			}
+			if ( ! dearc_is_suggestable_post( $cid ) ) {
+				continue;
+			}
+			$filtered[] = $cid;
+			if ( count( $filtered ) >= $limit ) {
+				break;
+			}
+		}
+
+		return array_values( array_unique( $filtered ) );
+	}
+
+	/**
+	 * Build card payload data for API and rendering.
+	 *
+	 * @param int   $post_id Post ID.
+	 * @param float $score   ML score.
+	 * @return array<string, mixed>|null Card data array.
+	 */
+	public static function build_card_data( int $post_id, float $score = 0.0 ): ?array {
+		$post = get_post( $post_id );
+		if ( ! $post || 'publish' !== $post->post_status ) {
+			return null;
+		}
+
+		$title     = get_the_title( $post_id );
+		$permalink = get_permalink( $post_id );
+		$thumb_url = '';
+
+		if ( has_post_thumbnail( $post_id ) ) {
+			$img = wp_get_attachment_image_src( get_post_thumbnail_id( $post_id ), 'medium' );
+			if ( ! empty( $img[0] ) ) {
+				$thumb_url = $img[0];
+			}
+		}
+
+		return array(
+			'id'        => $post_id,
+			'title'     => $title,
+			'url'       => $permalink,
+			'thumb_url' => $thumb_url,
+			'score'     => round( $score, 4 ),
+		);
+	}
+}

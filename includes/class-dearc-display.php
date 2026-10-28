@@ -48,6 +48,7 @@ class DearC_Display {
 		add_shortcode( 'dearcontentica_related_articles', array( __CLASS__, 'related_articles_shortcode' ) );
 		add_shortcode( 'dearcontentica_recent_articles', array( __CLASS__, 'recent_articles_shortcode' ) );
 		add_shortcode( 'dearcontentica_most_read', array( __CLASS__, 'most_read_shortcode' ) );
+		add_shortcode( 'dearcontentica_recommendations', array( __CLASS__, 'recommendations_shortcode' ) );
 		add_filter( 'the_content', array( __CLASS__, 'auto_place_related' ), 20 );
 	}
 
@@ -89,10 +90,12 @@ class DearC_Display {
 	 * @return void
 	 */
 	public static function register_display_assets(): void {
-		$css_path = dirname( __DIR__ ) . '/assets/css/dearcontentica.css';
-		$js_path  = dirname( __DIR__ ) . '/assets/js/dearcontentica.js';
-		$css_ver  = file_exists( $css_path ) ? (string) filemtime( $css_path ) : '1.2.0';
-		$js_ver   = file_exists( $js_path ) ? (string) filemtime( $js_path ) : '1.2.0';
+		$css_path    = dirname( __DIR__ ) . '/assets/css/dearcontentica.css';
+		$js_path     = dirname( __DIR__ ) . '/assets/js/dearcontentica.js';
+		$rec_js_path = dirname( __DIR__ ) . '/assets/js/dearcontentica-recommendations.js';
+		$css_ver     = file_exists( $css_path ) ? (string) filemtime( $css_path ) : '1.3.2';
+		$js_ver      = file_exists( $js_path ) ? (string) filemtime( $js_path ) : '1.3.2';
+		$rec_js_ver  = file_exists( $rec_js_path ) ? (string) filemtime( $rec_js_path ) : '1.3.2';
 
 		wp_register_style(
 			'dearcontentica',
@@ -106,6 +109,14 @@ class DearC_Display {
 			plugins_url( 'assets/js/dearcontentica.js', dirname( __DIR__ ) . '/dearcontentica.php' ),
 			array(),
 			$js_ver,
+			true
+		);
+
+		wp_register_script(
+			'dearcontentica-recommendations',
+			plugins_url( 'assets/js/dearcontentica-recommendations.js', dirname( __DIR__ ) . '/dearcontentica.php' ),
+			array(),
+			$rec_js_ver,
 			true
 		);
 	}
@@ -1050,6 +1061,159 @@ class DearC_Display {
 		self::mark_rendered( $post_id );
 		return $content . self::get_related_html( $post_id );
 	}
+
+	/**
+	 * Retrieve qualifying most-read post IDs for a given time window.
+	 *
+	 * @param int   $period       Window in days (2 for trending, 7, 30, 0 for all-time).
+	 * @param int   $limit        Maximum post IDs to return.
+	 * @param int[] $category_ids Optional category filter IDs.
+	 * @param int[] $exclude_ids  Optional post IDs to exclude.
+	 * @return int[] Array of qualifying post IDs.
+	 */
+	public static function get_most_read_post_ids( int $period = 30, int $limit = 4, array $category_ids = array(), array $exclude_ids = array() ): array {
+		global $wpdb;
+		$table_views = $wpdb->prefix . 'dearc_views';
+		$limit       = max( 1, min( 50, $limit ) );
+
+		if ( 0 === $period ) {
+			// All-time query.
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$rows = $wpdb->get_results(
+				"SELECT post_id, SUM(views) AS total_views 
+				FROM {$table_views} 
+				GROUP BY post_id 
+				ORDER BY total_views DESC 
+				LIMIT 50",
+				ARRAY_A
+			);
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
+		} else {
+			$cutoff = gmdate( 'Y-m-d', strtotime( "-{$period} days" ) );
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT post_id, SUM(views) AS total_views 
+					FROM {$table_views} 
+					WHERE day >= %s 
+					GROUP BY post_id 
+					ORDER BY total_views DESC 
+					LIMIT 50",
+					$cutoff
+				),
+				ARRAY_A
+			);
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
+
+		if ( empty( $rows ) ) {
+			return array();
+		}
+
+		$settings          = dearc_get_settings();
+		$excluded_cats     = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
+		$excluded_post_ids = ! empty( $settings['excluded_post_ids'] ) ? array_map( 'intval', $settings['excluded_post_ids'] ) : array();
+		$all_excluded_pids = array_flip( array_merge( $excluded_post_ids, $exclude_ids ) );
+
+		$qualifying_ids = array();
+		foreach ( $rows as $row ) {
+			$cand_id = (int) $row['post_id'];
+			if ( isset( $all_excluded_pids[ $cand_id ] ) ) {
+				continue;
+			}
+			if ( ! dearc_is_suggestable_post( $cand_id ) ) {
+				continue;
+			}
+			if ( ! empty( $excluded_cats ) || ! empty( $category_ids ) ) {
+				$post_cats = wp_get_post_categories( $cand_id );
+				if ( ! empty( $excluded_cats ) && ! empty( array_intersect( $post_cats, $excluded_cats ) ) ) {
+					continue;
+				}
+				if ( ! empty( $category_ids ) && empty( array_intersect( $post_cats, $category_ids ) ) ) {
+					continue;
+				}
+			}
+
+			$qualifying_ids[] = $cand_id;
+			if ( count( $qualifying_ids ) >= $limit ) {
+				break;
+			}
+		}
+
+		return $qualifying_ids;
+	}
+
+	/**
+	 * Shortcode callback for [dearcontentica_recommendations].
+	 *
+	 * @param array<string, mixed> $atts Shortcode attributes.
+	 * @return string Rendered HTML markup.
+	 */
+	public static function recommendations_shortcode( array $atts = array() ): string {
+		return self::render_recommendations( $atts );
+	}
+
+	/**
+	 * Render personalized recommendations box with zero CLS skeleton cards.
+	 *
+	 * @param array<string, mixed> $args Display arguments ('count', 'heading', 'exclude_current').
+	 * @return string Rendered HTML markup.
+	 */
+	public static function render_recommendations( array $args = array() ): string {
+		$current_post_id = (int) get_the_ID();
+		if ( $current_post_id <= 0 && is_singular() ) {
+			$current_post_id = (int) get_queried_object_id();
+		}
+
+		$defaults = array(
+			'count'           => 4,
+			'heading'         => __( 'Recommended for you', 'dearcontentica' ),
+			'exclude_current' => 'yes',
+		);
+
+		$parsed = shortcode_atts( $defaults, $args, 'dearcontentica_recommendations' );
+
+		$count           = max( 1, min( 12, absint( $parsed['count'] ) ) );
+		$heading         = sanitize_text_field( $parsed['heading'] );
+		$raw_exclude     = strtolower( trim( (string) $parsed['exclude_current'] ) );
+		$exclude_current = in_array( $raw_exclude, array( 'yes', 'true', '1' ), true );
+		$exclude_id      = ( $exclude_current && $current_post_id > 0 ) ? $current_post_id : 0;
+
+		$sanitized_sig = (string) wp_json_encode( array( $count, $heading, $exclude_id ) );
+		$dedup_key     = 'recommendations_' . $current_post_id . '_' . md5( $sanitized_sig );
+		if ( isset( self::$rendered_discovery_shortcodes[ $dedup_key ] ) ) {
+			return '';
+		}
+		self::$rendered_discovery_shortcodes[ $dedup_key ] = true;
+
+		wp_enqueue_style( 'dearcontentica' );
+		wp_enqueue_script( 'dearcontentica-recommendations' );
+
+		$endpoint   = rest_url( 'dearcontentica/v1/recommendations' );
+		$heading_id = 'dearc-rec-heading-' . ( $current_post_id > 0 ? $current_post_id : 'global' ) . '-' . substr( md5( $sanitized_sig ), 0, 6 );
+
+		$output  = '<section class="dearc-related-container dearc-discovery-container dearc-recommendations-container" data-discovery-type="personalized" data-endpoint="' . esc_url( $endpoint ) . '" data-count="' . (int) $count . '" data-exclude="' . (int) $exclude_id . '" aria-label="' . esc_attr( $heading ) . '">';
+		$output .= '<h3 id="' . esc_attr( $heading_id ) . '" class="dearc-heading">' . esc_html( $heading ) . '</h3>';
+		$output .= '<ul class="dearc-grid dearc-recommendations-grid" aria-labelledby="' . esc_attr( $heading_id ) . '">';
+
+		// Zero-CLS skeleton placeholder cards with identical dimensions and styles.
+		for ( $i = 0; $i < $count; $i++ ) {
+			$output .= '<li class="dearc-card dearc-card-placeholder" aria-hidden="true">';
+			$output .= '<div class="dearc-card-link">';
+			$output .= '<span class="dearc-thumb-wrap dearc-skeleton-thumb"></span>';
+			$output .= '<span class="dearc-card-title dearc-skeleton-title"></span>';
+			$output .= '</div>';
+			$output .= '</li>';
+		}
+
+		$output .= '</ul>';
+		$output .= '</section>';
+
+		return $output;
+	}
 }
+
 
 DearC_Display::init();
