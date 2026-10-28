@@ -58,12 +58,15 @@ function dearc_handle_post_status_transition( string $new_status, string $old_st
 		}
 		dearc_invalidate_discovery_cache();
 	} elseif ( 'publish' === $old_status && 'publish' !== $new_status ) {
-		// Unpublished or moved to draft/trash: clear cron and remove saved relationships and vector.
+		// Unpublished or moved to draft/trash: clear cron and remove saved relationships, vector, and transitions.
 		wp_clear_scheduled_hook( 'dearc_compute_related', array( $post_id ) );
 		wp_clear_scheduled_hook( 'dearc_compute_vector', array( $post_id ) );
 		dearc_delete_post_related_rows( $post_id );
 		if ( function_exists( 'dearc_delete_post_vector' ) ) {
 			dearc_delete_post_vector( $post_id );
+		}
+		if ( function_exists( 'dearc_delete_post_transitions' ) ) {
+			dearc_delete_post_transitions( $post_id );
 		}
 		dearc_invalidate_discovery_cache();
 	}
@@ -92,6 +95,9 @@ function dearc_handle_post_deleted( int $post_id ): void {
 	dearc_delete_post_related_rows( $post_id );
 	if ( function_exists( 'dearc_delete_post_vector' ) ) {
 		dearc_delete_post_vector( $post_id );
+	}
+	if ( function_exists( 'dearc_delete_post_transitions' ) ) {
+		dearc_delete_post_transitions( $post_id );
 	}
 	dearc_invalidate_discovery_cache();
 }

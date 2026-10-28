@@ -4,7 +4,7 @@ Tags: related posts, related content, read next, internal links, recommendations
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.1
+Stable tag: 1.3.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -115,6 +115,14 @@ DearContentica is built with a strict privacy-first architecture:
 4. Click, impression & CTR analytics report with 30-day top pairs, weak suggestions, and unrecommended posts under DearContentica > Report.
 
 == Changelog ==
+
+= 1.3.2 =
+* Added anonymous reading transition tracking and {prefix}dearc_transitions table (DB version 1.3.2) for the native machine learning model.
+* Updated view tracking beacon to anonymously record transition pairs (from_post_id -> to_post_id) and maintain visitor-side localStorage reading history.
+* Implemented dearc_get_negative_samples() for training pair generation with strict validation against source post, positive post, observed transitions, and post exclusions.
+* Added dearc_record_transition(), dearc_get_post_transitions(), and dearc_get_transition_probability() helpers.
+* Automatically purge post transitions upon unpublishing or permanent deletion.
+* Added complete uninstallation cleanup for {prefix}dearc_transitions.
 
 = 1.3.1 =
 * Added compact content vector generation and {prefix}dearc_vectors table (DB version 1.3.1) for local machine learning similarity.

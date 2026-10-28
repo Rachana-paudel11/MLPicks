@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 if ( ! defined( 'DEARC_DB_VERSION' ) ) {
-	define( 'DEARC_DB_VERSION', '1.3.1' );
+	define( 'DEARC_DB_VERSION', '1.3.2' );
 }
 
 /**
@@ -21,11 +21,12 @@ if ( ! defined( 'DEARC_DB_VERSION' ) ) {
 function dearc_install_tables(): void {
 	global $wpdb;
 
-	$table_related   = $wpdb->prefix . 'dearc_related';
-	$table_clicks    = $wpdb->prefix . 'dearc_clicks';
-	$table_views     = $wpdb->prefix . 'dearc_views';
-	$table_vectors   = $wpdb->prefix . 'dearc_vectors';
-	$charset_collate = $wpdb->get_charset_collate();
+	$table_related     = $wpdb->prefix . 'dearc_related';
+	$table_clicks      = $wpdb->prefix . 'dearc_clicks';
+	$table_views       = $wpdb->prefix . 'dearc_views';
+	$table_vectors     = $wpdb->prefix . 'dearc_vectors';
+	$table_transitions = $wpdb->prefix . 'dearc_transitions';
+	$charset_collate   = $wpdb->get_charset_collate();
 
 	// dbDelta requires exact formatting:
 	// - Each field on its own line.
@@ -61,6 +62,14 @@ function dearc_install_tables(): void {
 		norm float NOT NULL DEFAULT 0,
 		updated_at datetime NOT NULL,
 		PRIMARY KEY  (post_id)
+	) ENGINE=InnoDB {$charset_collate};
+	CREATE TABLE {$table_transitions} (
+		from_post_id bigint(20) unsigned NOT NULL,
+		to_post_id bigint(20) unsigned NOT NULL,
+		weight float NOT NULL DEFAULT 1.0,
+		updated_at datetime NOT NULL,
+		PRIMARY KEY  (from_post_id, to_post_id),
+		KEY to_post_id (to_post_id)
 	) ENGINE=InnoDB {$charset_collate};";
 
 	require_once ABSPATH . 'wp-admin/includes/upgrade.php';
@@ -168,7 +177,12 @@ function dearc_register_click_route(): void {
 			'callback'            => 'dearc_handle_view_tracking',
 			'permission_callback' => '__return_true',
 			'args'                => array(
-				'post_id' => array(
+				'post_id'      => array(
+					'required'          => false,
+					'type'              => 'integer',
+					'sanitize_callback' => 'absint',
+				),
+				'from_post_id' => array(
 					'required'          => false,
 					'type'              => 'integer',
 					'sanitize_callback' => 'absint',
@@ -458,8 +472,10 @@ function dearc_handle_impression_tracking( WP_REST_Request $request ): WP_REST_R
  * @return WP_REST_Response Response object.
  */
 function dearc_handle_view_tracking( WP_REST_Request $request ): WP_REST_Response {
-	$post_id = absint( $request->get_param( 'post_id' ) );
-	if ( ! $post_id ) {
+	$post_id      = absint( $request->get_param( 'post_id' ) );
+	$from_post_id = absint( $request->get_param( 'from_post_id' ) );
+
+	if ( ! $post_id || ! $from_post_id ) {
 		$json = $request->get_json_params();
 		if ( empty( $json ) ) {
 			$raw_body = $request->get_body();
@@ -467,8 +483,13 @@ function dearc_handle_view_tracking( WP_REST_Request $request ): WP_REST_Respons
 				$json = json_decode( $raw_body, true );
 			}
 		}
-		if ( ! empty( $json ) && is_array( $json ) && isset( $json['post_id'] ) ) {
-			$post_id = absint( $json['post_id'] );
+		if ( ! empty( $json ) && is_array( $json ) ) {
+			if ( ! $post_id && isset( $json['post_id'] ) ) {
+				$post_id = absint( $json['post_id'] );
+			}
+			if ( ! $from_post_id && isset( $json['from_post_id'] ) ) {
+				$from_post_id = absint( $json['from_post_id'] );
+			}
 		}
 	}
 
@@ -576,12 +597,19 @@ function dearc_handle_view_tracking( WP_REST_Request $request ): WP_REST_Respons
 	);
 	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
-	return new WP_REST_Response(
-		array(
-			'status' => 'logged',
-		),
-		200
+	$transition_recorded = false;
+	if ( $from_post_id > 0 && $from_post_id !== $post_id ) {
+		$transition_recorded = dearc_record_transition( $from_post_id, $post_id, 1.0 );
+	}
+
+	$response_data = array(
+		'status' => 'logged',
 	);
+	if ( $transition_recorded ) {
+		$response_data['transition'] = 'recorded';
+	}
+
+	return new WP_REST_Response( $response_data, 200 );
 }
 
 /**
@@ -664,13 +692,306 @@ function dearc_enqueue_view_beacon(): void {
 
 	$endpoint = rest_url( 'dearcontentica/v1/view' );
 	$script   = sprintf(
-		'(function(){try{var p=%d,u=%s;if(!p||!u||!window.localStorage)return;var d=new Date().toISOString().slice(0,10);var k="dearc_v_"+p+"_"+d;if(localStorage.getItem(k))return;localStorage.setItem(k,"1");var b=JSON.stringify({post_id:p});if(navigator.sendBeacon&&window.Blob){navigator.sendBeacon(u,new Blob([b],{type:"application/json"}));}else if(window.fetch){fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:b,keepalive:true}).catch(function(){});}}catch(e){}})();',
+		'(function(){try{var p=%d,u=%s;if(!p||!u||!window.localStorage)return;var d=new Date().toISOString().slice(0,10);var k="dearc_v_"+p+"_"+d;var prev=parseInt(localStorage.getItem("dearc_last_post"),10);localStorage.setItem("dearc_last_post",p);var h=[];try{h=JSON.parse(localStorage.getItem("dearc_history"))||[];}catch(e){}if(!Array.isArray(h)){h=[];}h=h.filter(function(i){return i&&i.id!==p;});h.unshift({id:p,time:Math.floor(Date.now()/1000)});if(h.length>10){h=h.slice(0,10);}localStorage.setItem("dearc_history",JSON.stringify(h));if(localStorage.getItem(k))return;localStorage.setItem(k,"1");var payload={post_id:p};if(prev&&prev>0&&prev!==p){payload.from_post_id=prev;}var b=JSON.stringify(payload);if(navigator.sendBeacon&&window.Blob){navigator.sendBeacon(u,new Blob([b],{type:"application/json"}));}else if(window.fetch){fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:b,keepalive:true}).catch(function(){});}}catch(e){}})();',
 		(int) $post_id,
 		wp_json_encode( esc_url_raw( $endpoint ) )
 	);
 
-	wp_register_script( 'dearc-view-beacon', false, array(), '1.3.0', true );
+	wp_register_script( 'dearc-view-beacon', false, array(), '1.3.2', true );
 	wp_enqueue_script( 'dearc-view-beacon' );
 	wp_add_inline_script( 'dearc-view-beacon', $script );
 }
 add_action( 'wp_enqueue_scripts', 'dearc_enqueue_view_beacon' );
+
+/**
+ * Record or increment an anonymous transition count between two posts.
+ *
+ * @param int   $from_post_id Originating source post ID.
+ * @param int   $to_post_id   Destination target post ID.
+ * @param float $weight       Optional. Transition weight to add (default 1.0).
+ * @return bool True if successfully recorded, false on invalid IDs or failure.
+ */
+function dearc_record_transition( int $from_post_id, int $to_post_id, float $weight = 1.0 ): bool {
+	if ( $from_post_id <= 0 || $to_post_id <= 0 || $from_post_id === $to_post_id || $weight <= 0.0 ) {
+		return false;
+	}
+
+	$from_post_id = absint( $from_post_id );
+	$to_post_id   = absint( $to_post_id );
+	$weight       = (float) $weight;
+
+	if ( ! dearc_is_suggestable_post( $from_post_id ) || ! dearc_is_suggestable_post( $to_post_id ) ) {
+		return false;
+	}
+
+	global $wpdb;
+	$table_transitions = $wpdb->prefix . 'dearc_transitions';
+	$now               = current_time( 'mysql', true );
+
+	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	$result = $wpdb->query(
+		$wpdb->prepare(
+			"INSERT INTO {$table_transitions} (from_post_id, to_post_id, weight, updated_at)
+			VALUES (%d, %d, %f, %s)
+			ON DUPLICATE KEY UPDATE weight = weight + %f, updated_at = %s",
+			$from_post_id,
+			$to_post_id,
+			$weight,
+			$now,
+			$weight,
+			$now
+		)
+	);
+	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+	return false !== $result;
+}
+
+/**
+ * Retrieve observed transitions and weights originating from a source post.
+ *
+ * @param int $from_post_id Source post ID.
+ * @return array<int, float> Map of to_post_id => weight sorted descending by weight.
+ */
+function dearc_get_post_transitions( int $from_post_id ): array {
+	$from_post_id = absint( $from_post_id );
+	if ( $from_post_id <= 0 ) {
+		return array();
+	}
+
+	global $wpdb;
+	$table_transitions = $wpdb->prefix . 'dearc_transitions';
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	$results = $wpdb->get_results(
+		$wpdb->prepare(
+			"SELECT to_post_id, weight FROM {$table_transitions} WHERE from_post_id = %d ORDER BY weight DESC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$from_post_id
+		),
+		ARRAY_A
+	);
+
+	if ( empty( $results ) ) {
+		return array();
+	}
+
+	$transitions = array();
+	foreach ( $results as $row ) {
+		$transitions[ (int) $row['to_post_id'] ] = (float) $row['weight'];
+	}
+
+	return $transitions;
+}
+
+/**
+ * Calculate Laplace-smoothed conditional transition probability P(to | from).
+ *
+ * @param int   $from_post_id Originating post ID.
+ * @param int   $to_post_id   Target post ID.
+ * @param float $alpha        Optional. Smoothing pseudo-count (default 0.5).
+ * @return float Smoothed transition probability score in [0.0, 1.0].
+ */
+function dearc_get_transition_probability( int $from_post_id, int $to_post_id, float $alpha = 0.5 ): float {
+	$transitions = dearc_get_post_transitions( $from_post_id );
+	if ( empty( $transitions ) ) {
+		return 0.0;
+	}
+
+	$total_weight = array_sum( $transitions );
+	if ( $total_weight <= 0.0 ) {
+		return 0.0;
+	}
+
+	$weight = isset( $transitions[ $to_post_id ] ) ? (float) $transitions[ $to_post_id ] : 0.0;
+	if ( $weight <= 0.0 ) {
+		return 0.0;
+	}
+
+	return (float) round( $weight / ( $total_weight + max( 0.0, $alpha ) ), 4 );
+}
+
+/**
+ * Purge transitions originating from or leading to a given post.
+ * Called when a post is unpublished, moved to trash, or permanently deleted.
+ *
+ * @param int $post_id Post ID.
+ * @return int Number of deleted transition rows.
+ */
+function dearc_delete_post_transitions( int $post_id ): int {
+	$post_id = absint( $post_id );
+	if ( $post_id <= 0 ) {
+		return 0;
+	}
+
+	global $wpdb;
+	$table_transitions = $wpdb->prefix . 'dearc_transitions';
+
+	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	$deleted = $wpdb->query(
+		$wpdb->prepare(
+			"DELETE FROM {$table_transitions} WHERE from_post_id = %d OR to_post_id = %d",
+			$post_id,
+			$post_id
+		)
+	);
+	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+	return false !== $deleted ? (int) $deleted : 0;
+}
+
+/**
+ * Select negative sample candidate post IDs for ML training pairs.
+ *
+ * Adheres strictly to negative sampling rules:
+ * 1. Never selects the source post (C != from_post_id).
+ * 2. Never selects the positive post (C != positive_post_id).
+ * 3. Never selects any post that has an existing observed transition from from_post_id.
+ * 4. Never selects any post failing dearc_is_suggestable_post().
+ * 5. Never selects any post in excluded_categories or excluded_post_ids.
+ * 6. Never returns duplicate IDs.
+ *
+ * @param int   $from_post_id        Source post ID.
+ * @param int   $positive_post_id    Observed positive destination post ID.
+ * @param int   $sample_count        Desired number of negative samples (default 4).
+ * @param int[] $additional_excluded Additional post IDs to exclude.
+ * @return int[] Array of eligible negative sample post IDs.
+ */
+function dearc_get_negative_samples( int $from_post_id, int $positive_post_id, int $sample_count = 4, array $additional_excluded = array() ): array {
+	$from_post_id     = absint( $from_post_id );
+	$positive_post_id = absint( $positive_post_id );
+	$sample_count     = max( 1, absint( $sample_count ) );
+
+	global $wpdb;
+	$table_transitions = $wpdb->prefix . 'dearc_transitions';
+
+	// 1. Gather all post IDs that must be excluded.
+	$excluded_ids = array();
+	if ( $from_post_id > 0 ) {
+		$excluded_ids[] = $from_post_id;
+	}
+	if ( $positive_post_id > 0 ) {
+		$excluded_ids[] = $positive_post_id;
+	}
+
+	if ( ! empty( $additional_excluded ) && is_array( $additional_excluded ) ) {
+		foreach ( $additional_excluded as $ex_id ) {
+			$ex_id = absint( $ex_id );
+			if ( $ex_id > 0 ) {
+				$excluded_ids[] = $ex_id;
+			}
+		}
+	}
+
+	$settings = dearc_get_settings();
+	if ( ! empty( $settings['excluded_post_ids'] ) && is_array( $settings['excluded_post_ids'] ) ) {
+		foreach ( $settings['excluded_post_ids'] as $ex_id ) {
+			$ex_id = absint( $ex_id );
+			if ( $ex_id > 0 ) {
+				$excluded_ids[] = $ex_id;
+			}
+		}
+	}
+
+	// Exclude all posts that have an observed transition originating from $from_post_id.
+	if ( $from_post_id > 0 ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$observed_transitions = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT to_post_id FROM {$table_transitions} WHERE from_post_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$from_post_id
+			)
+		);
+		if ( ! empty( $observed_transitions ) ) {
+			foreach ( $observed_transitions as $obs_id ) {
+				$obs_id = absint( $obs_id );
+				if ( $obs_id > 0 ) {
+					$excluded_ids[] = $obs_id;
+				}
+			}
+		}
+	}
+
+	$excluded_ids = array_values( array_unique( $excluded_ids ) );
+
+	$excluded_cats = ! empty( $settings['excluded_categories'] ) && is_array( $settings['excluded_categories'] )
+		? array_map( 'absint', $settings['excluded_categories'] )
+		: array();
+
+	// 2. Fetch candidate IDs from enabled post types.
+	$post_types = dearc_get_enabled_post_types();
+	if ( empty( $post_types ) ) {
+		return array();
+	}
+
+	$type_placeholders = implode( ', ', array_fill( 0, count( $post_types ), '%s' ) );
+	$params            = $post_types;
+
+	$where_sql = "post_status = 'publish' AND post_password = '' AND post_type IN ({$type_placeholders})";
+
+	if ( ! empty( $excluded_ids ) ) {
+		$id_placeholders = implode( ', ', array_fill( 0, count( $excluded_ids ), '%d' ) );
+		$where_sql      .= " AND ID NOT IN ({$id_placeholders})";
+		$params          = array_merge( $params, $excluded_ids );
+	}
+
+	// Fetch a candidate pool (up to 200 candidates to stay lightweight in memory).
+	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+	$sql = $wpdb->prepare(
+		"SELECT ID FROM {$wpdb->posts} WHERE {$where_sql} ORDER BY ID DESC LIMIT 200",
+		$params
+	);
+	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+	$candidate_rows = $wpdb->get_col( $sql );
+
+	if ( empty( $candidate_rows ) ) {
+		return array();
+	}
+
+	// 3. Filter candidates to ensure strict suggestability and category validity.
+	$eligible = array();
+	foreach ( $candidate_rows as $candidate_id ) {
+		$candidate_id = (int) $candidate_id;
+
+		if ( ! dearc_is_suggestable_post( $candidate_id ) ) {
+			continue;
+		}
+
+		if ( ! empty( $excluded_cats ) ) {
+			$cats = wp_get_post_categories( $candidate_id );
+			if ( ! empty( array_intersect( $cats, $excluded_cats ) ) ) {
+				continue;
+			}
+		}
+
+		$eligible[] = $candidate_id;
+	}
+
+	if ( empty( $eligible ) ) {
+		return array();
+	}
+
+	// 4. Sample $sample_count items from eligible candidates.
+	$eligible = array_values( array_unique( $eligible ) );
+	$count    = count( $eligible );
+
+	if ( $count <= $sample_count ) {
+		$samples = $eligible;
+	} else {
+		// Randomly select $sample_count items without replacement.
+		$random_keys = array_rand( $eligible, $sample_count );
+		if ( ! is_array( $random_keys ) ) {
+			$random_keys = array( $random_keys );
+		}
+
+		$samples = array();
+		foreach ( $random_keys as $key ) {
+			$samples[] = $eligible[ $key ];
+		}
+	}
+
+	return (array) apply_filters( 'dearc_negative_samples', $samples, $from_post_id, $positive_post_id, $sample_count );
+}

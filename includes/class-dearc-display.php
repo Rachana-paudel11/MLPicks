@@ -274,7 +274,7 @@ class DearC_Display {
 				$args = array(
 					'post_type'              => $post->post_type,
 					'post_status'            => 'publish',
-					'posts_per_page'         => $needed,
+					'posts_per_page'         => max( 12, $needed * 2 ),
 					'post__not_in'           => $fallback_exclude,
 					'has_password'           => false,
 					'orderby'                => 'date',
@@ -307,6 +307,9 @@ class DearC_Display {
 						}
 						if ( ! in_array( $f_id, $real_ids, true ) && ! in_array( $f_id, $filler_ids, true ) ) {
 							$filler_ids[] = $f_id;
+						}
+						if ( count( $filler_ids ) >= $needed ) {
+							break;
 						}
 					}
 				}

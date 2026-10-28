@@ -24,6 +24,8 @@ if ( is_multisite() ) {
 		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_views" );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Drops plugin custom table on uninstall.
 		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_vectors" );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Drops plugin custom table on uninstall.
+		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_transitions" );
 		wp_unschedule_hook( 'dearc_process_backfill_batch' );
 		wp_unschedule_hook( 'dearc_process_vector_backfill_batch' );
 		wp_unschedule_hook( 'dearc_compute_related' );
@@ -59,6 +61,8 @@ if ( is_multisite() ) {
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_views" );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Drops plugin custom table on uninstall.
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_vectors" );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Drops plugin custom table on uninstall.
+	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_transitions" );
 	wp_unschedule_hook( 'dearc_process_backfill_batch' );
 	wp_unschedule_hook( 'dearc_process_vector_backfill_batch' );
 	wp_unschedule_hook( 'dearc_compute_related' );
