@@ -1,5 +1,9 @@
 # DearContentica: Project Notes
 
+## Development & Phasing Rules
+- **Explicit Plan Approval Rule**: Every phase starts with a plan and waits for explicit user approval before any code changes, table creations, or commits are made. No phase implementation may begin until the user has reviewed and explicitly approved the plan.
+- **Commit & Scope Rules**: Each phase is a separate small commit, tested on `wpeval` under `memory_limit=256M`. Show direct command/test output, not summaries. Never push to remote. Never build or rebuild a release zip unless explicitly requested.
+
 ## Core Philosophy & Current Architecture
 Goal: Free, high-performance, privacy-first WordPress plugin that displays a "Read next" related content box.
 - Prefix: All functions, classes, options, hooks, and tables use the `dearc_` prefix. Text domain: `dearcontentica`. License: GPL v2+.
