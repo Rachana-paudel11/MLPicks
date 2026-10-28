@@ -21,6 +21,7 @@ function dearc_get_settings(): array {
 		'auto_placement'      => 1,
 		'fallback_mode'       => 'hide',
 		'track_impressions'   => 1,
+		'ignore_editor_views' => 1,
 		'heading_text'        => __( 'Read next', 'dearcontentica' ),
 		'excluded_categories' => array(),
 		'excluded_post_ids'   => array(),
@@ -39,6 +40,7 @@ function dearc_get_settings(): array {
 	$merged['auto_placement']      = ! empty( $merged['auto_placement'] ) ? 1 : 0;
 	$merged['fallback_mode']       = ( isset( $merged['fallback_mode'] ) && 'latest' === $merged['fallback_mode'] ) ? 'latest' : 'hide';
 	$merged['track_impressions']   = ! empty( $merged['track_impressions'] ) ? 1 : 0;
+	$merged['ignore_editor_views'] = ! empty( $merged['ignore_editor_views'] ) ? 1 : 0;
 	$merged['heading_text']        = ! empty( $merged['heading_text'] ) ? (string) $merged['heading_text'] : __( 'Read next', 'dearcontentica' );
 	$merged['excluded_categories'] = is_array( $merged['excluded_categories'] ) ? array_map( 'absint', $merged['excluded_categories'] ) : array();
 	$merged['excluded_post_ids']   = is_array( $merged['excluded_post_ids'] ) ? array_map( 'absint', $merged['excluded_post_ids'] ) : array();
@@ -179,6 +181,14 @@ function dearc_register_settings(): void {
 	);
 
 	add_settings_field(
+		'dearc_ignore_editor_views',
+		__( 'Ignore editor views', 'dearcontentica' ),
+		'dearc_render_ignore_editor_views_field',
+		'dearcontentica',
+		'dearc_main_section'
+	);
+
+	add_settings_field(
 		'dearc_heading_text',
 		__( 'Heading text', 'dearcontentica' ),
 		'dearc_render_heading_text_field',
@@ -236,8 +246,9 @@ function dearc_sanitize_settings( $input ): array {
 	$fallback_mode              = isset( $input['fallback_mode'] ) ? sanitize_key( $input['fallback_mode'] ) : 'hide';
 	$sanitized['fallback_mode'] = in_array( $fallback_mode, array( 'hide', 'latest' ), true ) ? $fallback_mode : 'hide';
 
-	// 5. Track impressions.
-	$sanitized['track_impressions'] = ! empty( $input['track_impressions'] ) ? 1 : 0;
+	// 5. Track impressions & editor views.
+	$sanitized['track_impressions']   = ! empty( $input['track_impressions'] ) ? 1 : 0;
+	$sanitized['ignore_editor_views'] = ! empty( $input['ignore_editor_views'] ) ? 1 : 0;
 
 	// 6. Heading text.
 	$heading                   = isset( $input['heading_text'] ) ? sanitize_text_field( wp_unslash( $input['heading_text'] ) ) : '';
@@ -694,6 +705,22 @@ function dearc_render_track_impressions_field(): void {
 		<?php echo esc_html__( 'Record anonymous daily suggestion views when the suggestions box enters the viewport.', 'dearcontentica' ); ?>
 	</label>
 	<p class="description"><?php echo esc_html__( 'Collects zero personal data. Disable to turn off impression beacons and queries completely.', 'dearcontentica' ); ?></p>
+	<?php
+}
+
+/**
+ * Renders the ignore editor views setting field.
+ *
+ * @return void
+ */
+function dearc_render_ignore_editor_views_field(): void {
+	$settings = dearc_get_settings();
+	?>
+	<label>
+		<input type="checkbox" name="dearc_settings[ignore_editor_views]" id="dearc_ignore_editor_views" value="1" <?php checked( 1, $settings['ignore_editor_views'] ); ?> />
+		<?php echo esc_html__( 'Do not count views from logged-in users who can edit posts.', 'dearcontentica' ); ?>
+	</label>
+	<p class="description"><?php echo esc_html__( 'Prevents authors and editors from inflating view counts while drafting and previewing.', 'dearcontentica' ); ?></p>
 	<?php
 }
 

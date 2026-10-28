@@ -20,8 +20,11 @@ if ( is_multisite() ) {
 		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_related" );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Drops plugin custom table on uninstall.
 		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_clicks" );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Drops plugin custom table on uninstall.
+		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_views" );
 		wp_unschedule_hook( 'dearc_process_backfill_batch' );
 		wp_unschedule_hook( 'dearc_compute_related' );
+		wp_unschedule_hook( 'dearc_nightly_views_rollup' );
 		delete_transient( 'dearc_click_ratelimit_bucket' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transient cleanup on uninstall.
 		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_dearc_rl_%' OR option_name LIKE '_transient_timeout_dearc_rl_%'" );
@@ -31,6 +34,10 @@ if ( is_multisite() ) {
 		delete_option( 'dearc_discovery_cache_salt' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transient cleanup on uninstall.
 		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_dearc_rec_%' OR option_name LIKE '_transient_timeout_dearc_rec_%'" );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transient cleanup on uninstall.
+		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_dearc_mr_%' OR option_name LIKE '_transient_timeout_dearc_mr_%'" );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transient cleanup on uninstall.
+		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_dearc_vw_%' OR option_name LIKE '_transient_timeout_dearc_vw_%'" );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Bulk meta cleanup on uninstall.
 		$wpdb->delete( $wpdb->postmeta, array( 'meta_key' => '_dearc_hand_picked' ) );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Bulk meta cleanup on uninstall.
@@ -42,8 +49,11 @@ if ( is_multisite() ) {
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_related" );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SchemaChange -- Drops plugin custom table on uninstall.
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_clicks" );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SchemaChange -- Drops plugin custom table on uninstall.
+	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}dearc_views" );
 	wp_unschedule_hook( 'dearc_process_backfill_batch' );
 	wp_unschedule_hook( 'dearc_compute_related' );
+	wp_unschedule_hook( 'dearc_nightly_views_rollup' );
 	delete_transient( 'dearc_click_ratelimit_bucket' );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transient cleanup on uninstall.
 	$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_dearc_rl_%' OR option_name LIKE '_transient_timeout_dearc_rl_%'" );
@@ -53,6 +63,10 @@ if ( is_multisite() ) {
 	delete_option( 'dearc_discovery_cache_salt' );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transient cleanup on uninstall.
 	$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_dearc_rec_%' OR option_name LIKE '_transient_timeout_dearc_rec_%'" );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transient cleanup on uninstall.
+	$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_dearc_mr_%' OR option_name LIKE '_transient_timeout_dearc_mr_%'" );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transient cleanup on uninstall.
+	$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_dearc_vw_%' OR option_name LIKE '_transient_timeout_dearc_vw_%'" );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Bulk meta cleanup on uninstall.
 	$wpdb->delete( $wpdb->postmeta, array( 'meta_key' => '_dearc_hand_picked' ) );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Bulk meta cleanup on uninstall.

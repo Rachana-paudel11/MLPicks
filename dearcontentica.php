@@ -48,6 +48,16 @@ function dearc_get_recent_articles_html( array $args = array() ): string {
 }
 
 /**
+ * Public template function to get most-read articles HTML.
+ *
+ * @param array<string, mixed> $args Display arguments.
+ * @return string Escaped HTML markup or empty string.
+ */
+function dearc_get_most_read_html( array $args = array() ): string {
+	return DearC_Display::render_most_read( $args );
+}
+
+/**
  * Add settings action link on Plugins screen.
  *
  * @param array<string, string> $links Existing action links.

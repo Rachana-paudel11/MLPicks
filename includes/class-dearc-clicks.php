@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 if ( ! defined( 'DEARC_DB_VERSION' ) ) {
-	define( 'DEARC_DB_VERSION', '1.2.0' );
+	define( 'DEARC_DB_VERSION', '1.3.0' );
 }
 
 /**
@@ -23,6 +23,7 @@ function dearc_install_tables(): void {
 
 	$table_related   = $wpdb->prefix . 'dearc_related';
 	$table_clicks    = $wpdb->prefix . 'dearc_clicks';
+	$table_views     = $wpdb->prefix . 'dearc_views';
 	$charset_collate = $wpdb->get_charset_collate();
 
 	// dbDelta requires exact formatting:
@@ -44,6 +45,13 @@ function dearc_install_tables(): void {
 		clicks int(10) unsigned NOT NULL DEFAULT 0,
 		impressions int(10) unsigned NOT NULL DEFAULT 0,
 		PRIMARY KEY  (post_id, related_post_id, day),
+		KEY day (day)
+	) {$charset_collate};
+	CREATE TABLE {$table_views} (
+		post_id bigint(20) unsigned NOT NULL,
+		day date NOT NULL,
+		views int(10) unsigned NOT NULL DEFAULT 0,
+		PRIMARY KEY  (post_id, day),
 		KEY day (day)
 	) {$charset_collate};";
 
@@ -133,6 +141,23 @@ function dearc_register_click_route(): void {
 				'related_ids' => array(
 					'required' => false,
 					'type'     => 'array',
+				),
+			),
+		)
+	);
+
+	register_rest_route(
+		'dearcontentica/v1',
+		'/view',
+		array(
+			'methods'             => WP_REST_Server::CREATABLE,
+			'callback'            => 'dearc_handle_view_tracking',
+			'permission_callback' => '__return_true',
+			'args'                => array(
+				'post_id' => array(
+					'required'          => false,
+					'type'              => 'integer',
+					'sanitize_callback' => 'absint',
 				),
 			),
 		)
@@ -410,3 +435,193 @@ function dearc_handle_impression_tracking( WP_REST_Request $request ): WP_REST_R
 
 	return new WP_REST_Response( array( 'recorded' => count( $valid_ids ) ), 200 );
 }
+
+/**
+ * Handle incoming post view tracking request.
+ * Strictly anonymous: does NOT read or store IP, cookies, user IDs, user agents, or referrers.
+ *
+ * @param WP_REST_Request $request Request object.
+ * @return WP_REST_Response Response object.
+ */
+function dearc_handle_view_tracking( WP_REST_Request $request ): WP_REST_Response {
+	$post_id = absint( $request->get_param( 'post_id' ) );
+	if ( ! $post_id ) {
+		$json = $request->get_json_params();
+		if ( empty( $json ) ) {
+			$raw_body = $request->get_body();
+			if ( ! empty( $raw_body ) ) {
+				$json = json_decode( $raw_body, true );
+			}
+		}
+		if ( ! empty( $json ) && is_array( $json ) && isset( $json['post_id'] ) ) {
+			$post_id = absint( $json['post_id'] );
+		}
+	}
+
+	if ( ! $post_id ) {
+		return new WP_REST_Response(
+			array(
+				'code'    => 'invalid_post_id',
+				'message' => 'Post ID is required.',
+			),
+			400
+		);
+	}
+
+	// Must be an eligible, suggestable post (published, public, enabled type, non-empty title).
+	if ( ! dearc_is_suggestable_post( $post_id ) ) {
+		return new WP_REST_Response(
+			array(
+				'code'    => 'ineligible_post',
+				'message' => 'Post is not eligible for view tracking.',
+			),
+			400
+		);
+	}
+
+	// In-memory bot check on user agent. User agent is NEVER stored or logged.
+	$user_agent = $request->get_header( 'user-agent' );
+	if ( empty( $user_agent ) && isset( $_SERVER['HTTP_USER_AGENT'] ) ) {
+		$user_agent = (string) $_SERVER['HTTP_USER_AGENT'];
+	}
+	$user_agent = (string) $user_agent;
+	if ( '' !== $user_agent ) {
+		$bot_regex = '/(bot|crawl|spider|slurp|facebookexternalhit|whatsapp|preview|curl|wget|python|urllib|guzzle|headless)/i';
+		if ( preg_match( $bot_regex, $user_agent ) ) {
+			return new WP_REST_Response(
+				array(
+					'status' => 'ignored',
+					'reason' => 'bot',
+				),
+				200
+			);
+		}
+	}
+
+	// Check if configured to ignore logged-in editors.
+	$settings       = dearc_get_settings();
+	$ignore_editors = ! isset( $settings['ignore_editor_views'] ) || ! empty( $settings['ignore_editor_views'] );
+	if ( $ignore_editors && current_user_can( 'edit_posts' ) ) {
+		return new WP_REST_Response(
+			array(
+				'status' => 'ignored',
+				'reason' => 'editor',
+			),
+			200
+		);
+	}
+
+	// Filterable per-post minute bucket rate limit to throttle scripted floods.
+	$minute_bucket        = (int) ( time() / 60 );
+	$rate_limit_transient = 'dearc_vw_' . $post_id . '_' . $minute_bucket;
+	$current_rate         = (int) get_transient( $rate_limit_transient );
+	$max_views_per_minute = (int) apply_filters( 'dearc_view_rate_limit', 120, $post_id );
+
+	if ( $current_rate >= $max_views_per_minute ) {
+		return new WP_REST_Response(
+			array(
+				'code'    => 'rate_limited',
+				'message' => 'Too many requests.',
+			),
+			429
+		);
+	}
+	set_transient( $rate_limit_transient, $current_rate + 1, 120 );
+
+	// Record view atomically. Zero PII: only post_id, current date, and incremented view count.
+	global $wpdb;
+	$table_views = $wpdb->prefix . 'dearc_views';
+	$today       = current_time( 'Y-m-d', true );
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	$wpdb->query(
+		$wpdb->prepare(
+			"INSERT INTO {$table_views} (post_id, day, views) VALUES (%d, %s, 1) ON DUPLICATE KEY UPDATE views = views + 1",
+			$post_id,
+			$today
+		)
+	);
+
+	return new WP_REST_Response(
+		array(
+			'status' => 'logged',
+		),
+		200
+	);
+}
+
+/**
+ * Nightly WP-Cron job: rolls rows older than 90 days into an archive row per post (day = 1970-01-01)
+ * and deletes the old daily rows, preserving 100% of the "all time" view total.
+ *
+ * @return void
+ */
+function dearc_run_views_rollup(): void {
+	global $wpdb;
+	$table_views = $wpdb->prefix . 'dearc_views';
+	$cutoff_date = gmdate( 'Y-m-d', strtotime( '-90 days' ) );
+
+	// 1. Roll older rows into 1970-01-01 archive row per post.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	$wpdb->query(
+		$wpdb->prepare(
+			"INSERT INTO {$table_views} (post_id, day, views)
+			SELECT post_id, '1970-01-01', SUM(views)
+			FROM {$table_views}
+			WHERE day < %s AND day != '1970-01-01'
+			GROUP BY post_id
+			ON DUPLICATE KEY UPDATE views = views + VALUES(views)",
+			$cutoff_date
+		)
+	);
+
+	// 2. Delete the summarized rows older than 90 days (keeping 1970-01-01).
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	$wpdb->query(
+		$wpdb->prepare(
+			"DELETE FROM {$table_views} WHERE day < %s AND day != '1970-01-01'",
+			$cutoff_date
+		)
+	);
+}
+add_action( 'dearc_nightly_views_rollup', 'dearc_run_views_rollup' );
+
+/**
+ * Schedule nightly views roll-up cron event if not already scheduled.
+ *
+ * @return void
+ */
+function dearc_schedule_views_rollup(): void {
+	if ( ! wp_next_scheduled( 'dearc_nightly_views_rollup' ) ) {
+		wp_schedule_event( time(), 'daily', 'dearc_nightly_views_rollup' );
+	}
+}
+add_action( 'init', 'dearc_schedule_views_rollup' );
+
+/**
+ * Enqueue front-end view tracking beacon script on eligible singular post views.
+ *
+ * @return void
+ */
+function dearc_enqueue_view_beacon(): void {
+	if ( ! is_singular( dearc_get_enabled_post_types() ) || is_preview() || is_search() || is_404() || is_admin() ) {
+		return;
+	}
+
+	$post_id = get_queried_object_id();
+	if ( ! $post_id || ! dearc_is_suggestable_post( $post_id ) ) {
+		return;
+	}
+
+	$endpoint = rest_url( 'dearcontentica/v1/view' );
+	$script   = sprintf(
+		'(function(){try{var p=%d,u=%s;if(!p||!u||!window.localStorage)return;var d=new Date().toISOString().slice(0,10);var k="dearc_v_"+p+"_"+d;if(localStorage.getItem(k))return;localStorage.setItem(k,"1");var b=JSON.stringify({post_id:p});if(navigator.sendBeacon&&window.Blob){navigator.sendBeacon(u,new Blob([b],{type:"application/json"}));}else if(window.fetch){fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:b,keepalive:true}).catch(function(){});}}catch(e){}})();',
+		(int) $post_id,
+		wp_json_encode( esc_url_raw( $endpoint ) )
+	);
+
+	wp_register_script( 'dearc-view-beacon', false, array(), '1.3.0', true );
+	wp_enqueue_script( 'dearc-view-beacon' );
+	wp_add_inline_script( 'dearc-view-beacon', $script );
+}
+add_action( 'wp_enqueue_scripts', 'dearc_enqueue_view_beacon' );

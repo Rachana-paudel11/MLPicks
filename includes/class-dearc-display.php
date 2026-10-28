@@ -46,6 +46,7 @@ class DearC_Display {
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'register_display_assets' ) );
 		add_shortcode( 'dearcontentica', array( __CLASS__, 'shortcode' ) );
 		add_shortcode( 'dearcontentica_recent_articles', array( __CLASS__, 'recent_articles_shortcode' ) );
+		add_shortcode( 'dearcontentica_most_read', array( __CLASS__, 'most_read_shortcode' ) );
 		add_filter( 'the_content', array( __CLASS__, 'auto_place_related' ), 20 );
 	}
 
@@ -645,6 +646,230 @@ class DearC_Display {
 				'heading_id'   => $heading_id,
 				'card_options' => array(
 					'extra_card_class' => 'dearc-card-recent',
+					'track_related'    => false,
+				),
+			)
+		);
+		$output .= '</section>';
+
+		self::$is_rendering                                = false;
+		self::$rendered_discovery_shortcodes[ $dedup_key ] = true;
+
+		set_transient( $transient_key, $output, 600 );
+
+		return $output;
+	}
+
+	/**
+	 * Shortcode callback for [dearcontentica_most_read].
+	 *
+	 * Attributes:
+	 * - count: int (1-12, default 4).
+	 * - period: string|int (2, 7, 30, all, or any integer days 1-365; '2' is trending; default 30).
+	 * - category: string (comma-separated slugs or term IDs).
+	 * - heading: string (default: "Most read").
+	 * - exclude_current: string ("yes" or "no", default "yes").
+	 *
+	 * @param array<string, mixed> $atts Shortcode attributes.
+	 * @return string Rendered HTML or empty string.
+	 */
+	public static function most_read_shortcode( $atts = array() ): string {
+		$sanitized_atts = shortcode_atts(
+			array(
+				'count'           => 4,
+				'period'          => '30',
+				'category'        => '',
+				'heading'         => __( 'Most read', 'dearcontentica' ),
+				'exclude_current' => 'yes',
+			),
+			$atts,
+			'dearcontentica_most_read'
+		);
+
+		return self::render_most_read( $sanitized_atts );
+	}
+
+	/**
+	 * Render most-read articles grid based on {prefix}dearc_views table.
+	 *
+	 * @param array<string, mixed> $args Display arguments.
+	 * @return string Rendered HTML or empty string.
+	 */
+	public static function render_most_read( array $args = array() ): string {
+		// 1. Re-entrancy guard.
+		if ( self::$is_rendering ) {
+			return '';
+		}
+
+		self::$is_rendering = true;
+
+		// 2. Sanitize arguments.
+		$count           = isset( $args['count'] ) ? max( 1, min( 12, (int) $args['count'] ) ) : 4;
+		$period_raw      = isset( $args['period'] ) ? sanitize_key( (string) $args['period'] ) : '30';
+		$period          = ( 'all' === $period_raw || is_numeric( $period_raw ) ) ? $period_raw : '30';
+		$heading         = ! empty( $args['heading'] ) ? sanitize_text_field( (string) $args['heading'] ) : __( 'Most read', 'dearcontentica' );
+		$category        = ! empty( $args['category'] ) ? sanitize_text_field( (string) $args['category'] ) : '';
+		$exclude_current = ! isset( $args['exclude_current'] ) || in_array( strtolower( (string) $args['exclude_current'] ), array( 'yes', '1', 'true' ), true );
+
+		$current_post_id = ( is_singular() && in_the_loop() ) ? (int) get_the_ID() : (int) get_queried_object_id();
+
+		// 3. One-box rule per shortcode invocation signature on the page.
+		$sanitized_sig = sprintf( 'mr_%d_%s_%s_%s_%d', $count, $period, $category, $heading, $exclude_current ? $current_post_id : 0 );
+		$dedup_key     = 'mr_' . ( $current_post_id > 0 ? $current_post_id : 'global' ) . '_' . md5( $sanitized_sig );
+
+		if ( ! empty( self::$rendered_discovery_shortcodes[ $dedup_key ] ) ) {
+			self::$is_rendering = false;
+			return '';
+		}
+
+		// 4. Check transient cache (10-minute lifetime, invalidated via dearc_discovery_cache_salt).
+		$salt          = (int) get_option( 'dearc_discovery_cache_salt', 1 );
+		$transient_key = 'dearc_mr_' . md5( $sanitized_sig . '_' . $salt );
+		$cached        = get_transient( $transient_key );
+
+		if ( false !== $cached ) {
+			self::$is_rendering                                = false;
+			self::$rendered_discovery_shortcodes[ $dedup_key ] = true;
+			if ( '' !== $cached ) {
+				wp_enqueue_style( 'dearcontentica' );
+			}
+			return (string) $cached;
+		}
+
+		// 5. Query candidate posts from dearc_views.
+		global $wpdb;
+		$table_views = $wpdb->prefix . 'dearc_views';
+
+		// Verify table exists.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table_views ) ) !== $table_views ) {
+			self::$is_rendering = false;
+			return '';
+		}
+
+		if ( 'all' === $period ) {
+			// All-time: sum all historical days including 1970-01-01 archive row.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$rows = $wpdb->get_results(
+				"SELECT post_id, SUM(views) AS total_views
+				FROM {$table_views}
+				GROUP BY post_id
+				ORDER BY total_views DESC
+				LIMIT 50",
+				ARRAY_A
+			);
+		} else {
+			$days   = max( 1, min( 365, (int) $period ) );
+			$cutoff = gmdate( 'Y-m-d', strtotime( "-{$days} days" ) );
+
+			// Specific period (e.g. 2 for trending, 7, 30): exclude archive row (1970-01-01).
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT post_id, SUM(views) AS total_views
+					FROM {$table_views}
+					WHERE day >= %s AND day != '1970-01-01'
+					GROUP BY post_id
+					ORDER BY total_views DESC
+					LIMIT 50",
+					$cutoff
+				),
+				ARRAY_A
+			);
+		}
+
+		if ( empty( $rows ) ) {
+			self::$is_rendering                                = false;
+			self::$rendered_discovery_shortcodes[ $dedup_key ] = true;
+			set_transient( $transient_key, '', 600 );
+			return '';
+		}
+
+		// 6. Filter candidate posts.
+		$settings          = dearc_get_settings();
+		$excluded_cats     = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
+		$excluded_post_ids = ! empty( $settings['excluded_post_ids'] ) ? array_map( 'intval', $settings['excluded_post_ids'] ) : array();
+
+		// Parse category attribute if provided.
+		$category_filter_ids = array();
+		if ( '' !== $category ) {
+			$cat_tokens = array_map( 'trim', explode( ',', $category ) );
+			foreach ( $cat_tokens as $token ) {
+				if ( is_numeric( $token ) ) {
+					$category_filter_ids[] = (int) $token;
+				} else {
+					$term = get_category_by_slug( $token );
+					if ( $term && ! is_wp_error( $term ) ) {
+						$category_filter_ids[] = (int) $term->term_id;
+					}
+				}
+			}
+		}
+
+		$qualifying_ids = array();
+		foreach ( $rows as $row ) {
+			$cand_id = (int) $row['post_id'];
+
+			if ( $exclude_current && $current_post_id > 0 && $cand_id === $current_post_id ) {
+				continue;
+			}
+
+			if ( in_array( $cand_id, $excluded_post_ids, true ) ) {
+				continue;
+			}
+
+			if ( ! dearc_is_suggestable_post( $cand_id ) ) {
+				continue;
+			}
+
+			if ( ! empty( $excluded_cats ) || ! empty( $category_filter_ids ) ) {
+				$post_cats = wp_get_post_categories( $cand_id );
+				if ( ! empty( $excluded_cats ) && ! empty( array_intersect( $post_cats, $excluded_cats ) ) ) {
+					continue;
+				}
+				if ( ! empty( $category_filter_ids ) && empty( array_intersect( $post_cats, $category_filter_ids ) ) ) {
+					continue;
+				}
+			}
+
+			$qualifying_ids[] = $cand_id;
+			if ( count( $qualifying_ids ) >= $count ) {
+				break;
+			}
+		}
+
+		if ( empty( $qualifying_ids ) ) {
+			self::$is_rendering                                = false;
+			self::$rendered_discovery_shortcodes[ $dedup_key ] = true;
+			set_transient( $transient_key, '', 600 );
+			return '';
+		}
+
+		// 7. Enqueue stylesheet.
+		wp_enqueue_style( 'dearcontentica' );
+
+		// 8. Prime post and thumbnail caches.
+		if ( function_exists( '_prime_post_caches' ) ) {
+			_prime_post_caches( $qualifying_ids, false, true );
+		}
+		if ( function_exists( 'update_post_thumbnail_cache' ) ) {
+			$dummy_query                    = new stdClass();
+			$dummy_query->posts             = $qualifying_ids;
+			$dummy_query->thumbnails_cached = false;
+			update_post_thumbnail_cache( $dummy_query );
+		}
+
+		// 9. Render markup.
+		$heading_id = 'dearc-most-read-heading-' . ( $current_post_id > 0 ? $current_post_id : 'global' ) . '-' . substr( md5( $sanitized_sig ), 0, 6 );
+
+		$output  = '<section class="dearc-related-container dearc-discovery-container" data-discovery-type="most_read" aria-label="' . esc_attr( $heading ) . '">';
+		$output .= '<h3 id="' . esc_attr( $heading_id ) . '" class="dearc-heading">' . esc_html( $heading ) . '</h3>';
+		$output .= self::render_cards_grid(
+			$qualifying_ids,
+			array(
+				'heading_id'   => $heading_id,
+				'card_options' => array(
+					'extra_card_class' => 'dearc-card-most-read',
 					'track_related'    => false,
 				),
 			)

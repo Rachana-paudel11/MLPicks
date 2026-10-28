@@ -72,8 +72,18 @@ Use the `[dearcontentica_recent_articles]` shortcode. Supported attributes inclu
 
 Recent article lists are cached for 10 minutes and automatically refreshed whenever content is published, updated, or removed.
 
+= How do I display most read and trending articles? =
+Use the `[dearcontentica_most_read]` shortcode. Supported attributes include:
+* `count`: Maximum number of articles to show (1 to 12, default: 4).
+* `period`: Time window in days (`2` for trending, `7`, `30`, or `all`; whole numbers up to 365, default: 30).
+* `category`: Comma-separated category slugs or term IDs to filter by.
+* `exclude_current`: Whether to exclude the current article on singular views (yes or no, default: yes).
+* `heading`: Custom heading text (default: "Most read").
+
+Most-read article lists are cached for 10 minutes and automatically refreshed whenever content is published or deleted. When no views have been recorded yet, the shortcode safely displays nothing.
+
 = What does "Hide the Read next box on this post" do? =
-Checking "Hide the Read next box on this post" in the post editor suppresses only the related suggestions box (both automatic placement and the `[dearcontentica]` shortcode). It does not hide discovery shortcodes such as `[dearcontentica_recent_articles]`.
+Checking "Hide the Read next box on this post" in the post editor suppresses only the related suggestions box (both automatic placement and the `[dearcontentica]` shortcode). It does not hide discovery shortcodes such as `[dearcontentica_recent_articles]` or `[dearcontentica_most_read]`.
 
 = How are impressions tracked, and is CTR exact? =
 Impressions are counted per page load when the suggestions box enters the viewport. Because counts are per page load, browser reloads and some automated crawlers or bots may inflate impressions, meaning click-through rate (CTR) is approximate.
@@ -88,7 +98,8 @@ DearContentica is built with a strict privacy-first architecture:
 * **No IP Addresses:** The visitor's IP address is never captured, inspected, logged, or hashed.
 * **No User Tracking:** We do not track user IDs, session cookies, browser user agents, or HTTP referrers.
 * **First-Party Storage:** All data remains exclusively on your own site's database. No data is sent to external servers or third-party APIs.
-* **Aggregated Clicks & Impressions Only:** The analytics mechanism records only anonymous daily aggregate counts of clicks and viewport impressions between a source post and a suggested post pair (`post_id`, `related_post_id`, `day`, `clicks`, `impressions`).
+* **Aggregated Clicks & Impressions:** The analytics mechanism records only anonymous daily aggregate counts of clicks and viewport impressions between a source post and a suggested post pair (`post_id`, `related_post_id`, `day`, `clicks`, `impressions`).
+* **Anonymous View Beacon & localStorage:** When readers visit an article, a tiny JavaScript beacon logs an anonymous view count using `navigator.sendBeacon`. To avoid duplicate counts, the visitor's browser stores a temporary daily key in `localStorage` (`dearc_v_{post_id}_{YYYY-MM-DD}`). No personal data, user ID, IP address, or cookie is ever sent or stored. An in-memory crawler filter drops known bots without logging them. Note: While protected by client-side deduplication and server rate limits, view counts are aggregate metrics and can still be inflated by a determined script or automated tool.
 
 == Screenshots ==
 
@@ -100,11 +111,17 @@ DearContentica is built with a strict privacy-first architecture:
 == Changelog ==
 
 = 1.3.0 =
+* Added `{prefix}dearc_views` table with database schema migration to version 1.3.0.
+* Added anonymous `/dearcontentica/v1/view` REST endpoint and lightweight front-end view beacon with browser-side `localStorage` daily deduplication.
+* Implemented in-memory crawler/bot filter and filterable per-post rate limiting.
+* Added setting option to ignore views from logged-in editors.
+* Added nightly WP-Cron archive roll-up job to merge daily views older than 90 days into an archive row (`1970-01-01`), pruning old records while preserving 100% of the all-time total view count.
+* Added `[dearcontentica_most_read]` shortcode supporting periods (`2` for trending, `7`, `30`, `all`), categories, custom headings, 10-minute caching, and template helper `dearc_get_most_read_html()`.
 * Extracted shared, accessible card grid and item rendering engine in DearC_Display.
 * Added `[dearcontentica_recent_articles]` discovery shortcode with count, category, post_type, exclude_current, and heading attributes.
 * Added 10-minute transient caching for recent articles with automatic cache invalidation on post publish, edit, trash, and delete.
 * Clarified that `_dearc_hide` selectively suppresses only the related content box.
-* Added discovery cache transient and salt cleanup to uninstallation routine.
+* Added complete uninstallation cleanup for `{prefix}dearc_views`, view transients, and cache salt.
 
 = 1.2.0 =
 * Reorganized admin pages under a unified top-level "DearContentica" menu (Settings and Report).
