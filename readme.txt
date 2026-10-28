@@ -1,5 +1,5 @@
 === DearContentica ===
-Contributors: dearcontentica
+Contributors: DearHive
 Tags: related posts, related content, read next, internal links, recommendations
 Requires at least: 5.8
 Tested up to: 7.1
@@ -59,8 +59,13 @@ Yes. All text processing is fully Unicode-safe. For Chinese, Japanese, and Korea
 = Can I select hand-picked suggestions for specific posts? =
 Yes. On the post editing screen, use the "Hand-picked suggestions" meta box to specify up to 6 published post IDs. These will always appear first, with any remaining slots filled by automatic recommendations.
 
-= How do I display the box manually? =
-You can disable automatic placement in **DearContentica > Settings** and place the `[dearcontentica]` shortcode anywhere in your content, or call `<?php echo dearc_get_related_html( get_the_ID() ); ?>` in your theme template.
+= How do I display related articles manually? =
+You can disable automatic placement in **DearContentica > Settings** and place the `[dearcontentica]` shortcode or its alias `[dearcontentica_related_articles]` anywhere in your content. Supported attributes:
+* `count`: Override the number of related suggestions (1 to 12).
+* `heading`: Custom heading text above the recommendation cards (default: "Read next").
+* `fallback`: Override fallback behavior ("hide" or "latest").
+
+You can also call `<?php echo dearc_get_related_html( get_the_ID() ); ?>` or `<?php echo dearc_get_related_articles_html( get_the_ID() ); ?>` in your theme template.
 
 = How do I display recent articles? =
 Use the `[dearcontentica_recent_articles]` shortcode. Supported attributes include:
@@ -111,6 +116,9 @@ DearContentica is built with a strict privacy-first architecture:
 == Changelog ==
 
 = 1.3.0 =
+* Added `[dearcontentica_related_articles]` alias shortcode supporting `count`, `heading`, and `fallback` attribute overrides.
+* Added clean Shortcode Reference card with click-to-copy buttons and attribute guides in Settings.
+* Added public template helper `dearc_get_related_articles_html()`.
 * Added `{prefix}dearc_views` table with database schema migration to version 1.3.0.
 * Added anonymous `/dearcontentica/v1/view` REST endpoint and lightweight front-end view beacon with browser-side `localStorage` daily deduplication.
 * Implemented in-memory crawler/bot filter and filterable per-post rate limiting.

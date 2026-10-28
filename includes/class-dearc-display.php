@@ -45,6 +45,7 @@ class DearC_Display {
 	public static function init(): void {
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'register_display_assets' ) );
 		add_shortcode( 'dearcontentica', array( __CLASS__, 'shortcode' ) );
+		add_shortcode( 'dearcontentica_related_articles', array( __CLASS__, 'related_articles_shortcode' ) );
 		add_shortcode( 'dearcontentica_recent_articles', array( __CLASS__, 'recent_articles_shortcode' ) );
 		add_shortcode( 'dearcontentica_most_read', array( __CLASS__, 'most_read_shortcode' ) );
 		add_filter( 'the_content', array( __CLASS__, 'auto_place_related' ), 20 );
@@ -137,10 +138,11 @@ class DearC_Display {
 	 * Generate and return the escaped HTML for the related content box.
 	 * Reads ONLY from precomputed rows / hand-picked meta (never executes matcher algorithm).
 	 *
-	 * @param int $post_id Source post ID.
+	 * @param int                  $post_id Source post ID.
+	 * @param array<string, mixed> $args    Optional. Display overrides ('count', 'heading', 'fallback').
 	 * @return string Escaped HTML markup or empty string.
 	 */
-	public static function get_related_html( int $post_id ): string {
+	public static function get_related_html( int $post_id, array $args = array() ): string {
 		if ( $post_id <= 0 || self::$is_rendering ) {
 			return '';
 		}
@@ -152,10 +154,31 @@ class DearC_Display {
 
 		self::$is_rendering = true;
 
-		$settings      = dearc_get_settings();
-		$limit         = (int) ( $settings['suggestion_count'] ?? 4 );
+		$settings = dearc_get_settings();
+		$limit    = (int) ( $settings['suggestion_count'] ?? 4 );
+		if ( ! empty( $args['count'] ) ) {
+			$limit = max( 1, min( 12, (int) $args['count'] ) );
+		}
+
 		$fallback_mode = $settings['fallback_mode'] ?? 'hide';
-		$heading       = ! empty( $settings['heading_text'] ) ? $settings['heading_text'] : __( 'Read next', 'dearcontentica' );
+		if ( ! empty( $args['fallback'] ) ) {
+			$fb = sanitize_key( (string) $args['fallback'] );
+			if ( in_array( $fb, array( 'hide', 'latest' ), true ) ) {
+				$fallback_mode = $fb;
+			}
+		} elseif ( ! empty( $args['fallback_mode'] ) ) {
+			$fb = sanitize_key( (string) $args['fallback_mode'] );
+			if ( in_array( $fb, array( 'hide', 'latest' ), true ) ) {
+				$fallback_mode = $fb;
+			}
+		}
+
+		if ( ! empty( $args['heading'] ) ) {
+			$heading = sanitize_text_field( (string) $args['heading'] );
+		} else {
+			$heading = ! empty( $settings['heading_text'] ) ? $settings['heading_text'] : __( 'Read next', 'dearcontentica' );
+		}
+
 		$excluded_pids = ! empty( $settings['excluded_post_ids'] ) ? array_map( 'intval', $settings['excluded_post_ids'] ) : array();
 		$excluded_cats = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
 
@@ -514,7 +537,7 @@ class DearC_Display {
 		}
 
 		// 2. Enforce one-box rule for identical recent shortcodes on the same post.
-		$sanitized_sig = serialize( array( $count, $heading, $exclude_current, $post_types, $cat_slugs, $cat_ids ) );
+		$sanitized_sig = (string) wp_json_encode( array( $count, $heading, $exclude_current, $post_types, $cat_slugs, $cat_ids ) );
 		$dedup_key     = 'recent_' . $current_post_id . '_' . md5( $sanitized_sig );
 		if ( isset( self::$rendered_discovery_shortcodes[ $dedup_key ] ) ) {
 			return '';
@@ -747,6 +770,7 @@ class DearC_Display {
 			return '';
 		}
 
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name cannot be prepared with %s.
 		if ( 'all' === $period ) {
 			// All-time: sum all historical days including 1970-01-01 archive row.
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -777,6 +801,7 @@ class DearC_Display {
 				ARRAY_A
 			);
 		}
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		if ( empty( $rows ) ) {
 			self::$is_rendering                                = false;
@@ -887,11 +912,15 @@ class DearC_Display {
 	/**
 	 * Shortcode [dearcontentica] to render the Read Next box.
 	 *
-	 * @param array $atts Shortcode attributes.
+	 * Attributes:
+	 * - count: int (1-12).
+	 * - heading: string.
+	 * - fallback: string ("hide" or "latest").
+	 *
+	 * @param array<string, mixed>|string $atts Shortcode attributes.
 	 * @return string Rendered box HTML or empty string.
 	 */
 	public static function shortcode( $atts = array() ): string {
-		unset( $atts );
 		$post_id = get_the_ID();
 		if ( ! $post_id ) {
 			return '';
@@ -909,8 +938,61 @@ class DearC_Display {
 			return '';
 		}
 
+		$sanitized_atts = shortcode_atts(
+			array(
+				'count'    => '',
+				'heading'  => '',
+				'fallback' => '',
+			),
+			is_array( $atts ) ? $atts : array(),
+			'dearcontentica'
+		);
+
 		self::mark_rendered( $post_id );
-		return self::get_related_html( $post_id );
+		return self::get_related_html( $post_id, $sanitized_atts );
+	}
+
+	/**
+	 * Shortcode [dearcontentica_related_articles] alias of [dearcontentica].
+	 *
+	 * Attributes:
+	 * - count: int (1-12).
+	 * - heading: string.
+	 * - fallback: string ("hide" or "latest").
+	 *
+	 * @param array<string, mixed>|string $atts Shortcode attributes.
+	 * @return string Rendered box HTML or empty string.
+	 */
+	public static function related_articles_shortcode( $atts = array() ): string {
+		$post_id = get_the_ID();
+		if ( ! $post_id ) {
+			return '';
+		}
+
+		$post_id = (int) $post_id;
+
+		// Obey per-post hide setting.
+		if ( '1' === (string) get_post_meta( $post_id, '_dearc_hide', true ) ) {
+			return '';
+		}
+
+		// Strictly one box per post per page (shares same registry with [dearcontentica]).
+		if ( self::is_rendered( $post_id ) ) {
+			return '';
+		}
+
+		$sanitized_atts = shortcode_atts(
+			array(
+				'count'    => '',
+				'heading'  => '',
+				'fallback' => '',
+			),
+			is_array( $atts ) ? $atts : array(),
+			'dearcontentica_related_articles'
+		);
+
+		self::mark_rendered( $post_id );
+		return self::get_related_html( $post_id, $sanitized_atts );
 	}
 
 	/**
@@ -957,8 +1039,8 @@ class DearC_Display {
 			return $content;
 		}
 
-		// If post content already manually includes [dearcontentica], do not duplicate.
-		if ( has_shortcode( $content, 'dearcontentica' ) ) {
+		// If post content already manually includes [dearcontentica] or [dearcontentica_related_articles], do not duplicate.
+		if ( has_shortcode( $content, 'dearcontentica' ) || has_shortcode( $content, 'dearcontentica_related_articles' ) ) {
 			return $content;
 		}
 

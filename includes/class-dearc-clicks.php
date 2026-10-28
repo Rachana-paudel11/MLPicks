@@ -482,7 +482,8 @@ function dearc_handle_view_tracking( WP_REST_Request $request ): WP_REST_Respons
 	// In-memory bot check on user agent. User agent is NEVER stored or logged.
 	$user_agent = $request->get_header( 'user-agent' );
 	if ( empty( $user_agent ) && isset( $_SERVER['HTTP_USER_AGENT'] ) ) {
-		$user_agent = (string) $_SERVER['HTTP_USER_AGENT'];
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$user_agent = sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) );
 	}
 	$user_agent = (string) $user_agent;
 	if ( '' !== $user_agent ) {
@@ -533,6 +534,7 @@ function dearc_handle_view_tracking( WP_REST_Request $request ): WP_REST_Respons
 	$table_views = $wpdb->prefix . 'dearc_views';
 	$today       = current_time( 'Y-m-d', true );
 
+	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name cannot be prepared with %s.
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 	$wpdb->query(
 		$wpdb->prepare(
@@ -541,6 +543,7 @@ function dearc_handle_view_tracking( WP_REST_Request $request ): WP_REST_Respons
 			$today
 		)
 	);
+	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 	return new WP_REST_Response(
 		array(
@@ -561,6 +564,7 @@ function dearc_run_views_rollup(): void {
 	$table_views = $wpdb->prefix . 'dearc_views';
 	$cutoff_date = gmdate( 'Y-m-d', strtotime( '-90 days' ) );
 
+	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name cannot be prepared with %s.
 	// 1. Roll older rows into 1970-01-01 archive row per post.
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 	$wpdb->query(
@@ -583,6 +587,7 @@ function dearc_run_views_rollup(): void {
 			$cutoff_date
 		)
 	);
+	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 }
 add_action( 'dearc_nightly_views_rollup', 'dearc_run_views_rollup' );
 

@@ -178,8 +178,8 @@ This roadmap documents the architectural decisions, discovery shortcodes, native
   - *Done When*: Modular card helpers created; 10 posts render identical HTML before/after; Step 11 & 12 tests pass; `[dearcontentica_recent_articles]` implemented with sanitization, loop safety, 10-minute cache & invalidation; `uninstall.php` cleans transients; release zip built with `git archive` containing no local handoff files.
 - **Phase 2: View tracking & most-read** [COMPLETED]:
   - *Done When*: DB version 1.3.0 provisions `dearc_views`; `/view` REST route logs views with browser deduplication and rate limiting; nightly archive roll-up prunes 90-day rows while preserving all-time total; `[dearcontentica_most_read]` supports 7d, 30d, all-time, and 2d (trending); automated tests pass on `wpeval`.
-- **Phase 3: Related alias**:
-  - *Done When*: `[dearcontentica_related_articles]` functions as an alias with attribute overrides and passes tests on `wpeval`.
+- **Phase 3: Related alias & shortcode help** [COMPLETED]:
+  - *Done When*: `[dearcontentica_related_articles]` functions as an alias with attribute overrides (count, heading, fallback); one-box deduplication enforced; Settings shortcode reference panel displays all discovery shortcodes with click-to-copy buttons; automated tests pass on `wpeval`.
 - **Phase 4a: Article vectors**:
   - *Done When*: DB version 1.3.1 provisions `dearc_vectors`; background cron builds top-50 TF-IDF vectors; automated tests pass on `wpeval`.
 - **Phase 4b: Transitions**:

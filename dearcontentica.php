@@ -30,11 +30,23 @@ require_once plugin_dir_path( __FILE__ ) . 'includes/class-dearc-report.php';
 /**
  * Public template function to get related posts HTML.
  *
- * @param int $post_id Post ID.
+ * @param int                  $post_id Source post ID.
+ * @param array<string, mixed> $args    Optional. Display overrides ('count', 'heading', 'fallback').
  * @return string Escaped HTML markup.
  */
-function dearc_get_related_html( int $post_id ): string {
-	return DearC_Display::get_related_html( $post_id );
+function dearc_get_related_html( int $post_id, array $args = array() ): string {
+	return DearC_Display::get_related_html( $post_id, $args );
+}
+
+/**
+ * Public template alias function to get related articles HTML.
+ *
+ * @param int                  $post_id Source post ID.
+ * @param array<string, mixed> $args    Optional. Display overrides ('count', 'heading', 'fallback').
+ * @return string Escaped HTML markup.
+ */
+function dearc_get_related_articles_html( int $post_id, array $args = array() ): string {
+	return DearC_Display::get_related_html( $post_id, $args );
 }
 
 /**
