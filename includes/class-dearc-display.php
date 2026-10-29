@@ -1053,8 +1053,14 @@ class DearC_Display {
 			return $content;
 		}
 
-		// If post content already manually includes [dearcontentica] or [dearcontentica_related_articles], do not duplicate.
-		if ( has_shortcode( $content, 'dearcontentica' ) || has_shortcode( $content, 'dearcontentica_related_articles' ) ) {
+		// If post content already manually includes any DearContentica shortcode, do not duplicate.
+		if (
+			has_shortcode( $content, 'dearcontentica' )
+			|| has_shortcode( $content, 'dearcontentica_related_articles' )
+			|| has_shortcode( $content, 'dearcontentica_recommendations' )
+			|| has_shortcode( $content, 'dearcontentica_most_read' )
+			|| has_shortcode( $content, 'dearcontentica_recent_articles' )
+		) {
 			return $content;
 		}
 

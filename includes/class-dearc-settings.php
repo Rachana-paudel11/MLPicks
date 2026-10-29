@@ -91,6 +91,20 @@ function dearc_is_suggestable_post( $post ): bool {
 		return false;
 	}
 
+	$settings          = dearc_get_settings();
+	$excluded_post_ids = ! empty( $settings['excluded_post_ids'] ) ? array_map( 'intval', $settings['excluded_post_ids'] ) : array();
+	if ( in_array( (int) $post->ID, $excluded_post_ids, true ) ) {
+		return false;
+	}
+
+	$excluded_cats = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
+	if ( ! empty( $excluded_cats ) ) {
+		$post_cats = wp_get_post_categories( (int) $post->ID );
+		if ( ! empty( array_intersect( $post_cats, $excluded_cats ) ) ) {
+			return false;
+		}
+	}
+
 	$title = (string) $post->post_title;
 	// Decode HTML entities (e.g. &nbsp;).
 	$decoded = html_entity_decode( $title, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
