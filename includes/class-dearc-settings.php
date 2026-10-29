@@ -934,12 +934,49 @@ function dearc_render_auto_placement_field(): void {
 function dearc_render_shortcode_field(): void {
 	?>
 	<div class="dearc-shortcodes-panel">
+		<!-- Quick Guidance Banner with Tooltips -->
+		<div class="dearc-sc-card" style="background: #fff; border-left: 4px solid #2271b1; padding: 14px 18px; margin-bottom: 20px;">
+			<div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+				<div>
+					<strong style="color: #1d2327; font-size: 13px;"><?php echo esc_html__( 'Quick Choice Guide: Which shortcode should I use?', 'dearcontentica' ); ?></strong>
+					<div style="font-size: 13px; color: #50575e; margin-top: 3px;">
+						<?php echo esc_html__( 'Hover over the badges below to understand how each recommendation engine operates:', 'dearcontentica' ); ?>
+					</div>
+				</div>
+				<div style="display: flex; gap: 8px; flex-wrap: wrap;">
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" style="background: #e7f5ea; border-color: #b7e1cd; color: #007017; font-weight: 600;">
+						<code>[dearcontentica]</code>
+						<span class="dashicons dashicons-info" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip" style="width: 280px;">
+							<strong>[dearcontentica]</strong><br>
+							<?php echo esc_html__( 'Topic-Centric: Suggests articles based strictly on the current post\'s words and category. Changes from page to page. Best for the bottom of individual blog posts.', 'dearcontentica' ); ?>
+						</span>
+					</span>
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" style="background: #eef5fa; border-color: #c5d9ed; color: #135e96; font-weight: 600;">
+						<code>[dearcontentica_recommendations]</code>
+						<span class="dashicons dashicons-info" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip" style="width: 280px;">
+							<strong>[dearcontentica_recommendations]</strong><br>
+							<?php echo esc_html__( 'Visitor-Centric: Machine Learning builds a profile from the articles the reader visits and personalizes suggestions to their taste across the site.', 'dearcontentica' ); ?>
+						</span>
+					</span>
+				</div>
+			</div>
+		</div>
+
 		<!-- 1. Related Articles -->
 		<div class="dearc-sc-card">
 			<h4 class="dearc-sc-title">
 				<span><?php echo esc_html__( 'Related Articles', 'dearcontentica' ); ?></span>
 				<span class="dearc-sc-badge">[dearcontentica]</span>
 				<span class="dearc-sc-badge">[dearcontentica_related_articles]</span>
+				<span class="dearc-sc-badge dearc-tooltip-wrap" style="background: #e7f5ea; color: #007017; border-color: #b7e1cd; cursor: help;">
+					<span class="dashicons dashicons-media-document" style="font-size: 13px; width: 13px; height: 13px; vertical-align: -2px; margin-right: 2px;"></span><?php echo esc_html__( 'Scope: Current Article', 'dearcontentica' ); ?>
+					<span class="dearc-tooltip-text" role="tooltip" style="width: 260px;">
+						<strong><?php echo esc_html__( 'Current Article Scope', 'dearcontentica' ); ?></strong><br>
+						<?php echo esc_html__( 'Suggestions are tied strictly to this post\'s words and category. A Tech post only shows Tech; a Cooking post only shows Cooking. Does not follow the visitor.', 'dearcontentica' ); ?>
+					</span>
+				</span>
 				<span class="dearc-tooltip-wrap">
 					<span class="dashicons dashicons-editor-help" tabindex="0" aria-label="<?php esc_attr_e( 'Help information', 'dearcontentica' ); ?>"></span>
 					<span class="dearc-tooltip-text" role="tooltip"><?php echo esc_html__( 'Places the related articles box at an exact position inside post content or page templates instead of automatically at the bottom.', 'dearcontentica' ); ?></span>
@@ -998,6 +1035,13 @@ function dearc_render_shortcode_field(): void {
 			<h4 class="dearc-sc-title">
 				<span><?php echo esc_html__( 'Recent Articles', 'dearcontentica' ); ?></span>
 				<span class="dearc-sc-badge">[dearcontentica_recent_articles]</span>
+				<span class="dearc-sc-badge dearc-tooltip-wrap" style="background: #f0f0f1; color: #50575e; border-color: #dcdcde; cursor: help;">
+					<span class="dashicons dashicons-clock" style="font-size: 13px; width: 13px; height: 13px; vertical-align: -2px; margin-right: 2px;"></span><?php echo esc_html__( 'Scope: Chronological', 'dearcontentica' ); ?>
+					<span class="dearc-tooltip-text" role="tooltip" style="width: 250px;">
+						<strong><?php echo esc_html__( 'Recent Articles Scope', 'dearcontentica' ); ?></strong><br>
+						<?php echo esc_html__( 'Displays the newest published articles regardless of reader history. Useful for fresh news blocks.', 'dearcontentica' ); ?>
+					</span>
+				</span>
 				<span class="dearc-tooltip-wrap">
 					<span class="dashicons dashicons-editor-help" tabindex="0" aria-label="<?php esc_attr_e( 'Help information', 'dearcontentica' ); ?>"></span>
 					<span class="dearc-tooltip-text" role="tooltip"><?php echo esc_html__( 'Displays newest published articles from the same category or site-wide. Discovery cards do not record analytics impressions.', 'dearcontentica' ); ?></span>
@@ -1058,6 +1102,13 @@ function dearc_render_shortcode_field(): void {
 			<h4 class="dearc-sc-title">
 				<span><?php echo esc_html__( 'Most Read & Trending', 'dearcontentica' ); ?></span>
 				<span class="dearc-sc-badge">[dearcontentica_most_read]</span>
+				<span class="dearc-sc-badge dearc-tooltip-wrap" style="background: #fdf3e7; color: #995c00; border-color: #f6d8ae; cursor: help;">
+					<span class="dashicons dashicons-chart-bar" style="font-size: 13px; width: 13px; height: 13px; vertical-align: -2px; margin-right: 2px;"></span><?php echo esc_html__( 'Scope: Popularity', 'dearcontentica' ); ?>
+					<span class="dearc-tooltip-text" role="tooltip" style="width: 250px;">
+						<strong><?php echo esc_html__( 'Popularity Scope', 'dearcontentica' ); ?></strong><br>
+						<?php echo esc_html__( 'Ranks articles strictly by view counts over a 2-day (trending), 7-day, or 30-day window.', 'dearcontentica' ); ?>
+					</span>
+				</span>
 				<span class="dearc-tooltip-wrap">
 					<span class="dashicons dashicons-editor-help" tabindex="0" aria-label="<?php esc_attr_e( 'Help information', 'dearcontentica' ); ?>"></span>
 					<span class="dearc-tooltip-text" role="tooltip"><?php echo esc_html__( 'Displays top articles ranked by visitor view counts. Use period="2" for 48-hour trending stories or period="30" for monthly top articles.', 'dearcontentica' ); ?></span>
@@ -1125,14 +1176,23 @@ function dearc_render_shortcode_field(): void {
 					</span>
 				</div>
 			</div>
+		</div>
+
 		<!-- 4. Personalized Recommendations -->
 		<div class="dearc-sc-card">
 			<h4 class="dearc-sc-title">
 				<span><?php echo esc_html__( 'Personalized Recommendations', 'dearcontentica' ); ?></span>
 				<span class="dearc-sc-badge">[dearcontentica_recommendations]</span>
+				<span class="dearc-sc-badge dearc-tooltip-wrap" style="background: #eef5fa; color: #135e96; border-color: #c5d9ed; cursor: help;">
+					<span class="dashicons dashicons-randomize" style="font-size: 13px; width: 13px; height: 13px; vertical-align: -2px; margin-right: 2px;"></span><?php echo esc_html__( 'Scope: Visitor Journey (ML)', 'dearcontentica' ); ?>
+					<span class="dearc-tooltip-text" role="tooltip" style="width: 270px;">
+						<strong><?php echo esc_html__( 'Visitor Journey Scope (ML)', 'dearcontentica' ); ?></strong><br>
+						<?php echo esc_html__( 'Machine Learning builds a personal profile from the articles the reader visits. Recommendations adapt to the reader and follow their taste across pages.', 'dearcontentica' ); ?>
+					</span>
+				</span>
 				<span class="dearc-tooltip-wrap">
 					<span class="dashicons dashicons-editor-help" tabindex="0" aria-label="<?php esc_attr_e( 'Help information', 'dearcontentica' ); ?>"></span>
-					<span class="dearc-tooltip-text" role="tooltip"><?php echo esc_html__( 'Dynamically personalizes article recommendations using pure-PHP machine learning, content similarity, and the visitor\'s reading journey with zero layout shift.', 'dearcontentica' ); ?></span>
+					<span class="dearc-tooltip-text" role="tooltip"><?php echo esc_html__( 'Dynamically personalizes recommendations using pure-PHP machine learning and the visitor\'s reading journey. If the reader was browsing tech guides, it continues recommending tech guides even as they explore other pages.', 'dearcontentica' ); ?></span>
 				</span>
 			</h4>
 			<div class="dearc-sc-snippets">
