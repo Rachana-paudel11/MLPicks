@@ -520,18 +520,71 @@ function dearc_render_settings_page(): void {
 			opacity: 1;
 		}
 		.dearc-settings-wrap {
-			max-width: 960px;
+			max-width: 100%;
+			margin-right: 20px;
+			box-sizing: border-box;
+		}
+		.dearc-header-bar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			flex-wrap: wrap;
+			gap: 14px;
+			margin: 16px 0 10px;
+		}
+		.dearc-header-left h1 {
+			margin: 0;
+			display: inline-flex;
+			align-items: center;
+			gap: 12px;
+			font-size: 24px;
+			line-height: 1.3;
+		}
+		.dearc-header-right {
+			display: inline-flex;
+			align-items: center;
+			gap: 10px;
+		}
+		.dearc-tabs-header-row {
+			display: flex;
+			align-items: flex-end;
+			justify-content: space-between;
+			flex-wrap: wrap;
+			gap: 12px;
+			margin: 20px 0 0;
+			border-bottom: 1px solid #c3c4c7;
 		}
 		.dearc-tab-nav {
-			margin: 18px 0 0;
-			border-bottom: 1px solid #c3c4c7;
+			margin: 0;
+			border-bottom: none;
+			padding: 0;
+		}
+		.dearc-tabs-save-action {
+			margin-bottom: 5px;
+		}
+		.dearc-top-save-btn {
+			font-size: 14px !important;
+			height: 38px !important;
+			line-height: 36px !important;
+			padding: 0 18px !important;
+			display: inline-flex !important;
+			align-items: center !important;
+			gap: 6px !important;
+			font-weight: 600 !important;
+			cursor: pointer;
+		}
+		.dearc-top-save-btn .dashicons {
+			font-size: 18px;
+			width: 18px;
+			height: 18px;
+			line-height: 1;
 		}
 		.dearc-tab-nav .nav-tab {
 			display: inline-flex;
 			align-items: center;
-			gap: 6px;
-			padding: 9px 16px;
-			font-size: 13px;
+			gap: 8px;
+			padding: 10px 18px;
+			font-size: 14px;
 			font-weight: 500;
 			color: #50575e;
 			text-decoration: none;
@@ -540,12 +593,12 @@ function dearc_render_settings_page(): void {
 			border-bottom: none;
 			border-radius: 4px 4px 0 0;
 			margin-right: 4px;
-			transition: background 0.15s ease, color 0.15s ease;
+			transition: background 0.15s ease, color 0.15s ease, border-top-color 0.15s ease;
 		}
 		.dearc-tab-nav .nav-tab .dashicons {
-			font-size: 17px;
-			width: 17px;
-			height: 17px;
+			font-size: 18px;
+			width: 18px;
+			height: 18px;
 			line-height: 1;
 		}
 		.dearc-tab-nav .nav-tab:hover {
@@ -557,36 +610,50 @@ function dearc_render_settings_page(): void {
 			background: #fff;
 			color: #1d2327;
 			font-weight: 600;
+			border-top: 3px solid #2271b1;
 			border-bottom: 1px solid #fff;
 			margin-bottom: -1px;
+			padding-top: 8px;
 		}
 		.dearc-tab-panel {
 			background: #fff;
 			border: 1px solid #c3c4c7;
 			border-top: none;
 			border-radius: 0 0 4px 4px;
-			padding: 24px 28px;
-			box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+			padding: 26px 32px;
+			box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+			box-sizing: border-box;
+			width: 100%;
 		}
 		.dearc-tab-intro {
-			margin: 0 0 16px;
-			padding-bottom: 12px;
+			margin: 0 0 20px;
+			padding-bottom: 14px;
 			border-bottom: 1px solid #f0f0f1;
-			color: #646970;
-			font-size: 13px;
+			color: #50575e;
+			font-size: 14.5px;
+			line-height: 1.5;
 		}
 		.dearc-tab-panel .form-table {
 			margin-top: 0;
+			width: 100%;
 		}
 		.dearc-tab-panel .form-table th {
-			width: 220px;
-			padding: 16px 12px 16px 0;
+			width: 240px;
+			padding: 18px 16px 18px 0;
+			font-size: 14.5px;
 			font-weight: 600;
 			color: #1d2327;
 			vertical-align: top;
 		}
 		.dearc-tab-panel .form-table td {
-			padding: 14px 10px;
+			padding: 16px 12px;
+			font-size: 14px;
+		}
+		.dearc-tab-panel .description {
+			font-size: 13.5px;
+			line-height: 1.5;
+			color: #646970;
+			margin-top: 6px;
 		}
 		.dearc-tab-panel .form-table tr {
 			border-bottom: 1px solid #f6f7f7;
@@ -596,99 +663,138 @@ function dearc_render_settings_page(): void {
 		}
 		.dearc-shortcodes-panel {
 			max-width: 100%;
+			width: 100%;
 			margin-top: 4px;
 		}
 		.dearc-sc-card {
-			background: #fcfcfc;
-			border: 1px solid #dcdcde;
-			border-radius: 4px;
-			padding: 16px 18px;
-			margin-bottom: 16px;
-			box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+			background: #ffffff;
+			border: 1px solid #c3c4c7;
+			border-radius: 6px;
+			padding: 22px 26px;
+			margin-bottom: 20px;
+			box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+			transition: box-shadow 0.15s ease, border-color 0.15s ease;
+			box-sizing: border-box;
+			width: 100%;
+		}
+		.dearc-sc-card:hover {
+			box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
 		}
 		.dearc-sc-card:last-child {
 			margin-bottom: 0;
 		}
 		.dearc-sc-title {
-			margin: 0 0 8px;
-			font-size: 14px;
+			margin: 0 0 14px;
+			font-size: 15px;
 			font-weight: 600;
 			color: #1d2327;
 			display: flex;
 			align-items: center;
-			gap: 8px;
+			gap: 10px;
 			flex-wrap: wrap;
 		}
+		.dearc-sc-title > span:first-child {
+			font-size: 16.5px;
+			font-weight: 700;
+			color: #1d2327;
+		}
 		.dearc-sc-badge {
-			display: inline-block;
+			display: inline-flex;
+			align-items: center;
 			background: #f0f0f1;
 			border: 1px solid #dcdcde;
-			border-radius: 3px;
-			padding: 2px 7px;
+			border-radius: 4px;
+			padding: 3px 10px;
 			font-family: monospace;
-			font-size: 13px;
+			font-size: 13.5px;
 			font-weight: 600;
 			color: #2271b1;
 		}
 		.dearc-sc-snippets {
 			display: flex;
 			flex-direction: column;
-			gap: 8px;
-			margin-bottom: 4px;
+			gap: 12px;
+			margin-bottom: 6px;
+			width: 100%;
 		}
 		.dearc-sc-row {
 			display: flex;
 			align-items: center;
-			gap: 8px;
-			flex-wrap: wrap;
+			gap: 12px;
+			width: 100%;
 		}
 		.dearc-sc-input {
-			flex: 1 1 360px;
-			max-width: 540px;
+			flex: 1 1 auto;
+			width: 100%;
+			max-width: none;
 			font-family: monospace;
-			font-size: 13px;
-			background: #fff !important;
+			font-size: 14.5px;
+			padding: 9px 14px;
+			height: auto;
+			background: #fdfdfd !important;
 			cursor: pointer;
+			border: 1px solid #8c8f94;
+			border-radius: 4px;
+			box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);
+			transition: border-color 0.15s ease, box-shadow 0.15s ease;
+		}
+		.dearc-sc-input:focus {
+			border-color: #2271b1 !important;
+			box-shadow: 0 0 0 1px #2271b1 !important;
+			background: #fff !important;
+			outline: none;
+		}
+		.dearc-copy-btn {
+			font-size: 14px !important;
+			height: 40px !important;
+			padding: 0 18px !important;
+			white-space: nowrap;
+			display: inline-flex !important;
+			align-items: center !important;
+			gap: 6px;
+			font-weight: 600 !important;
+			flex-shrink: 0;
 		}
 		.dearc-sc-attrs-bar {
 			display: flex;
 			align-items: center;
-			gap: 8px;
+			gap: 10px;
 			flex-wrap: wrap;
-			margin-top: 12px;
-			padding-top: 10px;
+			margin-top: 16px;
+			padding-top: 14px;
 			border-top: 1px dashed #dcdcde;
-			font-size: 12px;
+			font-size: 13px;
 		}
 		.dearc-sc-attrs-label {
 			display: inline-flex;
 			align-items: center;
-			gap: 4px;
+			gap: 5px;
 			color: #50575e;
-			font-size: 12px;
+			font-size: 13px;
+			font-weight: 600;
 		}
 		.dearc-sc-attrs-label .dashicons {
-			font-size: 15px;
-			width: 15px;
-			height: 15px;
+			font-size: 16px;
+			width: 16px;
+			height: 16px;
 			line-height: 1;
 			color: #646970;
 		}
 		.dearc-sc-attrs-chips {
 			display: inline-flex;
 			align-items: center;
-			gap: 6px;
+			gap: 8px;
 			flex-wrap: wrap;
 		}
 		.dearc-attr-chip {
 			display: inline-flex;
 			align-items: center;
-			gap: 4px;
+			gap: 5px;
 			background: #f0f0f1;
 			border: 1px solid #dcdcde;
-			border-radius: 12px;
-			padding: 2px 9px;
-			font-size: 12px;
+			border-radius: 14px;
+			padding: 4px 11px;
+			font-size: 13px;
 			color: #1d2327;
 			cursor: help;
 			transition: all 0.15s ease;
@@ -697,49 +803,43 @@ function dearc_render_settings_page(): void {
 		.dearc-attr-chip code {
 			background: transparent;
 			padding: 0;
-			font-size: 12px;
+			font-size: 13px;
 			font-weight: 600;
 			color: #2271b1;
 		}
 		.dearc-attr-chip .dashicons {
-			font-size: 14px;
-			width: 14px;
-			height: 14px;
+			font-size: 15px;
+			width: 15px;
+			height: 15px;
 			line-height: 1;
 			color: #787c82;
-			transition: color 0.15s ease;
-		}
-		.dearc-attr-chip:hover,
-		.dearc-attr-chip:focus {
-			background: #2271b1;
-			border-color: #2271b1;
-			color: #fff;
-		}
-		.dearc-attr-chip:hover code,
-		.dearc-attr-chip:focus code {
-			color: #fff;
-		}
-		.dearc-attr-chip:hover .dashicons,
-		.dearc-attr-chip:focus .dashicons {
-			color: #fff;
 		}
 		.dearc-attr-chip .dearc-tooltip-text {
-			width: 250px;
-			font-size: 12px;
+			width: 270px;
+			font-size: 13px;
 			line-height: 1.45;
 			font-weight: normal;
 		}
 		.dearc-attr-chip .dearc-tooltip-text strong {
 			color: #72aee6;
 			font-family: monospace;
-			font-size: 12px;
+			font-size: 13px;
 		}
 	</style>
 	<div class="wrap dearc-settings-wrap">
-		<h1>
-			<?php echo esc_html__( 'DearContentica Settings', 'dearcontentica' ); ?>
-			<a href="<?php echo esc_url( admin_url( 'admin.php?page=dearcontentica-report' ) ); ?>" class="page-title-action"><?php echo esc_html__( 'View Click Report', 'dearcontentica' ); ?></a>
-		</h1>
+		<div class="dearc-header-bar">
+			<div class="dearc-header-left">
+				<h1>
+					<?php echo esc_html__( 'DearContentica Settings', 'dearcontentica' ); ?>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=dearcontentica-report' ) ); ?>" class="page-title-action"><?php echo esc_html__( 'View Click Report', 'dearcontentica' ); ?></a>
+				</h1>
+			</div>
+			<div class="dearc-header-right">
+				<button type="submit" form="dearc-settings-form" class="button button-primary button-large dearc-top-save-btn">
+					<?php esc_html_e( 'Save Changes', 'dearcontentica' ); ?>
+				</button>
+			</div>
+		</div>
 		<?php settings_errors(); ?>
 		<?php
 		$conflicting_plugins = dearc_get_conflicting_related_plugins();
@@ -761,20 +861,22 @@ function dearc_render_settings_page(): void {
 		<form action="options.php" method="post" id="dearc-settings-form">
 			<?php settings_fields( 'dearc_settings_group' ); ?>
 
-			<nav class="nav-tab-wrapper dearc-tab-nav" aria-label="<?php esc_attr_e( 'Settings Tabs', 'dearcontentica' ); ?>">
-				<a href="#display" class="nav-tab nav-tab-active" data-tab="dearc-tab-display">
-					<span class="dashicons dashicons-admin-appearance"></span>
-					<?php echo esc_html__( 'Display & Placement', 'dearcontentica' ); ?>
-				</a>
-				<a href="#exclusions" class="nav-tab" data-tab="dearc-tab-exclusions">
-					<span class="dashicons dashicons-shield"></span>
-					<?php echo esc_html__( 'Exclusions & Privacy', 'dearcontentica' ); ?>
-				</a>
-				<a href="#shortcodes" class="nav-tab" data-tab="dearc-tab-shortcodes">
-					<span class="dashicons dashicons-shortcode"></span>
-					<?php echo esc_html__( 'Shortcodes Guide', 'dearcontentica' ); ?>
-				</a>
-			</nav>
+			<div class="dearc-tabs-header-row">
+				<nav class="nav-tab-wrapper dearc-tab-nav" aria-label="<?php esc_attr_e( 'Settings Tabs', 'dearcontentica' ); ?>">
+					<a href="#display" class="nav-tab nav-tab-active" data-tab="dearc-tab-display">
+						<span class="dashicons dashicons-admin-appearance"></span>
+						<?php echo esc_html__( 'Display & Placement', 'dearcontentica' ); ?>
+					</a>
+					<a href="#exclusions" class="nav-tab" data-tab="dearc-tab-exclusions">
+						<span class="dashicons dashicons-shield"></span>
+						<?php echo esc_html__( 'Exclusions & Privacy', 'dearcontentica' ); ?>
+					</a>
+					<a href="#shortcodes" class="nav-tab" data-tab="dearc-tab-shortcodes">
+						<span class="dashicons dashicons-shortcode"></span>
+						<?php echo esc_html__( 'Shortcodes Guide', 'dearcontentica' ); ?>
+					</a>
+				</nav>
+			</div>
 
 			<!-- Tab 1: Display & Placement -->
 			<div id="dearc-tab-display" class="dearc-tab-panel is-active">
@@ -935,26 +1037,26 @@ function dearc_render_shortcode_field(): void {
 	?>
 	<div class="dearc-shortcodes-panel">
 		<!-- Quick Guidance Banner with Tooltips -->
-		<div class="dearc-sc-card" style="background: #fff; border-left: 4px solid #2271b1; padding: 14px 18px; margin-bottom: 20px;">
-			<div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+		<div class="dearc-sc-card" style="background: #f6f9fc; border: 1px solid #c5d9ed; border-left: 4px solid #2271b1; padding: 18px 22px; margin-bottom: 22px; border-radius: 6px;">
+			<div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
 				<div>
-					<strong style="color: #1d2327; font-size: 13px;"><?php echo esc_html__( 'Quick Choice Guide: Which shortcode should I use?', 'dearcontentica' ); ?></strong>
-					<div style="font-size: 13px; color: #50575e; margin-top: 3px;">
+					<strong style="color: #1d2327; font-size: 15px;"><?php echo esc_html__( 'Quick Choice Guide: Which shortcode should I use?', 'dearcontentica' ); ?></strong>
+					<div style="font-size: 13.5px; color: #50575e; margin-top: 4px;">
 						<?php echo esc_html__( 'Hover over the badges below to see how each one chooses articles:', 'dearcontentica' ); ?>
 					</div>
 				</div>
 				<div style="display: flex; gap: 8px; flex-wrap: wrap;">
 					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" style="background: #e7f5ea; border-color: #b7e1cd; color: #007017; font-weight: 600;">
-						<code>[dearcontentica]</code>
-						<span class="dashicons dashicons-info" aria-hidden="true"></span>
+						<code style="color: #007017; font-weight: 600;">[dearcontentica]</code>
+						<span class="dashicons dashicons-info" aria-hidden="true" style="color: #007017;"></span>
 						<span class="dearc-tooltip-text" role="tooltip" style="width: 280px;">
 							<strong>[dearcontentica]</strong><br>
 							<?php echo esc_html__( 'Matches this article: Shows stories on the same topic as the page being read. Best placed at the bottom of blog posts.', 'dearcontentica' ); ?>
 						</span>
 					</span>
 					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" style="background: #eef5fa; border-color: #c5d9ed; color: #135e96; font-weight: 600;">
-						<code>[dearcontentica_recommendations]</code>
-						<span class="dashicons dashicons-info" aria-hidden="true"></span>
+						<code style="color: #135e96; font-weight: 600;">[dearcontentica_recommendations]</code>
+						<span class="dashicons dashicons-info" aria-hidden="true" style="color: #135e96;"></span>
 						<span class="dearc-tooltip-text" role="tooltip" style="width: 280px;">
 							<strong>[dearcontentica_recommendations]</strong><br>
 							<?php echo esc_html__( 'Matches reader\'s taste: Shows stories based on what this person has been reading on your site.', 'dearcontentica' ); ?>
@@ -965,7 +1067,7 @@ function dearc_render_shortcode_field(): void {
 		</div>
 
 		<!-- 1. Related Articles -->
-		<div class="dearc-sc-card">
+		<div class="dearc-sc-card" style="border-left: 4px solid #00a32a;">
 			<h4 class="dearc-sc-title">
 				<span><?php echo esc_html__( 'Related Articles', 'dearcontentica' ); ?></span>
 				<span class="dearc-sc-badge">[dearcontentica]</span>
@@ -1031,7 +1133,7 @@ function dearc_render_shortcode_field(): void {
 		</div>
 
 		<!-- 2. Recent Articles -->
-		<div class="dearc-sc-card">
+		<div class="dearc-sc-card" style="border-left: 4px solid #72aee6;">
 			<h4 class="dearc-sc-title">
 				<span><?php echo esc_html__( 'Recent Articles', 'dearcontentica' ); ?></span>
 				<span class="dearc-sc-badge">[dearcontentica_recent_articles]</span>
@@ -1098,7 +1200,7 @@ function dearc_render_shortcode_field(): void {
 		</div>
 
 		<!-- 3. Most Read & Trending -->
-		<div class="dearc-sc-card">
+		<div class="dearc-sc-card" style="border-left: 4px solid #dba617;">
 			<h4 class="dearc-sc-title">
 				<span><?php echo esc_html__( 'Most Read & Trending', 'dearcontentica' ); ?></span>
 				<span class="dearc-sc-badge">[dearcontentica_most_read]</span>
@@ -1179,7 +1281,7 @@ function dearc_render_shortcode_field(): void {
 		</div>
 
 		<!-- 4. Personalized Recommendations -->
-		<div class="dearc-sc-card">
+		<div class="dearc-sc-card" style="border-left: 4px solid #135e96;">
 			<h4 class="dearc-sc-title">
 				<span><?php echo esc_html__( 'Personalized Recommendations', 'dearcontentica' ); ?></span>
 				<span class="dearc-sc-badge">[dearcontentica_recommendations]</span>
