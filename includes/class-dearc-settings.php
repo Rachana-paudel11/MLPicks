@@ -96,8 +96,14 @@ function dearc_is_suggestable_post( $post ): bool {
 	$decoded = html_entity_decode( $title, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 	// Strip all Unicode spaces (including NBSP \u00A0), controls, and zero-width spaces.
 	$stripped = preg_replace( '/[\p{Z}\p{C}\s]+/u', '', $decoded );
+	if ( '' === (string) $stripped ) {
+		return false;
+	}
 
-	return '' !== (string) $stripped;
+	// Must have readable text content or an excerpt (reject empty posts and pure media embed shortcodes).
+	$plain_content = trim( strip_shortcodes( wp_strip_all_tags( (string) $post->post_content ) ) );
+	$plain_excerpt = trim( strip_shortcodes( wp_strip_all_tags( (string) $post->post_excerpt ) ) );
+	return '' !== $plain_content || '' !== $plain_excerpt;
 }
 
 /**

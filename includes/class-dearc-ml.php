@@ -609,11 +609,11 @@ class DearC_ML {
 			}
 		}
 
-		// 3. Fallback to site-wide most-read if category has no other posts.
-		if ( count( $picked ) < $count ) {
-			$needed    = $count - count( $picked );
-			$site_read = DearC_Display::get_most_read_post_ids( 30, $needed, array(), array_merge( $exclude_ids, $picked ) );
-			$picked    = array_merge( $picked, $site_read );
+		// 3. Fallback to site-wide most-read only if category has no other posts.
+		if ( empty( $picked ) ) {
+			$default_cat = (int) get_option( 'default_category' );
+			$site_read   = DearC_Display::get_most_read_post_ids( 30, $count, array(), $exclude_ids );
+			$picked      = array_merge( $picked, $site_read );
 		}
 
 		return array_slice( array_values( array_unique( $picked ) ), 0, $count );
@@ -667,12 +667,12 @@ class DearC_ML {
 			}
 		}
 
-		// 3. Top up with popular published posts if pool is small.
+		// 3. Top up with category-first cold start pool if pool is small.
 		if ( count( $candidate_ids ) < $limit ) {
 			$needed    = $limit - count( $candidate_ids );
-			$most_read = DearC_Display::get_most_read_post_ids( 30, $needed, array(), $excluded_ids );
-			if ( ! empty( $most_read ) ) {
-				$candidate_ids = array_merge( $candidate_ids, $most_read );
+			$cold_pool = self::get_cold_start_post_ids( $needed, $excluded_ids );
+			if ( ! empty( $cold_pool ) ) {
+				$candidate_ids = array_merge( $candidate_ids, $cold_pool );
 			}
 		}
 
