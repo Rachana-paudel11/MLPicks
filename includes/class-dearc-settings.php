@@ -683,32 +683,37 @@ function dearc_render_settings_page(): void {
 		.dearc-sc-card:last-child {
 			margin-bottom: 0;
 		}
-		.dearc-sc-title {
-			margin: 0 0 14px;
-			font-size: 15px;
-			font-weight: 600;
-			color: #1d2327;
+		.dearc-sc-header {
 			display: flex;
 			align-items: center;
-			gap: 10px;
+			justify-content: space-between;
 			flex-wrap: wrap;
+			gap: 12px;
+			margin-bottom: 16px;
 		}
-		.dearc-sc-title > span:first-child {
+		.dearc-sc-title {
+			margin: 0;
 			font-size: 16.5px;
 			font-weight: 700;
 			color: #1d2327;
+			line-height: 1.3;
 		}
-		.dearc-sc-badge {
+		.dearc-sc-pill {
 			display: inline-flex;
 			align-items: center;
-			background: #f0f0f1;
-			border: 1px solid #dcdcde;
-			border-radius: 4px;
-			padding: 3px 10px;
-			font-family: monospace;
-			font-size: 13.5px;
+			gap: 6px;
+			padding: 4px 12px;
+			border-radius: 14px;
+			border: 1px solid;
+			font-size: 13px;
 			font-weight: 600;
-			color: #2271b1;
+			cursor: help;
+		}
+		.dearc-sc-pill .dashicons {
+			font-size: 15px;
+			width: 15px;
+			height: 15px;
+			line-height: 1;
 		}
 		.dearc-sc-snippets {
 			display: flex;
@@ -747,13 +752,27 @@ function dearc_render_settings_page(): void {
 		.dearc-copy-btn {
 			font-size: 14px !important;
 			height: 40px !important;
-			padding: 0 18px !important;
+			line-height: 1 !important;
+			padding: 0 16px !important;
 			white-space: nowrap;
 			display: inline-flex !important;
 			align-items: center !important;
-			gap: 6px;
+			justify-content: center !important;
+			gap: 6px !important;
 			font-weight: 600 !important;
 			flex-shrink: 0;
+			cursor: pointer;
+		}
+		.dearc-copy-btn .dashicons {
+			font-size: 17px;
+			width: 17px;
+			height: 17px;
+			line-height: 1;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			margin: 0 !important;
+			vertical-align: middle !important;
 		}
 		.dearc-sc-attrs-bar {
 			display: flex;
@@ -1068,33 +1087,28 @@ function dearc_render_shortcode_field(): void {
 
 		<!-- 1. Related Articles -->
 		<div class="dearc-sc-card" style="border-left: 4px solid #00a32a;">
-			<h4 class="dearc-sc-title">
-				<span><?php echo esc_html__( 'Related Articles', 'dearcontentica' ); ?></span>
-				<span class="dearc-sc-badge">[dearcontentica]</span>
-				<span class="dearc-sc-badge">[dearcontentica_related_articles]</span>
-				<span class="dearc-sc-badge dearc-tooltip-wrap" style="background: #e7f5ea; color: #007017; border-color: #b7e1cd; cursor: help;">
-					<span class="dashicons dashicons-media-document" style="font-size: 13px; width: 13px; height: 13px; vertical-align: -2px; margin-right: 2px;"></span><?php echo esc_html__( 'Based on This Post', 'dearcontentica' ); ?>
+			<div class="dearc-sc-header">
+				<h4 class="dearc-sc-title"><?php echo esc_html__( 'Related Articles', 'dearcontentica' ); ?></h4>
+				<span class="dearc-sc-pill dearc-tooltip-wrap" tabindex="0" role="button" style="background: #e7f5ea; color: #007017; border-color: #b7e1cd;">
+					<span class="dashicons dashicons-media-document" aria-hidden="true"></span>
+					<?php echo esc_html__( 'Based on This Post', 'dearcontentica' ); ?>
 					<span class="dearc-tooltip-text" role="tooltip" style="width: 260px;">
 						<strong><?php echo esc_html__( 'Based on This Post', 'dearcontentica' ); ?></strong><br>
 						<?php echo esc_html__( 'Shows stories that match the topic and category of the current article. (For example, a tech post shows other tech posts).', 'dearcontentica' ); ?>
 					</span>
 				</span>
-				<span class="dearc-tooltip-wrap">
-					<span class="dashicons dashicons-editor-help" tabindex="0" aria-label="<?php esc_attr_e( 'Help information', 'dearcontentica' ); ?>"></span>
-					<span class="dearc-tooltip-text" role="tooltip"><?php echo esc_html__( 'Puts related articles anywhere you want inside your post or page template.', 'dearcontentica' ); ?></span>
-				</span>
-			</h4>
+			</div>
 			<div class="dearc-sc-snippets">
 				<div class="dearc-sc-row">
 					<input type="text" readonly value="[dearcontentica]" id="dearc-shortcode-code" class="regular-text dearc-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'dearcontentica' ); ?>" />
 					<button type="button" class="button button-secondary dearc-copy-btn" onclick="dearcCopyShortcode(this, '[dearcontentica]');">
-						<span class="dashicons dashicons-admin-page" style="vertical-align: text-top; font-size: 16px; width: 16px; height: 16px; margin-right: 4px;"></span><?php echo esc_html__( 'Copy Shortcode', 'dearcontentica' ); ?>
+						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'dearcontentica' ); ?>
 					</button>
 				</div>
 				<div class="dearc-sc-row">
 					<input type="text" readonly value='[dearcontentica_related_articles count="4" heading="Related stories"]' class="regular-text dearc-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'dearcontentica' ); ?>" />
 					<button type="button" class="button button-secondary dearc-copy-btn" onclick="dearcCopyShortcode(this, '[dearcontentica_related_articles count=&quot;4&quot; heading=&quot;Related stories&quot;]');">
-						<span class="dashicons dashicons-admin-page" style="vertical-align: text-top; font-size: 16px; width: 16px; height: 16px; margin-right: 4px;"></span><?php echo esc_html__( 'Copy Shortcode', 'dearcontentica' ); ?>
+						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'dearcontentica' ); ?>
 					</button>
 				</div>
 			</div>
@@ -1134,26 +1148,22 @@ function dearc_render_shortcode_field(): void {
 
 		<!-- 2. Recent Articles -->
 		<div class="dearc-sc-card" style="border-left: 4px solid #72aee6;">
-			<h4 class="dearc-sc-title">
-				<span><?php echo esc_html__( 'Recent Articles', 'dearcontentica' ); ?></span>
-				<span class="dearc-sc-badge">[dearcontentica_recent_articles]</span>
-				<span class="dearc-sc-badge dearc-tooltip-wrap" style="background: #f0f0f1; color: #50575e; border-color: #dcdcde; cursor: help;">
-					<span class="dashicons dashicons-clock" style="font-size: 13px; width: 13px; height: 13px; vertical-align: -2px; margin-right: 2px;"></span><?php echo esc_html__( 'Newest First', 'dearcontentica' ); ?>
+			<div class="dearc-sc-header">
+				<h4 class="dearc-sc-title"><?php echo esc_html__( 'Recent Articles', 'dearcontentica' ); ?></h4>
+				<span class="dearc-sc-pill dearc-tooltip-wrap" tabindex="0" role="button" style="background: #f0f0f1; color: #50575e; border-color: #dcdcde;">
+					<span class="dashicons dashicons-clock" aria-hidden="true"></span>
+					<?php echo esc_html__( 'Newest First', 'dearcontentica' ); ?>
 					<span class="dearc-tooltip-text" role="tooltip" style="width: 250px;">
 						<strong><?php echo esc_html__( 'Newest First', 'dearcontentica' ); ?></strong><br>
 						<?php echo esc_html__( 'Shows the most recently published articles on your site.', 'dearcontentica' ); ?>
 					</span>
 				</span>
-				<span class="dearc-tooltip-wrap">
-					<span class="dashicons dashicons-editor-help" tabindex="0" aria-label="<?php esc_attr_e( 'Help information', 'dearcontentica' ); ?>"></span>
-					<span class="dearc-tooltip-text" role="tooltip"><?php echo esc_html__( 'Shows the newest articles, either from a specific category or from the entire site.', 'dearcontentica' ); ?></span>
-				</span>
-			</h4>
+			</div>
 			<div class="dearc-sc-snippets">
 				<div class="dearc-sc-row">
 					<input type="text" readonly value='[dearcontentica_recent_articles count="4"]' class="regular-text dearc-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'dearcontentica' ); ?>" />
 					<button type="button" class="button button-secondary dearc-copy-btn" onclick="dearcCopyShortcode(this, '[dearcontentica_recent_articles count=&quot;4&quot;]');">
-						<span class="dashicons dashicons-admin-page" style="vertical-align: text-top; font-size: 16px; width: 16px; height: 16px; margin-right: 4px;"></span><?php echo esc_html__( 'Copy Shortcode', 'dearcontentica' ); ?>
+						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'dearcontentica' ); ?>
 					</button>
 				</div>
 			</div>
@@ -1201,32 +1211,28 @@ function dearc_render_shortcode_field(): void {
 
 		<!-- 3. Most Read & Trending -->
 		<div class="dearc-sc-card" style="border-left: 4px solid #dba617;">
-			<h4 class="dearc-sc-title">
-				<span><?php echo esc_html__( 'Most Read & Trending', 'dearcontentica' ); ?></span>
-				<span class="dearc-sc-badge">[dearcontentica_most_read]</span>
-				<span class="dearc-sc-badge dearc-tooltip-wrap" style="background: #fdf3e7; color: #995c00; border-color: #f6d8ae; cursor: help;">
-					<span class="dashicons dashicons-chart-bar" style="font-size: 13px; width: 13px; height: 13px; vertical-align: -2px; margin-right: 2px;"></span><?php echo esc_html__( 'Most Popular', 'dearcontentica' ); ?>
+			<div class="dearc-sc-header">
+				<h4 class="dearc-sc-title"><?php echo esc_html__( 'Most Read & Trending', 'dearcontentica' ); ?></h4>
+				<span class="dearc-sc-pill dearc-tooltip-wrap" tabindex="0" role="button" style="background: #fdf3e7; color: #995c00; border-color: #f6d8ae;">
+					<span class="dashicons dashicons-chart-bar" aria-hidden="true"></span>
+					<?php echo esc_html__( 'Most Popular', 'dearcontentica' ); ?>
 					<span class="dearc-tooltip-text" role="tooltip" style="width: 250px;">
 						<strong><?php echo esc_html__( 'Most Popular', 'dearcontentica' ); ?></strong><br>
 						<?php echo esc_html__( 'Shows articles with the highest view counts over the last 2 days (trending), week, or month.', 'dearcontentica' ); ?>
 					</span>
 				</span>
-				<span class="dearc-tooltip-wrap">
-					<span class="dashicons dashicons-editor-help" tabindex="0" aria-label="<?php esc_attr_e( 'Help information', 'dearcontentica' ); ?>"></span>
-					<span class="dearc-tooltip-text" role="tooltip"><?php echo esc_html__( 'Displays top articles ranked by visitor views. Use period="2" for 48-hour trending stories or period="30" for monthly top articles.', 'dearcontentica' ); ?></span>
-				</span>
-			</h4>
+			</div>
 			<div class="dearc-sc-snippets">
 				<div class="dearc-sc-row">
 					<input type="text" readonly value='[dearcontentica_most_read period="2" count="4" heading="Trending stories"]' class="regular-text dearc-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'dearcontentica' ); ?>" />
 					<button type="button" class="button button-secondary dearc-copy-btn" onclick="dearcCopyShortcode(this, '[dearcontentica_most_read period=&quot;2&quot; count=&quot;4&quot; heading=&quot;Trending stories&quot;]');">
-						<span class="dashicons dashicons-admin-page" style="vertical-align: text-top; font-size: 16px; width: 16px; height: 16px; margin-right: 4px;"></span><?php echo esc_html__( 'Copy Shortcode', 'dearcontentica' ); ?>
+						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'dearcontentica' ); ?>
 					</button>
 				</div>
 				<div class="dearc-sc-row">
 					<input type="text" readonly value='[dearcontentica_most_read period="30" count="4"]' class="regular-text dearc-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'dearcontentica' ); ?>" />
 					<button type="button" class="button button-secondary dearc-copy-btn" onclick="dearcCopyShortcode(this, '[dearcontentica_most_read period=&quot;30&quot; count=&quot;4&quot;]');">
-						<span class="dashicons dashicons-admin-page" style="vertical-align: text-top; font-size: 16px; width: 16px; height: 16px; margin-right: 4px;"></span><?php echo esc_html__( 'Copy Shortcode', 'dearcontentica' ); ?>
+						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'dearcontentica' ); ?>
 					</button>
 				</div>
 			</div>
@@ -1282,32 +1288,28 @@ function dearc_render_shortcode_field(): void {
 
 		<!-- 4. Personalized Recommendations -->
 		<div class="dearc-sc-card" style="border-left: 4px solid #135e96;">
-			<h4 class="dearc-sc-title">
-				<span><?php echo esc_html__( 'Personalized Recommendations', 'dearcontentica' ); ?></span>
-				<span class="dearc-sc-badge">[dearcontentica_recommendations]</span>
-				<span class="dearc-sc-badge dearc-tooltip-wrap" style="background: #eef5fa; color: #135e96; border-color: #c5d9ed; cursor: help;">
-					<span class="dashicons dashicons-randomize" style="font-size: 13px; width: 13px; height: 13px; vertical-align: -2px; margin-right: 2px;"></span><?php echo esc_html__( 'Tailored to the Reader', 'dearcontentica' ); ?>
+			<div class="dearc-sc-header">
+				<h4 class="dearc-sc-title"><?php echo esc_html__( 'Personalized Recommendations', 'dearcontentica' ); ?></h4>
+				<span class="dearc-sc-pill dearc-tooltip-wrap" tabindex="0" role="button" style="background: #eef5fa; color: #135e96; border-color: #c5d9ed;">
+					<span class="dashicons dashicons-randomize" aria-hidden="true"></span>
+					<?php echo esc_html__( 'Tailored to the Reader', 'dearcontentica' ); ?>
 					<span class="dearc-tooltip-text" role="tooltip" style="width: 270px;">
 						<strong><?php echo esc_html__( 'Tailored to the Reader', 'dearcontentica' ); ?></strong><br>
 						<?php echo esc_html__( 'Learns what each visitor likes to read and suggests articles matching their interests across your site.', 'dearcontentica' ); ?>
 					</span>
 				</span>
-				<span class="dearc-tooltip-wrap">
-					<span class="dashicons dashicons-editor-help" tabindex="0" aria-label="<?php esc_attr_e( 'Help information', 'dearcontentica' ); ?>"></span>
-					<span class="dearc-tooltip-text" role="tooltip"><?php echo esc_html__( 'Personalizes article suggestions based on what the visitor has been reading on your site.', 'dearcontentica' ); ?></span>
-				</span>
-			</h4>
+			</div>
 			<div class="dearc-sc-snippets">
 				<div class="dearc-sc-row">
 					<input type="text" readonly value="[dearcontentica_recommendations]" class="regular-text dearc-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'dearcontentica' ); ?>" />
 					<button type="button" class="button button-secondary dearc-copy-btn" onclick="dearcCopyShortcode(this, '[dearcontentica_recommendations]');">
-						<span class="dashicons dashicons-admin-page" style="vertical-align: text-top; font-size: 16px; width: 16px; height: 16px; margin-right: 4px;"></span><?php echo esc_html__( 'Copy Shortcode', 'dearcontentica' ); ?>
+						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'dearcontentica' ); ?>
 					</button>
 				</div>
 				<div class="dearc-sc-row">
 					<input type="text" readonly value='[dearcontentica_recommendations count="4" heading="Recommended for you"]' class="regular-text dearc-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'dearcontentica' ); ?>" />
 					<button type="button" class="button button-secondary dearc-copy-btn" onclick="dearcCopyShortcode(this, '[dearcontentica_recommendations count=&quot;4&quot; heading=&quot;Recommended for you&quot;]');">
-						<span class="dashicons dashicons-admin-page" style="vertical-align: text-top; font-size: 16px; width: 16px; height: 16px; margin-right: 4px;"></span><?php echo esc_html__( 'Copy Shortcode', 'dearcontentica' ); ?>
+						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'dearcontentica' ); ?>
 					</button>
 				</div>
 			</div>
