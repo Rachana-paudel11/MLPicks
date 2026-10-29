@@ -517,8 +517,71 @@ function dearc_refresh_global_idf(): array {
 	);
 
 	update_option( 'dearc_global_idf_cache', $idf_data, false );
+	update_option( 'dearc_idf_last_post_count', $total_docs, false );
 	return $idf_data;
 }
+
+/**
+ * Check whether global IDF cache has become stale due to corpus growth or shrinkage (>= 25% drift).
+ * If drift >= 25%, schedule a background backfill with force_restart = true to refresh IDF and re-index vectors.
+ *
+ * @return bool True if stale and backfill scheduled, false otherwise.
+ */
+function dearc_check_and_trigger_idf_refresh(): bool {
+	global $wpdb;
+	$enabled_types = function_exists( 'dearc_get_enabled_post_types' ) ? dearc_get_enabled_post_types() : array( 'post' );
+	if ( empty( $enabled_types ) ) {
+		$enabled_types = array( 'post' );
+	}
+	$type_placeholders = implode( ',', array_fill( 0, count( $enabled_types ), '%s' ) );
+
+	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsFound, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+	$sql = $wpdb->prepare(
+		"SELECT COUNT(*) FROM {$wpdb->posts} 
+		WHERE post_status = 'publish' 
+		AND post_password = '' 
+		AND post_type IN ($type_placeholders)",
+		...$enabled_types
+	);
+	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsFound, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+	$current_count = (int) $wpdb->get_var( $sql );
+	$last_count    = (int) get_option( 'dearc_idf_last_post_count', 0 );
+
+	if ( $last_count <= 0 ) {
+		update_option( 'dearc_idf_last_post_count', $current_count, false );
+		return false;
+	}
+
+	$drift = abs( $current_count - $last_count ) / (float) max( 1, $last_count );
+	if ( $drift >= 0.25 ) {
+		// Drift exceeds 25%. Update baseline count and trigger resumable background backfill with force_restart = true.
+		update_option( 'dearc_idf_last_post_count', $current_count, false );
+		dearc_start_vector_backfill( true );
+		return true;
+	}
+
+	return false;
+}
+
+/**
+ * Hook post status transitions to monitor corpus growth and trigger IDF refresh if drift >= 25%.
+ *
+ * @param string  $new_status New post status.
+ * @param string  $old_status Old post status.
+ * @param WP_Post $post       Post object.
+ * @return void
+ */
+function dearc_on_post_status_transition_check_idf( string $new_status, string $old_status, WP_Post $post ): void {
+	if ( 'publish' === $new_status || 'publish' === $old_status ) {
+		$enabled_types = function_exists( 'dearc_get_enabled_post_types' ) ? dearc_get_enabled_post_types() : array( 'post' );
+		if ( in_array( $post->post_type, $enabled_types, true ) ) {
+			dearc_check_and_trigger_idf_refresh();
+		}
+	}
+}
+add_action( 'transition_post_status', 'dearc_on_post_status_transition_check_idf', 20, 3 );
 
 /**
  * Compute and store a compact TF-IDF vector for a single post.
@@ -629,11 +692,19 @@ function dearc_compute_and_save_vector( int $post_id ): bool {
 	$total_docs = max( 1, (int) ( $idf_dict['total_docs'] ?? 1 ) );
 	$df_map     = $idf_dict['df'] ?? array();
 
-	$weights = array();
+	$weights          = array();
+	$max_df_threshold = $total_docs >= 5 ? max( 2, (int) floor( 0.40 * (float) $total_docs ) ) : PHP_INT_MAX;
+
 	foreach ( $tf as $token => $count ) {
 		$doc_freq = isset( $df_map[ $token ] ) ? (int) $df_map[ $token ] : 1;
-		$idf      = log( 1.0 + ( (float) $total_docs / (float) $doc_freq ) );
-		$w        = (float) $count * $idf;
+
+		// Discard high-frequency non-discriminative terms appearing in more than 40% of the corpus.
+		if ( $doc_freq > $max_df_threshold ) {
+			continue;
+		}
+
+		$idf = log( 1.0 + ( (float) $total_docs / (float) $doc_freq ) );
+		$w   = (float) $count * $idf;
 		if ( $w > 0.0 ) {
 			$weights[ $token ] = round( $w, 4 );
 		}

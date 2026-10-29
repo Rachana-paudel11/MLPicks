@@ -37,6 +37,7 @@ if ( is_multisite() ) {
 		delete_option( 'dearc_backfill_state' );
 		delete_option( 'dearc_vector_backfill_state' );
 		delete_option( 'dearc_global_idf_cache' );
+		delete_option( 'dearc_idf_last_post_count' );
 		delete_option( 'dearc_settings' );
 		delete_option( 'dearc_db_version' );
 		delete_option( 'dearc_discovery_cache_salt' );
@@ -77,6 +78,7 @@ if ( is_multisite() ) {
 	delete_option( 'dearc_backfill_state' );
 	delete_option( 'dearc_vector_backfill_state' );
 	delete_option( 'dearc_global_idf_cache' );
+	delete_option( 'dearc_idf_last_post_count' );
 	delete_option( 'dearc_settings' );
 	delete_option( 'dearc_db_version' );
 	delete_option( 'dearc_discovery_cache_salt' );
