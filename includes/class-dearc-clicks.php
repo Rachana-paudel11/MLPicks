@@ -795,7 +795,8 @@ function dearc_enqueue_view_beacon(): void {
 		return;
 	}
 
-	$script = sprintf(
+	$endpoint = rest_url( 'dearcontentica/v1/view' );
+	$script   = sprintf(
 		'(function(){try{var p=%d,u=%s;if(!p||!u)return;var c=true;if(typeof window.dearc_has_consent==="function"){c=Boolean(window.dearc_has_consent());}else if(typeof window.wp_has_consent==="function"){c=Boolean(window.wp_has_consent("preferences"));}else if(window.Cookiebot&&window.Cookiebot.consent&&!window.Cookiebot.consent.preferences){c=false;}else if(typeof window.cmplz_has_consent==="function"&&!window.cmplz_has_consent("preferences")){c=false;}var prev=0;if(c&&window.localStorage){prev=parseInt(localStorage.getItem("dearc_last_post"),10)||0;localStorage.setItem("dearc_last_post",p);var h=[];try{h=JSON.parse(localStorage.getItem("dearc_history"))||[];}catch(e){}if(!Array.isArray(h)){h=[];}h=h.filter(function(i){return i&&i.id!==p;});h.unshift({id:p,time:Math.floor(Date.now()/1000)});if(h.length>10){h=h.slice(0,10);}localStorage.setItem("dearc_history",JSON.stringify(h));}if(window.localStorage){var d=new Date().toISOString().slice(0,10);var k="dearc_v_"+p+"_"+d;if(localStorage.getItem(k))return;localStorage.setItem(k,"1");}var payload={post_id:p};if(c&&prev&&prev>0&&prev!==p){payload.from_post_id=prev;}var b=JSON.stringify(payload);if(navigator.sendBeacon&&window.Blob){navigator.sendBeacon(u,new Blob([b],{type:"application/json"}));}else if(window.fetch){fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:b,keepalive:true}).catch(function(){});}}catch(e){}})();',
 		(int) $post_id,
 		wp_json_encode( esc_url_raw( $endpoint ) )
