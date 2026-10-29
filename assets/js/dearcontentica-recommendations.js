@@ -72,13 +72,25 @@
 			} catch (e) {}
 		}
 
-		var sep = endpoint.indexOf( '?' ) === -1 ? '?' : '&';
-		var url = endpoint + sep +
-			'count=' + encodeURIComponent( count ) +
-			(exclude > 0 ? '&exclude=' + encodeURIComponent( exclude ) : '') +
-			'&history=' + encodeURIComponent( JSON.stringify( history ) );
+		var payload = {
+			count: count,
+			history: history
+		};
+		if (exclude > 0) {
+			payload.exclude = exclude;
+		}
 
-		fetch( url, { method: 'GET', headers: { 'Accept': 'application/json' } } )
+		fetch(
+			endpoint,
+			{
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					'Accept': 'application/json'
+				},
+				body: JSON.stringify( payload )
+			}
+		)
 			.then(
 				function (res) {
 					if ( ! res.ok) {

@@ -195,7 +195,7 @@ function dearc_register_click_route(): void {
 		'dearcontentica/v1',
 		'/recommendations',
 		array(
-			'methods'             => WP_REST_Server::READABLE,
+			'methods'             => WP_REST_Server::CREATABLE,
 			'callback'            => 'dearc_handle_recommendations_route',
 			'permission_callback' => '__return_true',
 			'args'                => array(
@@ -221,37 +221,62 @@ add_action( 'rest_api_init', 'dearc_register_click_route' );
 
 /**
  * Handle recommendations REST API route.
+ * Accepts POST requests with JSON payload to protect reading history privacy.
  *
  * @param WP_REST_Request $request Request object.
  * @return WP_REST_Response Response object.
  */
 function dearc_handle_recommendations_route( WP_REST_Request $request ): WP_REST_Response {
-	$raw_count = $request->get_param( 'count' );
-	$count     = max( 1, min( 12, absint( $raw_count ? $raw_count : 4 ) ) );
-	$exclude   = absint( $request->get_param( 'exclude' ) );
+	$json = $request->get_json_params();
 
-	$raw_history = $request->get_param( 'history' );
-	$history     = array();
+	$count       = 4;
+	$exclude     = 0;
+	$raw_history = array();
 
-	if ( ! empty( $raw_history ) ) {
-		if ( is_string( $raw_history ) ) {
-			$decoded = json_decode( $raw_history, true );
-			if ( is_array( $decoded ) ) {
-				$history = $decoded;
-			} else {
-				$parts = explode( ',', $raw_history );
-				foreach ( $parts as $p ) {
-					$pid = absint( trim( $p ) );
-					if ( $pid > 0 ) {
-						$history[] = array(
-							'id'   => $pid,
-							'time' => time(),
-						);
-					}
+	if ( is_array( $json ) && ! empty( $json ) ) {
+		$count       = isset( $json['count'] ) ? absint( $json['count'] ) : 4;
+		$exclude     = isset( $json['exclude'] ) ? absint( $json['exclude'] ) : 0;
+		$raw_history = isset( $json['history'] ) ? $json['history'] : array();
+	} else {
+		$raw_count   = $request->get_param( 'count' );
+		$count       = $raw_count ? absint( $raw_count ) : 4;
+		$exclude     = absint( $request->get_param( 'exclude' ) );
+		$raw_history = $request->get_param( 'history' );
+	}
+
+	$count = max( 1, min( 12, $count ) );
+
+	// Decode stringified history if necessary.
+	if ( is_string( $raw_history ) ) {
+		$decoded = json_decode( $raw_history, true );
+		if ( is_array( $decoded ) ) {
+			$raw_history = $decoded;
+		}
+	}
+
+	// Strictly validate, sanitize, and cap reading history (max 10, integers, published suggestable only).
+	$history = array();
+	if ( is_array( $raw_history ) ) {
+		foreach ( $raw_history as $item ) {
+			$pid  = 0;
+			$time = time();
+
+			if ( is_array( $item ) && isset( $item['id'] ) ) {
+				$pid  = absint( $item['id'] );
+				$time = isset( $item['time'] ) ? absint( $item['time'] ) : ( isset( $item['timestamp'] ) ? absint( $item['timestamp'] ) : time() );
+			} elseif ( is_numeric( $item ) ) {
+				$pid = absint( $item );
+			}
+
+			if ( $pid > 0 && dearc_is_suggestable_post( $pid ) ) {
+				$history[] = array(
+					'id'   => $pid,
+					'time' => $time,
+				);
+				if ( count( $history ) >= 10 ) {
+					break;
 				}
 			}
-		} elseif ( is_array( $raw_history ) ) {
-			$history = $raw_history;
 		}
 	}
 
@@ -770,9 +795,8 @@ function dearc_enqueue_view_beacon(): void {
 		return;
 	}
 
-	$endpoint = rest_url( 'dearcontentica/v1/view' );
-	$script   = sprintf(
-		'(function(){try{var p=%d,u=%s;if(!p||!u||!window.localStorage)return;var d=new Date().toISOString().slice(0,10);var k="dearc_v_"+p+"_"+d;var prev=parseInt(localStorage.getItem("dearc_last_post"),10);localStorage.setItem("dearc_last_post",p);var h=[];try{h=JSON.parse(localStorage.getItem("dearc_history"))||[];}catch(e){}if(!Array.isArray(h)){h=[];}h=h.filter(function(i){return i&&i.id!==p;});h.unshift({id:p,time:Math.floor(Date.now()/1000)});if(h.length>10){h=h.slice(0,10);}localStorage.setItem("dearc_history",JSON.stringify(h));if(localStorage.getItem(k))return;localStorage.setItem(k,"1");var payload={post_id:p};if(prev&&prev>0&&prev!==p){payload.from_post_id=prev;}var b=JSON.stringify(payload);if(navigator.sendBeacon&&window.Blob){navigator.sendBeacon(u,new Blob([b],{type:"application/json"}));}else if(window.fetch){fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:b,keepalive:true}).catch(function(){});}}catch(e){}})();',
+	$script = sprintf(
+		'(function(){try{var p=%d,u=%s;if(!p||!u)return;var c=true;if(typeof window.dearc_has_consent==="function"){c=Boolean(window.dearc_has_consent());}else if(typeof window.wp_has_consent==="function"){c=Boolean(window.wp_has_consent("preferences"));}else if(window.Cookiebot&&window.Cookiebot.consent&&!window.Cookiebot.consent.preferences){c=false;}else if(typeof window.cmplz_has_consent==="function"&&!window.cmplz_has_consent("preferences")){c=false;}var prev=0;if(c&&window.localStorage){prev=parseInt(localStorage.getItem("dearc_last_post"),10)||0;localStorage.setItem("dearc_last_post",p);var h=[];try{h=JSON.parse(localStorage.getItem("dearc_history"))||[];}catch(e){}if(!Array.isArray(h)){h=[];}h=h.filter(function(i){return i&&i.id!==p;});h.unshift({id:p,time:Math.floor(Date.now()/1000)});if(h.length>10){h=h.slice(0,10);}localStorage.setItem("dearc_history",JSON.stringify(h));}if(window.localStorage){var d=new Date().toISOString().slice(0,10);var k="dearc_v_"+p+"_"+d;if(localStorage.getItem(k))return;localStorage.setItem(k,"1");}var payload={post_id:p};if(c&&prev&&prev>0&&prev!==p){payload.from_post_id=prev;}var b=JSON.stringify(payload);if(navigator.sendBeacon&&window.Blob){navigator.sendBeacon(u,new Blob([b],{type:"application/json"}));}else if(window.fetch){fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:b,keepalive:true}).catch(function(){});}}catch(e){}})();',
 		(int) $post_id,
 		wp_json_encode( esc_url_raw( $endpoint ) )
 	);
