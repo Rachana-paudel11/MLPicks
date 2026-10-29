@@ -499,11 +499,11 @@ class DearC_ML {
 		$all_excluded = array_values( array_unique( array_merge( $exclude_ids, $history_ids ) ) );
 		$tier_name    = 'tier_0_cold_start';
 
-		// Tier 0: Zero history (fresh visitor or no consent) -> serve 30-day most-read.
+		// Tier 0: Zero history (fresh visitor or no consent) -> category-first most-read or published posts.
 		if ( empty( $clean_history ) ) {
-			$most_read_ids = DearC_Display::get_most_read_post_ids( 30, $count, array(), $exclude_ids );
-			$items         = array();
-			foreach ( $most_read_ids as $pid ) {
+			$post_ids = self::get_cold_start_post_ids( $count, $exclude_ids );
+			$items    = array();
+			foreach ( $post_ids as $pid ) {
 				$item = self::build_card_data( $pid, 0.5 );
 				if ( $item ) {
 					$items[] = $item;
@@ -520,10 +520,10 @@ class DearC_ML {
 		// Gather Candidate Pool (up to 100 posts to guarantee < 25ms response).
 		$candidates = self::get_candidate_pool( $clean_history, $all_excluded, 100 );
 		if ( empty( $candidates ) ) {
-			// Fallback to most-read if candidate pool is empty.
-			$most_read_ids = DearC_Display::get_most_read_post_ids( 30, $count, array(), $exclude_ids );
-			$items         = array();
-			foreach ( $most_read_ids as $pid ) {
+			// Fallback to cold-start pool if candidate pool is empty.
+			$post_ids = self::get_cold_start_post_ids( $count, $exclude_ids );
+			$items    = array();
+			foreach ( $post_ids as $pid ) {
 				$item = self::build_card_data( $pid, 0.5 );
 				if ( $item ) {
 					$items[] = $item;
@@ -561,6 +561,62 @@ class DearC_ML {
 			'tier'  => $tier_name,
 			'posts' => $items,
 		);
+	}
+
+	/**
+	 * Retrieve cold-start fallback post IDs prioritizing the current post's category.
+	 *
+	 * @param int   $count       Desired suggestion count.
+	 * @param int[] $exclude_ids Post IDs to exclude.
+	 * @return int[] Post IDs.
+	 */
+	public static function get_cold_start_post_ids( int $count, array $exclude_ids = array() ): array {
+		$current_pid  = ! empty( $exclude_ids ) ? (int) $exclude_ids[0] : 0;
+		$current_cats = $current_pid > 0 ? wp_get_post_categories( $current_pid ) : array();
+
+		$picked = array();
+
+		// 1. Most-read posts in the same category as the current post.
+		if ( ! empty( $current_cats ) ) {
+			$cat_read = DearC_Display::get_most_read_post_ids( 30, $count, $current_cats, $exclude_ids );
+			$picked   = array_merge( $picked, $cat_read );
+		}
+
+		// 2. Published posts in the same category (preserves topical relevance on sites with few recorded views).
+		if ( count( $picked ) < $count && ! empty( $current_cats ) ) {
+			$needed        = $count - count( $picked );
+			$settings      = dearc_get_settings();
+			$excluded_cats = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
+			$valid_cats    = array_diff( $current_cats, $excluded_cats );
+			if ( ! empty( $valid_cats ) ) {
+				$recent = get_posts(
+					array(
+						'post_type'        => dearc_get_enabled_post_types(),
+						'post_status'      => 'publish',
+						'posts_per_page'   => $needed,
+						'category__in'     => $valid_cats,
+						'exclude'          => array_merge( $exclude_ids, $picked ),
+						'orderby'          => 'date',
+						'order'            => 'DESC',
+						'suppress_filters' => false,
+					)
+				);
+				foreach ( $recent as $rp ) {
+					if ( dearc_is_suggestable_post( $rp->ID ) ) {
+						$picked[] = (int) $rp->ID;
+					}
+				}
+			}
+		}
+
+		// 3. Fallback to site-wide most-read if category has no other posts.
+		if ( count( $picked ) < $count ) {
+			$needed    = $count - count( $picked );
+			$site_read = DearC_Display::get_most_read_post_ids( 30, $needed, array(), array_merge( $exclude_ids, $picked ) );
+			$picked    = array_merge( $picked, $site_read );
+		}
+
+		return array_slice( array_values( array_unique( $picked ) ), 0, $count );
 	}
 
 	/**

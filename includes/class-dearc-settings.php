@@ -821,7 +821,7 @@ function dearc_render_settings_page(): void {
 				activePanel.classList.add( 'is-active' );
 
 				if ( submitWrap ) {
-					submitWrap.style.display = ( targetId === 'dearc-tab-shortcodes' ) ? 'none' : 'block';
+					submitWrap.style.display = 'block';
 				}
 
 				try {
