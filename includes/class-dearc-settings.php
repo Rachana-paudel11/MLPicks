@@ -320,7 +320,7 @@ function dearc_sanitize_settings( $input ): array {
 /**
  * Register top-level admin menu and submenus.
  *
- * Menu position 63 places DearContentica between Appearance (60) and Plugins (65).
+ * Menu position 5.1 places DearContentica immediately after Posts (5).
  *
  * @return void
  */
@@ -332,7 +332,7 @@ function dearc_register_admin_menus(): void {
 		'dearcontentica',
 		'dearc_render_settings_page',
 		'dashicons-randomize',
-		63
+		5.1
 	);
 
 	add_submenu_page(
@@ -529,125 +529,171 @@ function dearc_render_settings_page(): void {
 			align-items: center;
 			justify-content: space-between;
 			flex-wrap: wrap;
-			gap: 14px;
-			margin: 16px 0 10px;
+			gap: 16px;
+			margin: 20px 0 16px;
 		}
 		.dearc-header-left h1 {
 			margin: 0;
 			display: inline-flex;
 			align-items: center;
-			gap: 12px;
+			gap: 14px;
 			font-size: 24px;
+			font-weight: 600;
 			line-height: 1.3;
+			color: #1d2327;
+		}
+		.dearc-header-report-btn {
+			display: inline-flex !important;
+			align-items: center !important;
+			gap: 6px !important;
+			height: 32px !important;
+			line-height: 30px !important;
+			padding: 0 12px !important;
+			font-size: 13px !important;
+			font-weight: 500 !important;
+			color: #2271b1 !important;
+			border-color: #2271b1 !important;
+			background: #ffffff !important;
+			border-radius: 4px !important;
+			transition: all 0.15s ease-in-out !important;
+			text-decoration: none !important;
+		}
+		.dearc-header-report-btn:hover,
+		.dearc-header-report-btn:focus {
+			background: #f0f6fc !important;
+			color: #135e96 !important;
+			border-color: #135e96 !important;
+		}
+		.dearc-header-report-btn .dashicons {
+			font-size: 16px;
+			width: 16px;
+			height: 16px;
+			line-height: 1;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
 		}
 		.dearc-header-right {
 			display: inline-flex;
 			align-items: center;
 			gap: 10px;
 		}
+		.dearc-top-save-btn {
+			font-size: 13.5px !important;
+			height: 36px !important;
+			line-height: 34px !important;
+			padding: 0 20px !important;
+			display: inline-flex !important;
+			align-items: center !important;
+			font-weight: 600 !important;
+			border-radius: 4px !important;
+			cursor: pointer;
+			box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08) !important;
+		}
 		.dearc-tabs-header-row {
 			display: flex;
-			align-items: flex-end;
+			align-items: center;
 			justify-content: space-between;
 			flex-wrap: wrap;
 			gap: 12px;
 			margin: 20px 0 0;
-			border-bottom: 1px solid #c3c4c7;
-		}
-		.dearc-tab-nav {
-			margin: 0;
-			border-bottom: none;
+			border-bottom: 2px solid #dcdcde;
+			background: transparent;
 			padding: 0;
 		}
-		.dearc-tabs-save-action {
-			margin-bottom: 5px;
-		}
-		.dearc-top-save-btn {
-			font-size: 14px !important;
-			height: 38px !important;
-			line-height: 36px !important;
-			padding: 0 18px !important;
-			display: inline-flex !important;
-			align-items: center !important;
-			gap: 6px !important;
-			font-weight: 600 !important;
-			cursor: pointer;
-		}
-		.dearc-top-save-btn .dashicons {
-			font-size: 18px;
-			width: 18px;
-			height: 18px;
-			line-height: 1;
+		.dearc-tab-nav {
+			display: flex !important;
+			gap: 8px !important;
+			margin: 0 !important;
+			padding: 0 !important;
+			border: none !important;
+			background: transparent !important;
 		}
 		.dearc-tab-nav .nav-tab {
-			display: inline-flex;
-			align-items: center;
-			gap: 8px;
-			padding: 10px 18px;
-			font-size: 14px;
-			font-weight: 500;
-			color: #50575e;
-			text-decoration: none;
-			background: #f0f0f1;
-			border: 1px solid #c3c4c7;
-			border-bottom: none;
-			border-radius: 4px 4px 0 0;
-			margin-right: 4px;
-			transition: background 0.15s ease, color 0.15s ease, border-top-color 0.15s ease;
+			display: inline-flex !important;
+			align-items: center !important;
+			gap: 8px !important;
+			padding: 12px 18px !important;
+			font-size: 14px !important;
+			font-weight: 500 !important;
+			color: #646970 !important;
+			text-decoration: none !important;
+			background: transparent !important;
+			border: none !important;
+			border-bottom: 3px solid transparent !important;
+			border-radius: 0 !important;
+			margin: 0 0 -2px 0 !important;
+			transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease !important;
+			box-shadow: none !important;
+			outline: none !important;
 		}
 		.dearc-tab-nav .nav-tab .dashicons {
 			font-size: 18px;
 			width: 18px;
 			height: 18px;
 			line-height: 1;
+			color: #8c8f94;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			transition: color 0.15s ease;
 		}
 		.dearc-tab-nav .nav-tab:hover {
-			background: #fff;
+			color: #1d2327 !important;
+			border-bottom-color: #c3c4c7 !important;
+			background: rgba(0, 0, 0, 0.02) !important;
+		}
+		.dearc-tab-nav .nav-tab:hover .dashicons {
 			color: #1d2327;
 		}
-		.dearc-tab-nav .nav-tab-active,
-		.dearc-tab-nav .nav-tab-active:hover {
-			background: #fff;
-			color: #1d2327;
-			font-weight: 600;
-			border-top: 3px solid #2271b1;
-			border-bottom: 1px solid #fff;
-			margin-bottom: -1px;
-			padding-top: 8px;
+		.dearc-tab-nav .nav-tab.nav-tab-active,
+		.dearc-tab-nav .nav-tab.nav-tab-active:hover,
+		.dearc-tab-nav .nav-tab.nav-tab-active:focus {
+			color: #2271b1 !important;
+			font-weight: 600 !important;
+			border-bottom: 3px solid #2271b1 !important;
+			background: transparent !important;
+		}
+		.dearc-tab-nav .nav-tab.nav-tab-active .dashicons,
+		.dearc-tab-nav .nav-tab.nav-tab-active:hover .dashicons {
+			color: #2271b1 !important;
 		}
 		.dearc-tab-panel {
-			background: #fff;
+			background: #ffffff;
 			border: 1px solid #c3c4c7;
-			border-top: none;
-			border-radius: 0 0 4px 4px;
-			padding: 26px 32px;
-			box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+			border-radius: 6px;
+			padding: 28px 32px;
+			margin-top: 18px;
+			box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
 			box-sizing: border-box;
 			width: 100%;
 		}
 		.dearc-tab-intro {
-			margin: 0 0 20px;
-			padding-bottom: 14px;
+			margin: 0 0 22px;
+			padding-bottom: 16px;
 			border-bottom: 1px solid #f0f0f1;
 			color: #50575e;
 			font-size: 14.5px;
-			line-height: 1.5;
+			line-height: 1.55;
 		}
 		.dearc-tab-panel .form-table {
 			margin-top: 0;
 			width: 100%;
+			border-collapse: collapse;
 		}
 		.dearc-tab-panel .form-table th {
 			width: 240px;
-			padding: 18px 16px 18px 0;
-			font-size: 14.5px;
+			padding: 18px 20px 18px 0;
+			font-size: 14px;
 			font-weight: 600;
 			color: #1d2327;
 			vertical-align: top;
+			line-height: 1.4;
 		}
 		.dearc-tab-panel .form-table td {
-			padding: 16px 12px;
+			padding: 16px 0;
 			font-size: 14px;
+			vertical-align: top;
 		}
 		.dearc-tab-panel .description {
 			font-size: 13.5px;
@@ -656,10 +702,58 @@ function dearc_render_settings_page(): void {
 			margin-top: 6px;
 		}
 		.dearc-tab-panel .form-table tr {
-			border-bottom: 1px solid #f6f7f7;
+			border-bottom: 1px solid #f0f0f1;
 		}
 		.dearc-tab-panel .form-table tr:last-child {
 			border-bottom: none;
+		}
+		.dearc-cat-checklist {
+			max-height: 200px;
+			max-width: 440px;
+			overflow-y: auto;
+			border: 1px solid #c3c4c7;
+			border-radius: 6px;
+			background: #ffffff;
+			padding: 6px;
+			box-sizing: border-box;
+			box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
+		}
+		.dearc-cat-checklist::-webkit-scrollbar {
+			width: 6px;
+		}
+		.dearc-cat-checklist::-webkit-scrollbar-track {
+			background: #f0f0f1;
+			border-radius: 3px;
+		}
+		.dearc-cat-checklist::-webkit-scrollbar-thumb {
+			background: #c3c4c7;
+			border-radius: 3px;
+		}
+		.dearc-cat-checklist::-webkit-scrollbar-thumb:hover {
+			background: #a7aaad;
+		}
+		.dearc-cat-row {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			padding: 6px 10px;
+			border-radius: 4px;
+			font-size: 13.5px;
+			color: #1d2327;
+			cursor: pointer;
+			transition: background 0.12s ease;
+			margin-bottom: 2px;
+			user-select: none;
+		}
+		.dearc-cat-row:last-child {
+			margin-bottom: 0;
+		}
+		.dearc-cat-row:hover {
+			background: #f0f6fc;
+		}
+		.dearc-cat-row input[type="checkbox"] {
+			margin: 0;
+			cursor: pointer;
 		}
 		.dearc-shortcodes-panel {
 			max-width: 100%;
@@ -850,7 +944,10 @@ function dearc_render_settings_page(): void {
 			<div class="dearc-header-left">
 				<h1>
 					<?php echo esc_html__( 'DearContentica Settings', 'dearcontentica' ); ?>
-					<a href="<?php echo esc_url( admin_url( 'admin.php?page=dearcontentica-report' ) ); ?>" class="page-title-action"><?php echo esc_html__( 'View Click Report', 'dearcontentica' ); ?></a>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=dearcontentica-report' ) ); ?>" class="button button-secondary dearc-header-report-btn">
+						<span class="dashicons dashicons-chart-bar" aria-hidden="true"></span>
+						<span><?php echo esc_html__( 'View Click Report', 'dearcontentica' ); ?></span>
+					</a>
 				</h1>
 			</div>
 			<div class="dearc-header-right">
@@ -1421,12 +1518,12 @@ function dearc_render_excluded_categories_field(): void {
 		return;
 	}
 
-	echo '<div style="max-height: 180px; overflow-y: auto; border: 1px solid #ccd0d4; padding: 8px; max-width: 380px; border-radius: 4px; background: #fff;">';
+	echo '<div class="dearc-cat-checklist">';
 	foreach ( $categories as $cat ) {
 		?>
-		<label style="display: block; margin-bottom: 4px;">
+		<label class="dearc-cat-row">
 			<input type="checkbox" name="dearc_settings[excluded_categories][]" value="<?php echo esc_attr( $cat->term_id ); ?>" <?php checked( in_array( (int) $cat->term_id, $settings['excluded_categories'], true ) ); ?> />
-			<?php echo esc_html( $cat->name ); ?>
+			<span><?php echo esc_html( $cat->name ); ?></span>
 		</label>
 		<?php
 	}
