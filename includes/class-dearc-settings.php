@@ -1105,6 +1105,62 @@ function dearc_render_shortcode_field(): void {
 					</span>
 				</div>
 			</div>
+		<!-- 4. Personalized Recommendations -->
+		<div class="dearc-sc-card">
+			<h4 class="dearc-sc-title">
+				<span><?php echo esc_html__( 'Personalized Recommendations', 'dearcontentica' ); ?></span>
+				<span class="dearc-sc-badge">[dearcontentica_recommendations]</span>
+				<span class="dearc-tooltip-wrap">
+					<span class="dashicons dashicons-editor-help" tabindex="0" aria-label="<?php esc_attr_e( 'Help information', 'dearcontentica' ); ?>"></span>
+					<span class="dearc-tooltip-text" role="tooltip"><?php echo esc_html__( 'Dynamically personalizes article recommendations using pure-PHP machine learning, content similarity, and the visitor\'s reading journey with zero layout shift.', 'dearcontentica' ); ?></span>
+				</span>
+			</h4>
+			<div class="dearc-sc-snippets">
+				<div class="dearc-sc-row">
+					<input type="text" readonly value="[dearcontentica_recommendations]" class="regular-text dearc-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'dearcontentica' ); ?>" />
+					<button type="button" class="button button-secondary dearc-copy-btn" onclick="dearcCopyShortcode(this, '[dearcontentica_recommendations]');">
+						<span class="dashicons dashicons-admin-page" style="vertical-align: text-top; font-size: 16px; width: 16px; height: 16px; margin-right: 4px;"></span><?php echo esc_html__( 'Copy Shortcode', 'dearcontentica' ); ?>
+					</button>
+				</div>
+				<div class="dearc-sc-row">
+					<input type="text" readonly value='[dearcontentica_recommendations count="4" heading="Recommended for you"]' class="regular-text dearc-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'dearcontentica' ); ?>" />
+					<button type="button" class="button button-secondary dearc-copy-btn" onclick="dearcCopyShortcode(this, '[dearcontentica_recommendations count=&quot;4&quot; heading=&quot;Recommended for you&quot;]');">
+						<span class="dashicons dashicons-admin-page" style="vertical-align: text-top; font-size: 16px; width: 16px; height: 16px; margin-right: 4px;"></span><?php echo esc_html__( 'Copy Shortcode', 'dearcontentica' ); ?>
+					</button>
+				</div>
+			</div>
+			<div class="dearc-sc-attrs-bar">
+				<span class="dearc-sc-attrs-label">
+					<span class="dashicons dashicons-tag" aria-hidden="true"></span>
+					<strong><?php echo esc_html__( 'Supported attributes:', 'dearcontentica' ); ?></strong>
+				</span>
+				<div class="dearc-sc-attrs-chips">
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'count attribute info', 'dearcontentica' ); ?>">
+						<code>count</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong>count</strong><br>
+							<?php echo esc_html__( 'Number of recommendations to display (1 to 12, default 4).', 'dearcontentica' ); ?>
+						</span>
+					</span>
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'heading attribute info', 'dearcontentica' ); ?>">
+						<code>heading</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong>heading</strong><br>
+							<?php echo esc_html__( 'Custom heading text (default: "Recommended for you").', 'dearcontentica' ); ?>
+						</span>
+					</span>
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'exclude_current attribute info', 'dearcontentica' ); ?>">
+						<code>exclude_current</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong>exclude_current</strong><br>
+							<?php echo esc_html__( 'Exclude the current post on singular views ("yes" or "no", default "yes").', 'dearcontentica' ); ?>
+						</span>
+					</span>
+				</div>
+			</div>
 		</div>
 	</div>
 	<script>
