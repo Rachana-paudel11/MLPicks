@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: DearContentica 1.3.3\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-28 22:15+0000\n"
+"POT-Creation-Date: 2026-10-29 07:20+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -13,11 +13,11 @@ msgstr ""
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "X-Domain: dearcontentica\n"
 
-#: dearcontentica.php:83 includes/class-dearc-settings.php:321 includes/class-dearc-report.php:181
+#: dearcontentica.php:187 includes/class-dearc-settings.php:321 includes/class-dearc-report.php:181
 msgid "Settings"
 msgstr ""
 
-#: includes/class-dearc-settings.php:25 includes/class-dearc-settings.php:44 includes/class-dearc-settings.php:121 includes/class-dearc-settings.php:264 includes/class-dearc-display.php:179
+#: includes/class-dearc-settings.php:25 includes/class-dearc-settings.php:44 includes/class-dearc-settings.php:121 includes/class-dearc-settings.php:264 includes/class-dearc-display.php:190
 msgid "Read next"
 msgstr ""
 
@@ -133,7 +133,7 @@ msgstr ""
 msgid "Related Articles"
 msgstr ""
 
-#: includes/class-dearc-settings.php:924 includes/class-dearc-settings.php:982 includes/class-dearc-settings.php:1042 includes/class-dearc-meta-box.php:105
+#: includes/class-dearc-settings.php:924 includes/class-dearc-settings.php:982 includes/class-dearc-settings.php:1042 includes/class-dearc-meta-box.php:104
 msgid "Help information"
 msgstr ""
 
@@ -141,7 +141,7 @@ msgstr ""
 msgid "Places the related articles box at an exact position inside post content or page templates instead of automatically at the bottom."
 msgstr ""
 
-#: includes/class-dearc-settings.php:930 includes/class-dearc-settings.php:936 includes/class-dearc-settings.php:988 includes/class-dearc-settings.php:1048 includes/class-dearc-settings.php:1054 includes/class-dearc-meta-box.php:100
+#: includes/class-dearc-settings.php:930 includes/class-dearc-settings.php:936 includes/class-dearc-settings.php:988 includes/class-dearc-settings.php:1048 includes/class-dearc-settings.php:1054 includes/class-dearc-meta-box.php:99
 msgid "Click to select"
 msgstr ""
 
@@ -229,7 +229,7 @@ msgstr ""
 msgid "Custom heading text (default: \"Most read\")."
 msgstr ""
 
-#: includes/class-dearc-settings.php:1125 includes/class-dearc-meta-box.php:101
+#: includes/class-dearc-settings.php:1125 includes/class-dearc-meta-box.php:100
 msgid "Copied!"
 msgstr ""
 
@@ -281,55 +281,59 @@ msgstr ""
 msgid "Prevents authors and editors from inflating view counts while drafting and previewing."
 msgstr ""
 
-#: includes/class-dearc-display.php:345
+#: includes/class-dearc-display.php:359
 msgid "Related content"
 msgstr ""
 
-#: includes/class-dearc-display.php:363
+#: includes/class-dearc-display.php:377
 msgid "Latest posts"
 msgstr ""
 
-#: includes/class-dearc-display.php:501
+#: includes/class-dearc-display.php:515
 msgid "Recent articles"
 msgstr ""
 
-#: includes/class-dearc-display.php:705 includes/class-dearc-display.php:733
+#: includes/class-dearc-display.php:719 includes/class-dearc-display.php:747
 msgid "Most read"
+msgstr ""
+
+#: includes/class-dearc-display.php:1172
+msgid "Recommended for you"
 msgstr ""
 
 #: includes/class-dearc-meta-box.php:22
 msgid "Hand-picked suggestions"
 msgstr ""
 
-#: includes/class-dearc-meta-box.php:56
+#: includes/class-dearc-meta-box.php:55
 msgid "Hide the Read next box on this post"
 msgstr ""
 
-#: includes/class-dearc-meta-box.php:59
+#: includes/class-dearc-meta-box.php:58
 msgid "Suppresses both automatic placement and the [dearcontentica] shortcode on this post."
 msgstr ""
 
-#: includes/class-dearc-meta-box.php:92
+#: includes/class-dearc-meta-box.php:91
 msgid "Select up to 6 published posts to prioritize before automatic suggestions."
 msgstr ""
 
-#: includes/class-dearc-meta-box.php:97
+#: includes/class-dearc-meta-box.php:96
 msgid "Shortcode placement"
 msgstr ""
 
-#: includes/class-dearc-meta-box.php:101 includes/class-dearc-meta-box.php:102
+#: includes/class-dearc-meta-box.php:100 includes/class-dearc-meta-box.php:101
 msgid "Copy"
 msgstr ""
 
-#: includes/class-dearc-meta-box.php:106
+#: includes/class-dearc-meta-box.php:105
 msgid "Paste [dearcontentica] anywhere inside this post to position the suggestions box exactly where you want it."
 msgstr ""
 
-#: includes/class-dearc-meta-box.php:156
+#: includes/class-dearc-meta-box.php:155
 msgid "Slot %d:"
 msgstr ""
 
-#: includes/class-dearc-meta-box.php:160
+#: includes/class-dearc-meta-box.php:159
 msgid "&mdash; None &mdash;"
 msgstr ""
 
@@ -464,3 +468,4 @@ msgstr ""
 #: includes/class-dearc-report.php:375
 msgid "(no title)"
 msgstr ""
+
