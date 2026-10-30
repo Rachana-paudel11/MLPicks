@@ -20,6 +20,8 @@ function dearc_get_settings(): array {
 		'enabled_post_types'  => array( 'post' ),
 		'auto_placement'      => 1,
 		'fallback_mode'       => 'hide',
+		'display_layout'      => 'grid',
+		'show_date'           => 0,
 		'track_impressions'   => 1,
 		'ignore_editor_views' => 1,
 		'heading_text'        => __( 'Read next', 'dearcontentica' ),
@@ -39,6 +41,8 @@ function dearc_get_settings(): array {
 	$merged['enabled_post_types']  = is_array( $merged['enabled_post_types'] ) ? array_values( array_unique( $merged['enabled_post_types'] ) ) : array( 'post' );
 	$merged['auto_placement']      = ! empty( $merged['auto_placement'] ) ? 1 : 0;
 	$merged['fallback_mode']       = ( isset( $merged['fallback_mode'] ) && 'latest' === $merged['fallback_mode'] ) ? 'latest' : 'hide';
+	$merged['display_layout']      = ( isset( $merged['display_layout'] ) && 'list' === $merged['display_layout'] ) ? 'list' : 'grid';
+	$merged['show_date']           = ! empty( $merged['show_date'] ) ? 1 : 0;
 	$merged['track_impressions']   = ! empty( $merged['track_impressions'] ) ? 1 : 0;
 	$merged['ignore_editor_views'] = ! empty( $merged['ignore_editor_views'] ) ? 1 : 0;
 	$merged['heading_text']        = ! empty( $merged['heading_text'] ) ? (string) $merged['heading_text'] : __( 'Read next', 'dearcontentica' );
@@ -137,6 +141,8 @@ function dearc_register_settings(): void {
 				'enabled_post_types'  => array( 'post' ),
 				'auto_placement'      => 1,
 				'fallback_mode'       => 'hide',
+				'display_layout'      => 'grid',
+				'show_date'           => 0,
 				'track_impressions'   => 1,
 				'heading_text'        => __( 'Read next', 'dearcontentica' ),
 				'excluded_categories' => array(),
@@ -165,6 +171,22 @@ function dearc_register_settings(): void {
 		'dearc_suggestion_count',
 		__( 'Number of suggestions', 'dearcontentica' ),
 		'dearc_render_suggestion_count_field',
+		'dearcontentica_display',
+		'dearc_display_section'
+	);
+
+	add_settings_field(
+		'dearc_display_layout',
+		__( 'Display layout', 'dearcontentica' ),
+		'dearc_render_display_layout_field',
+		'dearcontentica_display',
+		'dearc_display_section'
+	);
+
+	add_settings_field(
+		'dearc_show_date',
+		__( 'Show publish date', 'dearcontentica' ),
+		'dearc_render_show_date_field',
 		'dearcontentica_display',
 		'dearc_display_section'
 	);
@@ -275,11 +297,18 @@ function dearc_sanitize_settings( $input ): array {
 	$fallback_mode              = isset( $input['fallback_mode'] ) ? sanitize_key( $input['fallback_mode'] ) : 'hide';
 	$sanitized['fallback_mode'] = in_array( $fallback_mode, array( 'hide', 'latest' ), true ) ? $fallback_mode : 'hide';
 
-	// 5. Track impressions & editor views.
+	// 5. Display layout ('grid' or 'list').
+	$display_layout              = isset( $input['display_layout'] ) ? sanitize_key( $input['display_layout'] ) : 'grid';
+	$sanitized['display_layout'] = in_array( $display_layout, array( 'grid', 'list' ), true ) ? $display_layout : 'grid';
+
+	// 6. Show publish date toggle.
+	$sanitized['show_date'] = ! empty( $input['show_date'] ) ? 1 : 0;
+
+	// 7. Track impressions & editor views.
 	$sanitized['track_impressions']   = ! empty( $input['track_impressions'] ) ? 1 : 0;
 	$sanitized['ignore_editor_views'] = ! empty( $input['ignore_editor_views'] ) ? 1 : 0;
 
-	// 6. Heading text.
+	// 8. Heading text.
 	$heading                   = isset( $input['heading_text'] ) ? sanitize_text_field( wp_unslash( $input['heading_text'] ) ) : '';
 	$sanitized['heading_text'] = '' !== $heading ? $heading : __( 'Read next', 'dearcontentica' );
 
@@ -1239,6 +1268,22 @@ function dearc_render_shortcode_field(): void {
 							<?php echo esc_html__( 'Fallback behavior if not enough matches found: "hide" (default) or "latest".', 'dearcontentica' ); ?>
 						</span>
 					</span>
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'layout attribute info', 'dearcontentica' ); ?>">
+						<code>layout</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong>layout</strong><br>
+							<?php echo esc_html__( 'Display style: "grid" (default) or "list" (compact news row with right thumbnail).', 'dearcontentica' ); ?>
+						</span>
+					</span>
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'show_date attribute info', 'dearcontentica' ); ?>">
+						<code>show_date</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong>show_date</strong><br>
+							<?php echo esc_html__( 'Display publication date: "yes" or "no" (default "no").', 'dearcontentica' ); ?>
+						</span>
+					</span>
 				</div>
 			</div>
 		</div>
@@ -1443,6 +1488,83 @@ function dearc_render_shortcode_field(): void {
 				</div>
 			</div>
 		</div>
+
+		<!-- 5. Related Comparison (VS Cards) -->
+		<div class="dearc-sc-card" style="border-left: 4px solid #d97706;">
+			<div class="dearc-sc-header">
+				<h4 class="dearc-sc-title"><?php echo esc_html__( 'Related Comparison (VS Cards)', 'dearcontentica' ); ?></h4>
+				<span class="dearc-sc-pill dearc-tooltip-wrap" tabindex="0" role="button" style="background: #fef3c7; color: #92400e; border-color: #fde68a;">
+					<span class="dashicons dashicons-forms" aria-hidden="true"></span>
+					<?php echo esc_html__( 'Side-by-Side VS', 'dearcontentica' ); ?>
+					<span class="dearc-tooltip-text" role="tooltip" style="width: 270px;">
+						<strong><?php echo esc_html__( 'Side-by-Side VS', 'dearcontentica' ); ?></strong><br>
+						<?php echo esc_html__( 'Displays the current article side-by-side with related competitors in an attractive VS card, with optional prices and specs.', 'dearcontentica' ); ?>
+					</span>
+				</span>
+			</div>
+			<div class="dearc-sc-snippets">
+				<div class="dearc-sc-row">
+					<input type="text" readonly value="[dearcontentica_comparison]" class="regular-text dearc-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'dearcontentica' ); ?>" />
+					<button type="button" class="button button-secondary dearc-copy-btn" onclick="dearcCopyShortcode(this, '[dearcontentica_comparison]');">
+						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'dearcontentica' ); ?>
+					</button>
+				</div>
+				<div class="dearc-sc-row">
+					<input type="text" readonly value='[dearcontentica_comparison count="2" heading="Related Comparison"]' class="regular-text dearc-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'dearcontentica' ); ?>" />
+					<button type="button" class="button button-secondary dearc-copy-btn" onclick="dearcCopyShortcode(this, '[dearcontentica_comparison count=&quot;2&quot; heading=&quot;Related Comparison&quot;]');">
+						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'dearcontentica' ); ?>
+					</button>
+				</div>
+			</div>
+			<div class="dearc-sc-attrs-bar">
+				<span class="dearc-sc-attrs-label">
+					<span class="dashicons dashicons-tag" aria-hidden="true"></span>
+					<strong><?php echo esc_html__( 'Supported attributes:', 'dearcontentica' ); ?></strong>
+				</span>
+				<div class="dearc-sc-attrs-chips">
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'count attribute info', 'dearcontentica' ); ?>">
+						<code>count</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong>count</strong><br>
+							<?php echo esc_html__( 'Number of comparison pairs to display (1 to 6, default 2).', 'dearcontentica' ); ?>
+						</span>
+					</span>
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'heading attribute info', 'dearcontentica' ); ?>">
+						<code>heading</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong>heading</strong><br>
+							<?php echo esc_html__( 'Custom section title (default: "Related Comparison").', 'dearcontentica' ); ?>
+						</span>
+					</span>
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'compare_to attribute info', 'dearcontentica' ); ?>">
+						<code>compare_to</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong>compare_to</strong><br>
+							<?php echo esc_html__( 'Optional comma-separated post IDs to compare against specific items. If omitted, uses top related matches.', 'dearcontentica' ); ?>
+						</span>
+					</span>
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'meta_key attribute info', 'dearcontentica' ); ?>">
+						<code>meta_key</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong>meta_key</strong><br>
+							<?php echo esc_html__( 'Optional custom field key to display as price or spec (e.g. "_price", "price").', 'dearcontentica' ); ?>
+						</span>
+					</span>
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'show_date attribute info', 'dearcontentica' ); ?>">
+						<code>show_date</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong>show_date</strong><br>
+							<?php echo esc_html__( 'Display publish date if no price meta exists: "yes" or "no".', 'dearcontentica' ); ?>
+						</span>
+					</span>
+				</div>
+			</div>
+		</div>
 	</div>
 	<script>
 		function dearcCopyShortcode(btn, text) {
@@ -1463,6 +1585,46 @@ function dearc_render_shortcode_field(): void {
 			setTimeout(function() { btn.innerHTML = orig; }, 2000);
 		}
 	</script>
+	<?php
+}
+
+/**
+ * Renders the display layout setting field.
+ *
+ * @return void
+ */
+function dearc_render_display_layout_field(): void {
+	$settings = dearc_get_settings();
+	$layout   = $settings['display_layout'] ?? 'grid';
+	?>
+	<fieldset>
+		<legend class="screen-reader-text"><span><?php echo esc_html__( 'Display layout', 'dearcontentica' ); ?></span></legend>
+		<label style="display: block; margin-bottom: 8px;">
+			<input type="radio" name="dearc_settings[display_layout]" value="grid" <?php checked( 'grid', $layout ); ?> />
+			<strong><?php echo esc_html__( 'Grid cards (Recommended)', 'dearcontentica' ); ?></strong>
+			<span class="description" style="display: block; margin-left: 24px;"><?php echo esc_html__( 'Classic card grid with featured images on top and article title below.', 'dearcontentica' ); ?></span>
+		</label>
+		<label style="display: block;">
+			<input type="radio" name="dearc_settings[display_layout]" value="list" <?php checked( 'list', $layout ); ?> />
+			<strong><?php echo esc_html__( 'Horizontal list (News feed style)', 'dearcontentica' ); ?></strong>
+			<span class="description" style="display: block; margin-left: 24px;"><?php echo esc_html__( 'Compact horizontal rows with title and date on the left and thumbnail on the right, matching modern news portals.', 'dearcontentica' ); ?></span>
+		</label>
+	</fieldset>
+	<?php
+}
+
+/**
+ * Renders the show publish date setting field.
+ *
+ * @return void
+ */
+function dearc_render_show_date_field(): void {
+	$settings = dearc_get_settings();
+	?>
+	<label for="dearc_show_date">
+		<input type="checkbox" name="dearc_settings[show_date]" id="dearc_show_date" value="1" <?php checked( 1, $settings['show_date'] ); ?> />
+		<?php echo esc_html__( 'Display article publication date below the title.', 'dearcontentica' ); ?>
+	</label>
 	<?php
 }
 

@@ -49,6 +49,7 @@ class DearC_Display {
 		add_shortcode( 'dearcontentica_recent_articles', array( __CLASS__, 'recent_articles_shortcode' ) );
 		add_shortcode( 'dearcontentica_most_read', array( __CLASS__, 'most_read_shortcode' ) );
 		add_shortcode( 'dearcontentica_recommendations', array( __CLASS__, 'recommendations_shortcode' ) );
+		add_shortcode( 'dearcontentica_comparison', array( __CLASS__, 'comparison_shortcode' ) );
 		add_filter( 'the_content', array( __CLASS__, 'auto_place_related' ), 20 );
 	}
 
@@ -356,7 +357,21 @@ class DearC_Display {
 			$impression_attr = ' data-impression-endpoint="' . esc_url( rest_url( 'dearcontentica/v1/impression' ) ) . '"';
 		}
 
-		$output = '<section class="dearc-related-container" data-post-id="' . esc_attr( $post_id ) . '" data-endpoint="' . esc_url( $endpoint ) . '"' . $impression_attr . ' aria-label="' . esc_attr__( 'Related content', 'dearcontentica' ) . '">';
+		$layout = ! empty( $args['layout'] ) ? sanitize_key( (string) $args['layout'] ) : ( $settings['display_layout'] ?? 'grid' );
+		if ( ! in_array( $layout, array( 'grid', 'list' ), true ) ) {
+			$layout = 'grid';
+		}
+
+		$show_date = false;
+		if ( isset( $args['show_date'] ) && '' !== $args['show_date'] ) {
+			$raw_date  = strtolower( trim( (string) $args['show_date'] ) );
+			$show_date = in_array( $raw_date, array( 'yes', 'true', '1' ), true );
+		} else {
+			$show_date = ! empty( $settings['show_date'] );
+		}
+
+		$layout_class = 'list' === $layout ? ' dearc-layout-list' : ' dearc-layout-grid';
+		$output       = '<section class="dearc-related-container' . esc_attr( $layout_class ) . '" data-post-id="' . esc_attr( $post_id ) . '" data-endpoint="' . esc_url( $endpoint ) . '"' . $impression_attr . ' aria-label="' . esc_attr__( 'Related content', 'dearcontentica' ) . '">';
 
 		// Group 1: Real close matches under main heading.
 		if ( ! empty( $real_ids ) ) {
@@ -366,7 +381,11 @@ class DearC_Display {
 				$real_ids,
 				array(
 					'heading_id'   => $heading_id,
-					'card_options' => array( 'track_related' => true ),
+					'layout'       => $layout,
+					'card_options' => array(
+						'track_related' => true,
+						'show_date'     => $show_date,
+					),
 				)
 			);
 		}
@@ -379,9 +398,11 @@ class DearC_Display {
 				$filler_ids,
 				array(
 					'heading_id'   => $fallback_heading_id,
+					'layout'       => $layout,
 					'card_options' => array(
 						'extra_card_class' => 'dearc-card-fallback',
 						'track_related'    => false,
+						'show_date'        => $show_date,
 					),
 				)
 			);
@@ -430,8 +451,9 @@ class DearC_Display {
 		$output  = '<li ' . $li_attrs . '>';
 		$output .= '<a href="' . esc_url( $permalink ) . '" ' . $a_attrs . '>';
 
+		$thumb_html = '';
 		if ( has_post_thumbnail( $post_id ) ) {
-			$thumb   = get_the_post_thumbnail(
+			$thumb      = get_the_post_thumbnail(
 				$post_id,
 				'medium',
 				array(
@@ -440,10 +462,22 @@ class DearC_Display {
 					'loading' => 'lazy',
 				)
 			);
-			$output .= '<span class="dearc-thumb-wrap">' . $thumb . '</span>';
+			$thumb_html = '<span class="dearc-thumb-wrap">' . $thumb . '</span>';
 		}
 
+		$date_html = '';
+		if ( ! empty( $options['show_date'] ) ) {
+			$date_html = '<span class="dearc-card-date">- ' . esc_html( get_the_date( '', $post_id ) ) . '</span>';
+		}
+
+		$output .= $thumb_html;
+		$output .= '<span class="dearc-card-body">';
 		$output .= '<span class="dearc-card-title">' . esc_html( $title ) . '</span>';
+		if ( '' !== $date_html ) {
+			$output .= $date_html;
+		}
+		$output .= '</span>';
+
 		$output .= '</a>';
 		$output .= '</li>';
 
@@ -451,13 +485,14 @@ class DearC_Display {
 	}
 
 	/**
-	 * Render a grid list of cards.
+	 * Render a grid or list of cards.
 	 *
 	 * @param int[]                $post_ids Array of post IDs.
 	 * @param array<string, mixed> $args {
 	 *     Optional. Grid arguments.
 	 *
 	 *     @type string               $heading_id   ID of heading for aria-labelledby.
+	 *     @type string               $layout       Display layout ("grid" or "list").
 	 *     @type array<string, mixed> $card_options Options passed to render_card_item().
 	 * }
 	 * @return string Rendered <ul> grid markup.
@@ -469,9 +504,11 @@ class DearC_Display {
 
 		$heading_id   = ! empty( $args['heading_id'] ) ? (string) $args['heading_id'] : '';
 		$card_options = ! empty( $args['card_options'] ) && is_array( $args['card_options'] ) ? $args['card_options'] : array();
+		$layout       = ! empty( $args['layout'] ) && 'list' === $args['layout'] ? 'list' : 'grid';
 
-		$aria_attr = $heading_id ? ' aria-labelledby="' . esc_attr( $heading_id ) . '"' : '';
-		$output    = '<ul class="dearc-grid"' . $aria_attr . '>';
+		$list_class = 'list' === $layout ? 'dearc-grid dearc-list' : 'dearc-grid';
+		$aria_attr  = $heading_id ? ' aria-labelledby="' . esc_attr( $heading_id ) . '"' : '';
+		$output     = '<ul class="' . esc_attr( $list_class ) . '"' . $aria_attr . '>';
 
 		foreach ( $post_ids as $pid ) {
 			$output .= self::render_card_item( (int) $pid, $card_options );
@@ -513,6 +550,8 @@ class DearC_Display {
 			'post_type'       => '',
 			'exclude_current' => 'yes',
 			'heading'         => __( 'Recent articles', 'dearcontentica' ),
+			'layout'          => '',
+			'show_date'       => '',
 		);
 
 		$parsed = shortcode_atts( $defaults, $atts, 'dearcontentica_recent_articles' );
@@ -675,19 +714,35 @@ class DearC_Display {
 		// 7. Render markup.
 		$heading_id = 'dearc-recent-heading-' . ( $current_post_id > 0 ? $current_post_id : 'global' ) . '-' . substr( md5( $sanitized_sig ), 0, 6 );
 
-		$output  = '<section class="dearc-related-container dearc-discovery-container" data-discovery-type="recent" aria-label="' . esc_attr( $heading ) . '">';
-		$output .= '<h3 id="' . esc_attr( $heading_id ) . '" class="dearc-heading">' . esc_html( $heading ) . '</h3>';
-		$output .= self::render_cards_grid(
+		$settings = dearc_get_settings();
+		$layout   = ! empty( $parsed['layout'] ) ? sanitize_key( (string) $parsed['layout'] ) : ( $settings['display_layout'] ?? 'grid' );
+		if ( ! in_array( $layout, array( 'grid', 'list' ), true ) ) {
+			$layout = 'grid';
+		}
+
+		$show_date = false;
+		if ( isset( $parsed['show_date'] ) && '' !== $parsed['show_date'] ) {
+			$show_date = in_array( strtolower( trim( (string) $parsed['show_date'] ) ), array( 'yes', 'true', '1' ), true );
+		} else {
+			$show_date = ! empty( $settings['show_date'] );
+		}
+
+		$layout_class = 'list' === $layout ? ' dearc-layout-list' : ' dearc-layout-grid';
+		$output       = '<section class="dearc-related-container dearc-discovery-container' . esc_attr( $layout_class ) . '" data-discovery-type="recent" aria-label="' . esc_attr( $heading ) . '">';
+		$output      .= '<h3 id="' . esc_attr( $heading_id ) . '" class="dearc-heading">' . esc_html( $heading ) . '</h3>';
+		$output      .= self::render_cards_grid(
 			$qualifying_ids,
 			array(
 				'heading_id'   => $heading_id,
+				'layout'       => $layout,
 				'card_options' => array(
 					'extra_card_class' => 'dearc-card-recent',
 					'track_related'    => false,
+					'show_date'        => $show_date,
 				),
 			)
 		);
-		$output .= '</section>';
+		$output      .= '</section>';
 
 		self::$is_rendering                                = false;
 		self::$rendered_discovery_shortcodes[ $dedup_key ] = true;
@@ -718,6 +773,8 @@ class DearC_Display {
 				'category'        => '',
 				'heading'         => __( 'Most read', 'dearcontentica' ),
 				'exclude_current' => 'yes',
+				'layout'          => '',
+				'show_date'       => '',
 			),
 			$atts,
 			'dearcontentica_most_read'
@@ -901,19 +958,35 @@ class DearC_Display {
 		// 9. Render markup.
 		$heading_id = 'dearc-most-read-heading-' . ( $current_post_id > 0 ? $current_post_id : 'global' ) . '-' . substr( md5( $sanitized_sig ), 0, 6 );
 
-		$output  = '<section class="dearc-related-container dearc-discovery-container" data-discovery-type="most_read" aria-label="' . esc_attr( $heading ) . '">';
-		$output .= '<h3 id="' . esc_attr( $heading_id ) . '" class="dearc-heading">' . esc_html( $heading ) . '</h3>';
-		$output .= self::render_cards_grid(
+		$settings = dearc_get_settings();
+		$layout   = ! empty( $args['layout'] ) ? sanitize_key( (string) $args['layout'] ) : ( $settings['display_layout'] ?? 'grid' );
+		if ( ! in_array( $layout, array( 'grid', 'list' ), true ) ) {
+			$layout = 'grid';
+		}
+
+		$show_date = false;
+		if ( isset( $args['show_date'] ) && '' !== $args['show_date'] ) {
+			$show_date = in_array( strtolower( trim( (string) $args['show_date'] ) ), array( 'yes', 'true', '1' ), true );
+		} else {
+			$show_date = ! empty( $settings['show_date'] );
+		}
+
+		$layout_class = 'list' === $layout ? ' dearc-layout-list' : ' dearc-layout-grid';
+		$output       = '<section class="dearc-related-container dearc-discovery-container' . esc_attr( $layout_class ) . '" data-discovery-type="most_read" aria-label="' . esc_attr( $heading ) . '">';
+		$output      .= '<h3 id="' . esc_attr( $heading_id ) . '" class="dearc-heading">' . esc_html( $heading ) . '</h3>';
+		$output      .= self::render_cards_grid(
 			$qualifying_ids,
 			array(
 				'heading_id'   => $heading_id,
+				'layout'       => $layout,
 				'card_options' => array(
 					'extra_card_class' => 'dearc-card-most-read',
 					'track_related'    => false,
+					'show_date'        => $show_date,
 				),
 			)
 		);
-		$output .= '</section>';
+		$output      .= '</section>';
 
 		self::$is_rendering                                = false;
 		self::$rendered_discovery_shortcodes[ $dedup_key ] = true;
@@ -954,9 +1027,11 @@ class DearC_Display {
 
 		$sanitized_atts = shortcode_atts(
 			array(
-				'count'    => '',
-				'heading'  => '',
-				'fallback' => '',
+				'count'     => '',
+				'heading'   => '',
+				'fallback'  => '',
+				'layout'    => '',
+				'show_date' => '',
 			),
 			is_array( $atts ) ? $atts : array(),
 			'dearcontentica'
@@ -973,6 +1048,8 @@ class DearC_Display {
 	 * - count: int (1-12).
 	 * - heading: string.
 	 * - fallback: string ("hide" or "latest").
+	 * - layout: string ("grid" or "list").
+	 * - show_date: string ("yes" or "no").
 	 *
 	 * @param array<string, mixed>|string $atts Shortcode attributes.
 	 * @return string Rendered box HTML or empty string.
@@ -997,9 +1074,11 @@ class DearC_Display {
 
 		$sanitized_atts = shortcode_atts(
 			array(
-				'count'    => '',
-				'heading'  => '',
-				'fallback' => '',
+				'count'     => '',
+				'heading'   => '',
+				'fallback'  => '',
+				'layout'    => '',
+				'show_date' => '',
 			),
 			is_array( $atts ) ? $atts : array(),
 			'dearcontentica_related_articles'
@@ -1060,6 +1139,7 @@ class DearC_Display {
 			|| has_shortcode( $content, 'dearcontentica_recommendations' )
 			|| has_shortcode( $content, 'dearcontentica_most_read' )
 			|| has_shortcode( $content, 'dearcontentica_recent_articles' )
+			|| has_shortcode( $content, 'dearcontentica_comparison' )
 		) {
 			return $content;
 		}
@@ -1217,6 +1297,259 @@ class DearC_Display {
 		$output .= '</ul>';
 		$output .= '</section>';
 
+		return $output;
+	}
+
+	/**
+	 * Shortcode callback for [dearcontentica_comparison].
+	 *
+	 * Attributes:
+	 * - count: int (1-6, default 2).
+	 * - heading: string (default: "Related Comparison").
+	 * - compare_to: string (optional comma-separated post IDs).
+	 * - meta_key: string (optional custom field name, e.g. "price", "_price").
+	 * - show_date: string ("yes" or "no", default: "no").
+	 *
+	 * @param array<string, mixed>|string $atts Shortcode attributes.
+	 * @return string Rendered HTML markup or empty string.
+	 */
+	public static function comparison_shortcode( $atts = array() ): string {
+		$parsed_atts = is_array( $atts ) ? $atts : array();
+		return self::render_comparison( $parsed_atts );
+	}
+
+	/**
+	 * Render comparison cards comparing the current post with matched competitors.
+	 *
+	 * @param array<string, mixed> $atts Display attributes.
+	 * @return string Rendered HTML markup or empty string.
+	 */
+	public static function render_comparison( array $atts = array() ): string {
+		if ( self::$is_rendering ) {
+			return '';
+		}
+
+		$current_post_id = get_the_ID();
+		if ( ! $current_post_id && is_singular() ) {
+			$current_post_id = get_queried_object_id();
+		}
+		$current_post_id = (int) $current_post_id;
+		if ( $current_post_id <= 0 || ! dearc_is_suggestable_post( $current_post_id ) ) {
+			return '';
+		}
+
+		$defaults = array(
+			'count'      => 2,
+			'heading'    => __( 'Related Comparison', 'dearcontentica' ),
+			'compare_to' => '',
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Shortcode attribute definition, not a database query.
+			'meta_key'   => '',
+			'show_date'  => 'no',
+		);
+
+		$parsed = shortcode_atts( $defaults, $atts, 'dearcontentica_comparison' );
+
+		$count     = max( 1, min( 6, absint( $parsed['count'] ) ) );
+		$heading   = sanitize_text_field( $parsed['heading'] );
+		$meta_key  = sanitize_key( trim( (string) $parsed['meta_key'] ) );
+		$show_date = in_array( strtolower( trim( (string) $parsed['show_date'] ) ), array( 'yes', 'true', '1' ), true );
+
+		$settings      = dearc_get_settings();
+		$excluded_pids = ! empty( $settings['excluded_post_ids'] ) ? array_map( 'intval', $settings['excluded_post_ids'] ) : array();
+		$excluded_cats = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
+
+		$competitor_ids = array();
+
+		// 1. If explicit post IDs are supplied in compare_to="...".
+		if ( ! empty( $parsed['compare_to'] ) ) {
+			$raw_ids = explode( ',', (string) $parsed['compare_to'] );
+			foreach ( $raw_ids as $cid ) {
+				$cid = absint( trim( $cid ) );
+				if ( $cid > 0 && $cid !== $current_post_id && ! in_array( $cid, $competitor_ids, true ) ) {
+					if ( dearc_is_suggestable_post( $cid ) && ! in_array( $cid, $excluded_pids, true ) && ! self::is_post_in_excluded_categories( $cid, $excluded_cats ) ) {
+						$competitor_ids[] = $cid;
+						if ( count( $competitor_ids ) >= $count ) {
+							break;
+						}
+					}
+				}
+			}
+		}
+
+		// 2. Otherwise find top related competitors using hand-picked + precomputed matches.
+		if ( count( $competitor_ids ) < $count ) {
+			// Hand-picked first.
+			$hand_picked = get_post_meta( $current_post_id, '_dearc_hand_picked', true );
+			if ( is_array( $hand_picked ) && ! empty( $hand_picked ) ) {
+				foreach ( $hand_picked as $h_id ) {
+					$h_id = (int) $h_id;
+					if ( $h_id > 0 && $h_id !== $current_post_id && ! in_array( $h_id, $competitor_ids, true ) && ! in_array( $h_id, $excluded_pids, true ) ) {
+						if ( dearc_is_suggestable_post( $h_id ) && ! self::is_post_in_excluded_categories( $h_id, $excluded_cats ) ) {
+							$competitor_ids[] = $h_id;
+							if ( count( $competitor_ids ) >= $count ) {
+								break;
+							}
+						}
+					}
+				}
+			}
+
+			// Precomputed matches from DB.
+			if ( count( $competitor_ids ) < $count ) {
+				global $wpdb;
+				$table        = $wpdb->prefix . 'dearc_related';
+				$exclude_all  = array_unique( array_merge( array( $current_post_id ), $competitor_ids, $excluded_pids ) );
+				$placeholders = implode( ',', array_fill( 0, count( $exclude_all ), '%d' ) );
+				$needed       = $count - count( $competitor_ids );
+				$fetch_limit  = max( $needed * 3, 6 );
+
+				$params = array_merge( array( $current_post_id ), $exclude_all, array( $fetch_limit ) );
+				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name and placeholders constructed dynamically.
+				// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Dynamic parameter array unpacked.
+				$sql = $wpdb->prepare(
+					"SELECT r.related_post_id 
+					FROM {$table} r 
+					INNER JOIN {$wpdb->posts} p ON p.ID = r.related_post_id 
+					WHERE r.post_id = %d 
+					AND p.post_status = 'publish' 
+					AND p.post_password = '' 
+					AND TRIM(REPLACE(p.post_title, '\xc2\xa0', '')) != ''
+					AND r.related_post_id NOT IN ($placeholders) 
+					ORDER BY r.score DESC 
+					LIMIT %d",
+					...$params
+				);
+				// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Query prepared above.
+				$auto_candidates = $wpdb->get_col( $sql );
+				if ( ! empty( $auto_candidates ) ) {
+					foreach ( $auto_candidates as $cand_id ) {
+						$cand_id = (int) $cand_id;
+						if ( ! in_array( $cand_id, $competitor_ids, true ) && dearc_is_suggestable_post( $cand_id ) && ! self::is_post_in_excluded_categories( $cand_id, $excluded_cats ) ) {
+							$competitor_ids[] = $cand_id;
+							if ( count( $competitor_ids ) >= $count ) {
+								break;
+							}
+						}
+					}
+				}
+			}
+		}
+
+		if ( empty( $competitor_ids ) ) {
+			return '';
+		}
+
+		// Enqueue display assets.
+		wp_enqueue_style( 'dearcontentica' );
+		wp_enqueue_script( 'dearcontentica' );
+
+		// Prime caches.
+		$all_ids = array_merge( array( $current_post_id ), $competitor_ids );
+		if ( function_exists( '_prime_post_caches' ) ) {
+			_prime_post_caches( $all_ids, false, true );
+		}
+		if ( function_exists( 'update_post_thumbnail_cache' ) ) {
+			$dummy_query                    = new stdClass();
+			$dummy_query->posts             = $all_ids;
+			$dummy_query->thumbnails_cached = false;
+			update_post_thumbnail_cache( $dummy_query );
+		}
+
+		$endpoint        = rest_url( 'dearcontentica/v1/click' );
+		$impression_attr = '';
+		if ( ! empty( $settings['track_impressions'] ) ) {
+			$impression_attr = ' data-impression-endpoint="' . esc_url( rest_url( 'dearcontentica/v1/impression' ) ) . '"';
+		}
+
+		$heading_id = 'dearc-comp-heading-' . $current_post_id . '-' . substr( md5( (string) wp_json_encode( $competitor_ids ) ), 0, 6 );
+
+		$output  = '<section class="dearc-related-container dearc-comparison-container" data-post-id="' . esc_attr( $current_post_id ) . '" data-endpoint="' . esc_url( $endpoint ) . '"' . $impression_attr . ' aria-label="' . esc_attr( $heading ) . '">';
+		$output .= '<h3 id="' . esc_attr( $heading_id ) . '" class="dearc-heading">' . esc_html( $heading ) . '</h3>';
+		$output .= '<div class="dearc-comparison-cards">';
+
+		foreach ( $competitor_ids as $comp_id ) {
+			$output .= '<div class="dearc-comparison-card">';
+
+			// Current item (Left).
+			$output .= self::render_comparison_side( $current_post_id, false, $meta_key, $show_date );
+
+			// VS Divider (Center).
+			$output .= '<div class="dearc-comparison-vs" aria-hidden="true"><span>' . esc_html__( 'vs', 'dearcontentica' ) . '</span></div>';
+
+			// Competitor item (Right, with click tracking data attribute).
+			$output .= self::render_comparison_side( $comp_id, true, $meta_key, $show_date );
+
+			$output .= '</div>';
+		}
+
+		$output .= '</div>';
+		$output .= '</section>';
+
+		return $output;
+	}
+
+	/**
+	 * Render one side of a comparison card.
+	 *
+	 * @param int    $post_id       Post ID.
+	 * @param bool   $track_related Whether to attach data-related-id.
+	 * @param string $meta_key      Optional custom field key for meta (e.g. price).
+	 * @param bool   $show_date     Whether to show publishing date if no meta key.
+	 * @return string Escaped HTML markup.
+	 */
+	public static function render_comparison_side( int $post_id, bool $track_related = false, string $meta_key = '', bool $show_date = false ): string {
+		$title     = get_the_title( $post_id );
+		$permalink = get_permalink( $post_id );
+
+		$track_attr = $track_related ? ' data-related-id="' . esc_attr( $post_id ) . '"' : '';
+
+		$output = '<a href="' . esc_url( $permalink ) . '" class="dearc-card-link dearc-comparison-side"' . $track_attr . '>';
+
+		// Thumbnail.
+		if ( has_post_thumbnail( $post_id ) ) {
+			$thumb   = get_the_post_thumbnail(
+				$post_id,
+				'medium',
+				array(
+					'class'   => 'dearc-comparison-thumb',
+					'alt'     => '',
+					'loading' => 'lazy',
+				)
+			);
+			$output .= '<span class="dearc-comparison-thumb-wrap">' . $thumb . '</span>';
+		}
+
+		// Title.
+		$output .= '<span class="dearc-comparison-title">' . esc_html( $title ) . '</span>';
+
+		// Meta line (price / custom field / date).
+		$meta_val = '';
+		if ( '' !== $meta_key ) {
+			$raw_meta = get_post_meta( $post_id, $meta_key, true );
+			if ( '' !== $raw_meta && is_scalar( $raw_meta ) ) {
+				$meta_val = (string) $raw_meta;
+			}
+		}
+
+		// If no specific meta key was found or provided, check common price keys or show date.
+		if ( '' === $meta_val && '' === $meta_key ) {
+			$woo_price = get_post_meta( $post_id, '_price', true );
+			if ( '' !== $woo_price && is_numeric( $woo_price ) && function_exists( 'wc_price' ) ) {
+				$meta_val = wp_strip_all_tags( wc_price( $woo_price ) );
+			} elseif ( '' !== $woo_price && is_scalar( $woo_price ) ) {
+				$meta_val = (string) $woo_price;
+			} elseif ( $show_date ) {
+				$meta_val = get_the_date( '', $post_id );
+			}
+		}
+
+		if ( '' !== $meta_val ) {
+			$output .= '<span class="dearc-comparison-meta">' . esc_html( $meta_val ) . '</span>';
+		}
+
+		$output .= '</a>';
 		return $output;
 	}
 }
