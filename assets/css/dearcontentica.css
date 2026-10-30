@@ -72,6 +72,7 @@
 
 .dearc-card-link:hover .dearc-card-title,
 .dearc-card-link:focus-visible .dearc-card-title {
+	color: #2271b1;
 	text-decoration: underline;
 }
 
@@ -114,6 +115,7 @@
 	line-height: 1.4;
 	font-family: inherit;
 	color: inherit;
+	transition: color 0.15s ease-in-out;
 }
 
 /* Recommendations Skeleton Placeholders (Zero CLS) */
@@ -306,9 +308,11 @@
 	-webkit-box-orient: vertical;
 	overflow: hidden;
 	margin-bottom: 0.35rem;
+	transition: color 0.15s ease-in-out;
 }
 
 .dearc-comparison-side:hover .dearc-comparison-title {
+	color: #2271b1;
 	text-decoration: underline;
 }
 
