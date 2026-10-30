@@ -182,7 +182,7 @@ function dearc_render_report_page(): void {
 		</h1>
 
 		<!-- Summary Metric Cards -->
-		<div style="display: flex; gap: 20px; margin: 20px 0 30px 0; max-width: 1000px; flex-wrap: wrap;">
+		<div style="display: flex; gap: 20px; margin: 20px 0 30px 0; flex-wrap: wrap;">
 			<div style="flex: 1; min-width: 200px; background: #fff; border: 1px solid #ccd0d4; padding: 18px 22px; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
 				<div style="font-size: 13px; color: #646970; text-transform: uppercase; font-weight: 600;"><?php echo esc_html__( 'Total Clicks', 'dearcontentica' ); ?></div>
 				<div style="font-size: 28px; font-weight: 700; color: #1d2327; margin-top: 6px;"><?php echo esc_html( number_format_i18n( $total_clicks ) ); ?></div>
@@ -228,7 +228,7 @@ function dearc_render_report_page(): void {
 			<div class="notice notice-info inline" style="margin: 15px 0;"><p><?php echo esc_html__( 'No click events recorded in the last 30 days yet.', 'dearcontentica' ); ?></p></div>
 		<?php else : ?>
 			<?php $has_top_pair_note = false; ?>
-			<table class="widefat striped" style="max-width: 1000px; margin-top: 10px;">
+			<table class="widefat striped" style="margin-top: 10px;">
 				<thead>
 					<tr>
 						<th style="width: 50px;"><?php echo esc_html__( 'Rank', 'dearcontentica' ); ?></th>
@@ -297,7 +297,7 @@ function dearc_render_report_page(): void {
 		<?php if ( empty( $weak_pairs ) ) : ?>
 			<div class="notice notice-info inline" style="margin: 15px 0;"><p><?php echo esc_html__( 'No unclicked suggestion impressions recorded in the last 30 days.', 'dearcontentica' ); ?></p></div>
 		<?php else : ?>
-			<table class="widefat striped" style="max-width: 1000px; margin-top: 10px;">
+			<table class="widefat striped" style="margin-top: 10px;">
 				<thead>
 					<tr>
 						<th style="width: 50px;"><?php echo esc_html__( 'Rank', 'dearcontentica' ); ?></th>
@@ -357,7 +357,7 @@ function dearc_render_report_page(): void {
 		<?php if ( empty( $unmatched_posts ) ) : ?>
 			<div class="notice notice-success inline" style="margin: 15px 0;"><p><?php echo esc_html__( 'Great news! All published posts are currently suggested by at least one other post.', 'dearcontentica' ); ?></p></div>
 		<?php else : ?>
-			<table class="widefat striped" style="max-width: 1000px; margin-top: 10px;">
+			<table class="widefat striped" style="margin-top: 10px;">
 				<thead>
 					<tr>
 						<th style="width: 80px;"><?php echo esc_html__( 'ID', 'dearcontentica' ); ?></th>
@@ -384,7 +384,7 @@ function dearc_render_report_page(): void {
 
 			<!-- Pagination -->
 			<?php if ( $total_pages > 1 ) : ?>
-				<div class="tablenav" style="max-width: 1000px; margin-top: 15px;">
+				<div class="tablenav" style="margin-top: 15px;">
 					<div class="tablenav-pages">
 						<?php
 						$pagination_args = array(
