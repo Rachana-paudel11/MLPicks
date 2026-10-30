@@ -1512,7 +1512,34 @@ class DearC_Display {
 				}
 			}
 
-			// Precomputed matches from DB.
+			// 2. Automated ML determination of top comparable competitors.
+			if ( count( $competitor_ids ) < $count && class_exists( 'DearC_ML' ) && method_exists( 'DearC_ML', 'get_comparison_candidates' ) ) {
+				$needed      = $count - count( $competitor_ids );
+				$exclude_all = array_unique( array_merge( array( $current_post_id ), $competitor_ids, $excluded_pids ) );
+				$ml_comps    = DearC_ML::get_comparison_candidates(
+					$current_post_id,
+					$needed,
+					array(
+						'exclude_ids'   => $exclude_all,
+						'excluded_cats' => $excluded_cats,
+						// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Shortcode attribute for comparison.
+						'meta_key'      => $meta_key,
+					)
+				);
+				if ( ! empty( $ml_comps ) ) {
+					foreach ( $ml_comps as $cand_id ) {
+						$cand_id = (int) $cand_id;
+						if ( ! in_array( $cand_id, $competitor_ids, true ) && dearc_is_suggestable_post( $cand_id ) && ! self::is_post_in_excluded_categories( $cand_id, $excluded_cats ) ) {
+							$competitor_ids[] = $cand_id;
+							if ( count( $competitor_ids ) >= $count ) {
+								break;
+							}
+						}
+					}
+				}
+			}
+
+			// Precomputed matches from DB (fallback).
 			if ( count( $competitor_ids ) < $count ) {
 				global $wpdb;
 				$table        = $wpdb->prefix . 'dearc_related';

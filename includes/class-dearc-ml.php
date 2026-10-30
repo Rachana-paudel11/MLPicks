@@ -30,6 +30,21 @@ class DearC_ML {
 	);
 
 	/**
+	 * Default initial comparison model weights.
+	 * w0: bias, w1: title blueprint symmetry, w2: mutual reciprocity, w3: content/heading parity, w4: leaf-taxonomy proximity, w5: meta equivalence.
+	 *
+	 * @var array<string, float>
+	 */
+	const DEFAULT_COMPARISON_WEIGHTS = array(
+		'w0' => -0.5,
+		'w1' => 2.5,
+		'w2' => 2.0,
+		'w3' => 1.5,
+		'w4' => 2.2,
+		'w5' => 1.0,
+	);
+
+	/**
 	 * Sigmoid activation function with numerical overflow clamping.
 	 *
 	 * @param float $z Linear combination input.
@@ -339,6 +354,56 @@ class DearC_ML {
 	}
 
 	/**
+	 * Retrieve saved comparison model weights or default fallbacks.
+	 *
+	 * @return array<string, float> Model weights.
+	 */
+	public static function get_comparison_model_weights(): array {
+		$saved = get_option( 'dearc_ml_comparison_model', null );
+		if ( is_array( $saved ) && isset( $saved['w0'], $saved['w1'], $saved['w2'], $saved['w3'], $saved['w4'], $saved['w5'] ) ) {
+			return array(
+				'w0' => (float) $saved['w0'],
+				'w1' => (float) $saved['w1'],
+				'w2' => (float) $saved['w2'],
+				'w3' => (float) $saved['w3'],
+				'w4' => (float) $saved['w4'],
+				'w5' => (float) $saved['w5'],
+			);
+		}
+		return self::DEFAULT_COMPARISON_WEIGHTS;
+	}
+
+	/**
+	 * Save comparison model weights and training metadata.
+	 *
+	 * @param array<string, float> $weights Weights array.
+	 * @param array<string, mixed> $meta    Training metadata.
+	 * @return bool True if saved.
+	 */
+	public static function save_comparison_model_weights( array $weights, array $meta = array() ): bool {
+		$sanitized = array(
+			'w0' => (float) ( $weights['w0'] ?? self::DEFAULT_COMPARISON_WEIGHTS['w0'] ),
+			'w1' => (float) ( $weights['w1'] ?? self::DEFAULT_COMPARISON_WEIGHTS['w1'] ),
+			'w2' => (float) ( $weights['w2'] ?? self::DEFAULT_COMPARISON_WEIGHTS['w2'] ),
+			'w3' => (float) ( $weights['w3'] ?? self::DEFAULT_COMPARISON_WEIGHTS['w3'] ),
+			'w4' => (float) ( $weights['w4'] ?? self::DEFAULT_COMPARISON_WEIGHTS['w4'] ),
+			'w5' => (float) ( $weights['w5'] ?? self::DEFAULT_COMPARISON_WEIGHTS['w5'] ),
+		);
+
+		update_option( 'dearc_ml_comparison_model', $sanitized, false );
+
+		$meta_data = array_merge(
+			array(
+				'updated_at' => current_time( 'mysql', true ),
+			),
+			$meta
+		);
+		update_option( 'dearc_ml_comparison_model_meta', $meta_data, false );
+
+		return true;
+	}
+
+	/**
 	 * Predict scoring probability using Logistic Regression.
 	 *
 	 * @param array<string, float>      $features Feature map (x1, x2, x3, x4, x5).
@@ -364,6 +429,35 @@ class DearC_ML {
 		$x5 = (float) ( $features['x5'] ?? 0.0 );
 
 		$z = $w0 + ( $w1 * $x1 ) + ( $w2 * $x2 ) + ( $w3 * $x3 ) + ( $w4 * $x4 ) + ( $w5 * $x5 );
+		return (float) round( self::sigmoid( $z ), 4 );
+	}
+
+	/**
+	 * Predict comparability scoring probability using Logistic Regression.
+	 *
+	 * @param array<string, float>      $features Feature map (c1, c2, c3, c4, c5).
+	 * @param array<string, float>|null $weights  Optional model weights.
+	 * @return float Predicted probability score in [0.0, 1.0].
+	 */
+	public static function predict_comparison_score( array $features, ?array $weights = null ): float {
+		if ( null === $weights ) {
+			$weights = self::get_comparison_model_weights();
+		}
+
+		$w0 = (float) ( $weights['w0'] ?? self::DEFAULT_COMPARISON_WEIGHTS['w0'] );
+		$w1 = (float) ( $weights['w1'] ?? self::DEFAULT_COMPARISON_WEIGHTS['w1'] );
+		$w2 = (float) ( $weights['w2'] ?? self::DEFAULT_COMPARISON_WEIGHTS['w2'] );
+		$w3 = (float) ( $weights['w3'] ?? self::DEFAULT_COMPARISON_WEIGHTS['w3'] );
+		$w4 = (float) ( $weights['w4'] ?? self::DEFAULT_COMPARISON_WEIGHTS['w4'] );
+		$w5 = (float) ( $weights['w5'] ?? self::DEFAULT_COMPARISON_WEIGHTS['w5'] );
+
+		$c1 = (float) ( $features['c1'] ?? 0.0 );
+		$c2 = (float) ( $features['c2'] ?? 0.0 );
+		$c3 = (float) ( $features['c3'] ?? 0.0 );
+		$c4 = (float) ( $features['c4'] ?? 0.0 );
+		$c5 = (float) ( $features['c5'] ?? 0.0 );
+
+		$z = $w0 + ( $w1 * $c1 ) + ( $w2 * $c2 ) + ( $w3 * $c3 ) + ( $w4 * $c4 ) + ( $w5 * $c5 );
 		return (float) round( self::sigmoid( $z ), 4 );
 	}
 
@@ -807,5 +901,348 @@ class DearC_ML {
 			'thumb_url' => $thumb_url,
 			'score'     => round( $score, 4 ),
 		);
+	}
+
+	/**
+	 * Determine leaf category IDs for a post (categories that have no child within the post's assigned categories).
+	 *
+	 * @param int $post_id Post ID.
+	 * @return int[] Array of leaf category IDs.
+	 */
+	public static function get_post_leaf_categories( int $post_id ): array {
+		$cats = wp_get_post_categories( $post_id );
+		if ( empty( $cats ) ) {
+			return array();
+		}
+		if ( 1 === count( $cats ) ) {
+			return array_map( 'intval', $cats );
+		}
+
+		$parent_ids = array();
+		foreach ( $cats as $cat_id ) {
+			$cat_obj = get_category( $cat_id );
+			if ( $cat_obj && $cat_obj->parent > 0 && in_array( (int) $cat_obj->parent, $cats, true ) ) {
+				$parent_ids[] = (int) $cat_obj->parent;
+			}
+		}
+
+		$leaf_ids = array_diff( $cats, array_unique( $parent_ids ) );
+		return array_values( array_map( 'intval', $leaf_ids ) );
+	}
+
+	/**
+	 * Extract comparison feature vector (c1, c2, c3, c4, c5 in [0.0, 1.0]) for a candidate competitor.
+	 *
+	 * Features include c1: Title Blueprint & Entity Symmetry, c2: Mutual Reciprocity, c3: Heading Parity, c4: Leaf Taxonomy, c5: Meta Equivalence.
+	 *
+	 * @param int    $source_id    Source post ID.
+	 * @param int    $candidate_id Candidate post ID.
+	 * @param string $meta_key     Optional custom meta key for spec comparison.
+	 * @return array{c1: float, c2: float, c3: float, c4: float, c5: float} Normalized features.
+	 */
+	public static function extract_comparison_features( int $source_id, int $candidate_id, string $meta_key = '' ): array {
+		$s_post = get_post( $source_id );
+		$c_post = get_post( $candidate_id );
+		if ( ! $s_post || ! $c_post ) {
+			return array(
+				'c1' => 0.0,
+				'c2' => 0.0,
+				'c3' => 0.0,
+				'c4' => 0.0,
+				'c5' => 0.0,
+			);
+		}
+
+		$stop_words = array(
+			'the',
+			'a',
+			'an',
+			'and',
+			'or',
+			'in',
+			'on',
+			'at',
+			'to',
+			'for',
+			'of',
+			'with',
+			'by',
+			'from',
+			'is',
+			'are',
+			'was',
+			'were',
+			'about',
+			'as',
+			'into',
+			'like',
+			'through',
+			'after',
+			'over',
+			'between',
+			'out',
+			'against',
+			'during',
+		);
+
+		// 1. Feature c1: Title Blueprint & Entity Symmetry.
+		$clean_s  = preg_replace( '/[^\p{L}\p{N}\s]/u', ' ', mb_strtolower( wp_strip_all_tags( (string) $s_post->post_title ), 'UTF-8' ) );
+		$clean_c  = preg_replace( '/[^\p{L}\p{N}\s]/u', ' ', mb_strtolower( wp_strip_all_tags( (string) $c_post->post_title ), 'UTF-8' ) );
+		$words_s  = array_values( array_filter( explode( ' ', (string) $clean_s ) ) );
+		$words_c  = array_values( array_filter( explode( ' ', (string) $clean_c ) ) );
+		$tokens_s = array_diff( $words_s, $stop_words );
+		$tokens_c = array_diff( $words_c, $stop_words );
+
+		$union         = count( array_unique( array_merge( $tokens_s, $tokens_c ) ) );
+		$inter         = count( array_intersect( $tokens_s, $tokens_c ) );
+		$token_jaccard = $union > 0 ? ( (float) $inter / (float) $union ) : 0.0;
+
+		$wc_s     = count( $words_s );
+		$wc_c     = count( $words_c );
+		$wc_ratio = ( $wc_s > 0 && $wc_c > 0 ) ? ( (float) min( $wc_s, $wc_c ) / (float) max( $wc_s, $wc_c ) ) : 0.0;
+
+		$has_guide_s   = preg_match( '/\b(how to|guide|tips|tutorial|why|top\s*\d+|best|roundup|ways\s*to)\b/i', $s_post->post_title );
+		$has_guide_c   = preg_match( '/\b(how to|guide|tips|tutorial|why|top\s*\d+|best|roundup|ways\s*to)\b/i', $c_post->post_title );
+		$guide_penalty = ( (bool) $has_guide_s !== (bool) $has_guide_c ) ? 0.35 : 1.0;
+
+		$has_num_s   = preg_match( '/\d+/', $s_post->post_title );
+		$has_num_c   = preg_match( '/\d+/', $c_post->post_title );
+		$model_bonus = ( (bool) $has_num_s && (bool) $has_num_c ) ? 0.2 : 0.0;
+
+		$c1 = ( ( 0.5 * $token_jaccard ) + ( 0.3 * $wc_ratio ) + ( 0.2 * $model_bonus ) ) * $guide_penalty;
+
+		// 2. Feature c2: Mutual Reciprocity Score (A <-> B).
+		global $wpdb;
+		$table_rel = $wpdb->prefix . 'dearc_related';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$score_ab = (float) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT score FROM {$table_rel} WHERE post_id = %d AND related_post_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$source_id,
+				$candidate_id
+			)
+		);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$score_ba = (float) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT score FROM {$table_rel} WHERE post_id = %d AND related_post_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$candidate_id,
+				$source_id
+			)
+		);
+
+		if ( $score_ab > 0.0 && $score_ba > 0.0 ) {
+			$c2 = (float) sqrt( min( 1.0, $score_ab ) * min( 1.0, $score_ba ) );
+		} elseif ( $score_ab > 0.0 ) {
+			$c2 = (float) ( 0.4 * min( 1.0, $score_ab ) );
+		} else {
+			$v_s = dearc_get_post_vector( $source_id );
+			$v_c = dearc_get_post_vector( $candidate_id );
+			$c2  = ( ! empty( $v_s ) && ! empty( $v_c ) ) ? (float) ( 0.5 * dearc_vector_cosine_similarity( $v_s, $v_c ) ) : 0.0;
+		}
+
+		// 3. Feature c3: Document & Heading Structure Parity.
+		$len_s   = max( 1, mb_strlen( wp_strip_all_tags( (string) $s_post->post_content ) ) );
+		$len_c   = max( 1, mb_strlen( wp_strip_all_tags( (string) $c_post->post_content ) ) );
+		$l_ratio = (float) min( $len_s, $len_c ) / (float) max( $len_s, $len_c );
+
+		preg_match_all( '/<h[23][^>]*>(.*?)<\/h[23]>/is', (string) $s_post->post_content, $m_s );
+		preg_match_all( '/<h[23][^>]*>(.*?)<\/h[23]>/is', (string) $c_post->post_content, $m_c );
+		$h_text_s = implode( ' ', ! empty( $m_s[1] ) && is_array( $m_s[1] ) ? $m_s[1] : array() );
+		$h_text_c = implode( ' ', ! empty( $m_c[1] ) && is_array( $m_c[1] ) ? $m_c[1] : array() );
+
+		if ( '' !== $h_text_s && '' !== $h_text_c ) {
+			$clean_hs   = preg_replace( '/[^\p{L}\p{N}\s]/u', ' ', mb_strtolower( wp_strip_all_tags( $h_text_s ), 'UTF-8' ) );
+			$clean_hc   = preg_replace( '/[^\p{L}\p{N}\s]/u', ' ', mb_strtolower( wp_strip_all_tags( $h_text_c ), 'UTF-8' ) );
+			$h_tokens_s = array_unique( array_diff( array_filter( explode( ' ', (string) $clean_hs ) ), $stop_words ) );
+			$h_tokens_c = array_unique( array_diff( array_filter( explode( ' ', (string) $clean_hc ) ), $stop_words ) );
+			$h_union    = count( array_unique( array_merge( $h_tokens_s, $h_tokens_c ) ) );
+			$h_inter    = count( array_intersect( $h_tokens_s, $h_tokens_c ) );
+			$h_sim      = $h_union > 0 ? ( (float) $h_inter / (float) $h_union ) : 0.5;
+		} elseif ( '' === $h_text_s && '' === $h_text_c ) {
+			$h_sim = 0.8;
+		} else {
+			$h_sim = 0.2;
+		}
+		$c3 = (float) ( ( 0.4 * $l_ratio ) + ( 0.6 * $h_sim ) );
+
+		// 4. Feature c4: Leaf-Level Taxonomy & Narrow Tag Proximity.
+		$leaf_s    = self::get_post_leaf_categories( $source_id );
+		$leaf_c    = self::get_post_leaf_categories( $candidate_id );
+		$leaf_diff = array_intersect( $leaf_s, $leaf_c );
+		if ( ! empty( $leaf_diff ) ) {
+			$cat_score = 1.0;
+		} else {
+			$cats_s    = wp_get_post_categories( $source_id );
+			$cats_c    = wp_get_post_categories( $candidate_id );
+			$cat_score = ! empty( array_intersect( $cats_s, $cats_c ) ) ? 0.35 : 0.0;
+		}
+
+		$tags_s    = wp_get_post_tags( $source_id, array( 'fields' => 'ids' ) );
+		$tags_c    = wp_get_post_tags( $candidate_id, array( 'fields' => 'ids' ) );
+		$tags_s    = ! is_wp_error( $tags_s ) && is_array( $tags_s ) ? $tags_s : array();
+		$tags_c    = ! is_wp_error( $tags_c ) && is_array( $tags_c ) ? $tags_c : array();
+		$tag_union = count( array_unique( array_merge( $tags_s, $tags_c ) ) );
+		$tag_inter = count( array_intersect( $tags_s, $tags_c ) );
+		$tag_score = $tag_union > 0 ? ( (float) $tag_inter / (float) $tag_union ) : 0.0;
+
+		$c4 = (float) ( ( 0.65 * $cat_score ) + ( 0.35 * $tag_score ) );
+
+		// 5. Feature c5: Metadata & Attribute Equivalence.
+		if ( '' !== $meta_key ) {
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Specific attribute lookup for 1-on-1 comparison.
+			$meta_s = get_post_meta( $source_id, $meta_key, true );
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Specific attribute lookup for 1-on-1 comparison.
+			$meta_c = get_post_meta( $candidate_id, $meta_key, true );
+			if ( '' !== $meta_s && '' !== $meta_c ) {
+				if ( is_numeric( $meta_s ) && is_numeric( $meta_c ) ) {
+					$v_s = (float) $meta_s;
+					$v_c = (float) $meta_c;
+					$max = max( abs( $v_s ), abs( $v_c ), 1.0 );
+					$c5  = (float) max( 0.0, 1.0 - ( abs( $v_s - $v_c ) / $max ) );
+				} else {
+					$c5 = ( mb_strtolower( trim( (string) $meta_s ) ) === mb_strtolower( trim( (string) $meta_c ) ) ) ? 1.0 : 0.6;
+				}
+			} else {
+				$c5 = 0.0;
+			}
+		} else {
+			$c5 = 0.0;
+			if ( has_post_thumbnail( $source_id ) && has_post_thumbnail( $candidate_id ) ) {
+				$c5 += 0.5;
+			}
+			if ( get_post_type( $source_id ) === get_post_type( $candidate_id ) ) {
+				$c5 += 0.5;
+			}
+		}
+
+		return array(
+			'c1' => round( min( 1.0, max( 0.0, $c1 ) ), 4 ),
+			'c2' => round( min( 1.0, max( 0.0, $c2 ) ), 4 ),
+			'c3' => round( min( 1.0, max( 0.0, $c3 ) ), 4 ),
+			'c4' => round( min( 1.0, max( 0.0, $c4 ) ), 4 ),
+			'c5' => round( min( 1.0, max( 0.0, $c5 ) ), 4 ),
+		);
+	}
+
+	/**
+	 * Retrieve top comparable competitor post IDs for a source post using ML scoring.
+	 *
+	 * @param int                  $source_id Source post ID.
+	 * @param int                  $count     Number of comparison candidates needed.
+	 * @param array<string, mixed> $args      Optional parameters (exclude_ids, excluded_cats, meta_key).
+	 * @return int[] Array of competitor post IDs ordered by comparability score descending.
+	 */
+	public static function get_comparison_candidates( int $source_id, int $count = 2, array $args = array() ): array {
+		$source_id = absint( $source_id );
+		if ( $source_id <= 0 || $count <= 0 ) {
+			return array();
+		}
+
+		$meta_key      = sanitize_key( (string) ( $args['meta_key'] ?? '' ) );
+		$exclude_ids   = ! empty( $args['exclude_ids'] ) && is_array( $args['exclude_ids'] ) ? array_map( 'intval', $args['exclude_ids'] ) : array();
+		$excluded_cats = ! empty( $args['excluded_cats'] ) && is_array( $args['excluded_cats'] ) ? array_map( 'intval', $args['excluded_cats'] ) : array();
+
+		$cache_salt    = (int) get_option( 'dearc_discovery_cache_salt', 1 );
+		$transient_key = 'dearc_cmp_' . $source_id . '_' . $count . '_' . md5( $meta_key . '_' . implode( ',', $exclude_ids ) . '_' . $cache_salt );
+
+		$cached = get_transient( $transient_key );
+		if ( is_array( $cached ) ) {
+			return $cached;
+		}
+
+		global $wpdb;
+		$table_rel   = $wpdb->prefix . 'dearc_related';
+		$exclude_all = array_unique( array_merge( array( $source_id ), $exclude_ids ) );
+
+		// 1. Gather candidate pool from precomputed related matches.
+		$candidates = array();
+		if ( ! empty( $exclude_all ) ) {
+			$placeholders = implode( ',', array_fill( 0, count( $exclude_all ), '%d' ) );
+			$params       = array_merge( array( $source_id ), $exclude_all, array( 25 ) );
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+			$sql = $wpdb->prepare(
+				"SELECT related_post_id FROM {$table_rel} 
+				WHERE post_id = %d AND related_post_id NOT IN ({$placeholders}) 
+				ORDER BY score DESC LIMIT %d",
+				...$params
+			);
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+			$rel_cands = $wpdb->get_col( $sql );
+			if ( ! empty( $rel_cands ) ) {
+				$candidates = array_merge( $candidates, array_map( 'intval', $rel_cands ) );
+			}
+		}
+
+		// 2. Also gather candidates sharing leaf categories.
+		$leaf_cats = self::get_post_leaf_categories( $source_id );
+		if ( ! empty( $leaf_cats ) ) {
+			$cat_placeholders = implode( ',', array_fill( 0, count( $leaf_cats ), '%d' ) );
+			$ex_placeholders  = implode( ',', array_fill( 0, count( $exclude_all ), '%d' ) );
+			$cat_params       = array_merge( $leaf_cats, $exclude_all, array( 20 ) );
+
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+			$cat_sql = $wpdb->prepare(
+				"SELECT DISTINCT p.ID FROM {$wpdb->posts} p 
+				INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID 
+				INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id 
+				WHERE tt.taxonomy = 'category' AND tt.term_id IN ({$cat_placeholders}) 
+				AND p.post_status = 'publish' AND p.post_password = '' 
+				AND p.ID NOT IN ({$ex_placeholders}) 
+				ORDER BY p.post_date DESC LIMIT %d",
+				...$cat_params
+			);
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+			$cat_cands = $wpdb->get_col( $cat_sql );
+			if ( ! empty( $cat_cands ) ) {
+				$candidates = array_merge( $candidates, array_map( 'intval', $cat_cands ) );
+			}
+		}
+
+		$candidates = array_values( array_unique( $candidates ) );
+		if ( empty( $candidates ) ) {
+			return array();
+		}
+
+		// 3. Filter candidates for suggestability and excluded categories.
+		$valid_cands = array();
+		foreach ( $candidates as $cid ) {
+			$cid = (int) $cid;
+			if ( in_array( $cid, $exclude_all, true ) ) {
+				continue;
+			}
+			if ( ! dearc_is_suggestable_post( $cid ) ) {
+				continue;
+			}
+			if ( ! empty( $excluded_cats ) && class_exists( 'DearC_Display' ) && DearC_Display::is_post_in_excluded_categories( $cid, $excluded_cats ) ) {
+				continue;
+			}
+			$valid_cands[] = $cid;
+		}
+
+		if ( empty( $valid_cands ) ) {
+			return array();
+		}
+
+		// 4. Score each candidate using Logistic Regression on comparison features.
+		$scored = array();
+		foreach ( $valid_cands as $cand_id ) {
+			$features           = self::extract_comparison_features( $source_id, $cand_id, $meta_key );
+			$score              = self::predict_comparison_score( $features );
+			$scored[ $cand_id ] = $score;
+		}
+
+		// Sort descending by score.
+		arsort( $scored, SORT_NUMERIC );
+		$top_ids = array_slice( array_keys( $scored ), 0, $count );
+
+		// Cache for 12 hours.
+		set_transient( $transient_key, $top_ids, 12 * HOUR_IN_SECONDS );
+
+		return $top_ids;
 	}
 }
