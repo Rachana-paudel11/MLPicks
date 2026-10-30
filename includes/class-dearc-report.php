@@ -176,6 +176,76 @@ function dearc_render_report_page(): void {
 	$total_pages     = (int) ceil( $total_unmatched / $per_page );
 	?>
 	<div class="wrap">
+		<style>
+			.dearc-tooltip-wrap {
+				position: relative;
+				display: inline-flex;
+				align-items: center;
+				cursor: help;
+				vertical-align: middle;
+			}
+			.dearc-tooltip-wrap .dashicons {
+				color: #8c8f94;
+				font-size: 16px;
+				width: 16px;
+				height: 16px;
+				line-height: 1;
+				margin-left: 5px;
+				transition: color 0.15s ease;
+			}
+			.dearc-tooltip-wrap:hover .dashicons,
+			.dearc-tooltip-wrap:focus .dashicons {
+				color: #2271b1;
+			}
+			.dearc-tooltip-wrap .dearc-tooltip-text {
+				visibility: hidden;
+				opacity: 0;
+				position: absolute;
+				z-index: 99999;
+				bottom: calc(100% + 8px);
+				left: 50%;
+				transform: translateX(-50%);
+				width: 250px;
+				background-color: #1d2327;
+				color: #fff;
+				text-align: left;
+				border-radius: 4px;
+				padding: 8px 12px;
+				font-size: 12px;
+				line-height: 1.4;
+				box-shadow: 0 3px 10px rgba(0,0,0,0.25);
+				transition: opacity 0.15s ease, visibility 0.15s ease;
+				pointer-events: none;
+				white-space: normal;
+				font-weight: normal;
+				text-transform: none;
+			}
+			.dearc-tooltip-wrap.dearc-tooltip-right .dearc-tooltip-text {
+				left: auto;
+				right: 0;
+				transform: none;
+			}
+			.dearc-tooltip-wrap.dearc-tooltip-right .dearc-tooltip-text::after {
+				left: auto;
+				right: 10px;
+				margin-left: 0;
+			}
+			.dearc-tooltip-wrap .dearc-tooltip-text::after {
+				content: '';
+				position: absolute;
+				top: 100%;
+				left: 50%;
+				margin-left: -5px;
+				border-width: 5px;
+				border-style: solid;
+				border-color: #1d2327 transparent transparent transparent;
+			}
+			.dearc-tooltip-wrap:hover .dearc-tooltip-text,
+			.dearc-tooltip-wrap:focus-within .dearc-tooltip-text {
+				visibility: visible;
+				opacity: 1;
+			}
+		</style>
 		<h1>
 			<?php echo esc_html__( 'DearContentica Click & Suggestion Report', 'dearcontentica' ); ?>
 			<a href="<?php echo esc_url( admin_url( 'admin.php?page=dearcontentica' ) ); ?>" class="page-title-action"><?php echo esc_html__( 'Settings', 'dearcontentica' ); ?></a>
@@ -184,7 +254,16 @@ function dearc_render_report_page(): void {
 		<!-- Summary Metric Cards -->
 		<div style="display: flex; gap: 20px; margin: 20px 0 30px 0; flex-wrap: wrap;">
 			<div style="flex: 1; min-width: 200px; background: #fff; border: 1px solid #ccd0d4; padding: 18px 22px; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
-				<div style="font-size: 13px; color: #646970; text-transform: uppercase; font-weight: 600;"><?php echo esc_html__( 'Total Clicks', 'dearcontentica' ); ?></div>
+				<div style="font-size: 13px; color: #646970; text-transform: uppercase; font-weight: 600; display: flex; align-items: center; justify-content: space-between;">
+					<span><?php echo esc_html__( 'Total Clicks', 'dearcontentica' ); ?></span>
+					<span class="dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Total clicks explanation', 'dearcontentica' ); ?>">
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong><?php echo esc_html__( 'Total Clicks', 'dearcontentica' ); ?></strong><br>
+							<?php echo esc_html__( 'Total number of times visitors clicked recommendation cards across your entire site. The subtext shows clicks from the last 30 days.', 'dearcontentica' ); ?>
+						</span>
+					</span>
+				</div>
 				<div style="font-size: 28px; font-weight: 700; color: #1d2327; margin-top: 6px;"><?php echo esc_html( number_format_i18n( $total_clicks ) ); ?></div>
 				<div style="font-size: 12px; color: #646970; margin-top: 4px;">
 					<?php
@@ -194,7 +273,16 @@ function dearc_render_report_page(): void {
 				</div>
 			</div>
 			<div style="flex: 1; min-width: 200px; background: #fff; border: 1px solid #ccd0d4; padding: 18px 22px; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
-				<div style="font-size: 13px; color: #646970; text-transform: uppercase; font-weight: 600;"><?php echo esc_html__( 'Total Impressions', 'dearcontentica' ); ?></div>
+				<div style="font-size: 13px; color: #646970; text-transform: uppercase; font-weight: 600; display: flex; align-items: center; justify-content: space-between;">
+					<span><?php echo esc_html__( 'Total Impressions', 'dearcontentica' ); ?></span>
+					<span class="dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Total impressions explanation', 'dearcontentica' ); ?>">
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong><?php echo esc_html__( 'Total Impressions', 'dearcontentica' ); ?></strong><br>
+							<?php echo esc_html__( 'Total times recommendation cards were loaded and viewed by visitors. The subtext shows impressions from the last 30 days.', 'dearcontentica' ); ?>
+						</span>
+					</span>
+				</div>
 				<div style="font-size: 28px; font-weight: 700; color: #2271b1; margin-top: 6px;"><?php echo esc_html( number_format_i18n( $total_impressions ) ); ?></div>
 				<div style="font-size: 12px; color: #646970; margin-top: 4px;">
 					<?php
@@ -204,7 +292,16 @@ function dearc_render_report_page(): void {
 				</div>
 			</div>
 			<div style="flex: 1; min-width: 200px; background: #fff; border: 1px solid #ccd0d4; padding: 18px 22px; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
-				<div style="font-size: 13px; color: #646970; text-transform: uppercase; font-weight: 600;"><?php echo esc_html__( 'Average CTR (30 Days)', 'dearcontentica' ); ?></div>
+				<div style="font-size: 13px; color: #646970; text-transform: uppercase; font-weight: 600; display: flex; align-items: center; justify-content: space-between;">
+					<span><?php echo esc_html__( 'Average CTR (30 Days)', 'dearcontentica' ); ?></span>
+					<span class="dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Average CTR explanation', 'dearcontentica' ); ?>">
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong><?php echo esc_html__( 'Click-Through Rate (CTR)', 'dearcontentica' ); ?></strong><br>
+							<?php echo esc_html__( 'Calculated as (Clicks ÷ Impressions) over the last 30 days. Higher CTR indicates strong reader interest. Healthy benchmarks range from 2% to 6%.', 'dearcontentica' ); ?>
+						</span>
+					</span>
+				</div>
 				<div style="font-size: 28px; font-weight: 700; color: #007017; margin-top: 6px;">
 					<?php
 					$avg_ctr = dearc_format_ctr( $clicks_30d, $impressions_30d );
@@ -214,14 +311,32 @@ function dearc_render_report_page(): void {
 				<div style="font-size: 12px; color: #646970; margin-top: 4px;"><?php echo esc_html__( 'Across all suggestions', 'dearcontentica' ); ?></div>
 			</div>
 			<div style="flex: 1; min-width: 200px; background: #fff; border: 1px solid #ccd0d4; padding: 18px 22px; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
-				<div style="font-size: 13px; color: #646970; text-transform: uppercase; font-weight: 600;"><?php echo esc_html__( 'Never-Suggested Posts', 'dearcontentica' ); ?></div>
+				<div style="font-size: 13px; color: #646970; text-transform: uppercase; font-weight: 600; display: flex; align-items: center; justify-content: space-between;">
+					<span><?php echo esc_html__( 'Never-Suggested Posts', 'dearcontentica' ); ?></span>
+					<span class="dearc-tooltip-wrap dearc-tooltip-right" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Never-suggested posts explanation', 'dearcontentica' ); ?>">
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="dearc-tooltip-text" role="tooltip">
+							<strong><?php echo esc_html__( 'Never-Suggested Posts', 'dearcontentica' ); ?></strong><br>
+							<?php echo esc_html__( 'Published posts that have never been matched as a suggestion for any other post. Adding shared categories or tags helps them get recommended.', 'dearcontentica' ); ?>
+						</span>
+					</span>
+				</div>
 				<div style="font-size: 28px; font-weight: 700; color: #d63638; margin-top: 6px;"><?php echo esc_html( number_format_i18n( $total_unmatched ) ); ?></div>
 				<div style="font-size: 12px; color: #646970; margin-top: 4px;"><?php echo esc_html__( 'Published but not matched', 'dearcontentica' ); ?></div>
 			</div>
 		</div>
 
 		<!-- Section 1: Top 20 Clicked Pairs (Last 30 Days) -->
-		<h2><?php echo esc_html__( 'Top 20 Most Clicked Suggestions (Last 30 Days)', 'dearcontentica' ); ?></h2>
+		<h2>
+			<?php echo esc_html__( 'Top 20 Most Clicked Suggestions (Last 30 Days)', 'dearcontentica' ); ?>
+			<span class="dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Top clicked suggestions explanation', 'dearcontentica' ); ?>">
+				<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+				<span class="dearc-tooltip-text" role="tooltip">
+					<strong><?php echo esc_html__( 'High-Performing Links', 'dearcontentica' ); ?></strong><br>
+					<?php echo esc_html__( 'The most effective suggestion pairs driving readers to stay longer and explore more content on your site.', 'dearcontentica' ); ?>
+				</span>
+			</span>
+		</h2>
 		<p class="description"><?php echo esc_html__( 'Highest performing suggestion relationships across your site over the past 30 days.', 'dearcontentica' ); ?></p>
 
 		<?php if ( empty( $top_pairs ) ) : ?>
@@ -232,11 +347,56 @@ function dearc_render_report_page(): void {
 				<thead>
 					<tr>
 						<th style="width: 50px;"><?php echo esc_html__( 'Rank', 'dearcontentica' ); ?></th>
-						<th><?php echo esc_html__( 'Source Post', 'dearcontentica' ); ?></th>
-						<th><?php echo esc_html__( 'Suggested Post (Clicked)', 'dearcontentica' ); ?></th>
-						<th style="width: 120px; text-align: right;"><?php echo esc_html__( 'Impressions', 'dearcontentica' ); ?></th>
-						<th style="width: 100px; text-align: right;"><?php echo esc_html__( 'Clicks', 'dearcontentica' ); ?></th>
-						<th style="width: 100px; text-align: right;"><?php echo esc_html__( 'CTR', 'dearcontentica' ); ?></th>
+						<th>
+							<?php echo esc_html__( 'Source Post', 'dearcontentica' ); ?>
+							<span class="dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Source post explanation', 'dearcontentica' ); ?>">
+								<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+								<span class="dearc-tooltip-text" role="tooltip">
+									<strong><?php echo esc_html__( 'Source Post', 'dearcontentica' ); ?></strong><br>
+									<?php echo esc_html__( 'The article the reader was viewing when the recommendation was shown.', 'dearcontentica' ); ?>
+								</span>
+							</span>
+						</th>
+						<th>
+							<?php echo esc_html__( 'Suggested Post (Clicked)', 'dearcontentica' ); ?>
+							<span class="dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Suggested post explanation', 'dearcontentica' ); ?>">
+								<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+								<span class="dearc-tooltip-text" role="tooltip">
+									<strong><?php echo esc_html__( 'Suggested Post (Clicked)', 'dearcontentica' ); ?></strong><br>
+									<?php echo esc_html__( 'The recommended related post that the reader found interesting and clicked on.', 'dearcontentica' ); ?>
+								</span>
+							</span>
+						</th>
+						<th style="width: 130px; text-align: right;">
+							<?php echo esc_html__( 'Impressions', 'dearcontentica' ); ?>
+							<span class="dearc-tooltip-wrap dearc-tooltip-right" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Impressions explanation', 'dearcontentica' ); ?>">
+								<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+								<span class="dearc-tooltip-text" role="tooltip">
+									<strong><?php echo esc_html__( 'Impressions', 'dearcontentica' ); ?></strong><br>
+									<?php echo esc_html__( 'Number of times this specific suggestion pair was loaded and displayed in the last 30 days.', 'dearcontentica' ); ?>
+								</span>
+							</span>
+						</th>
+						<th style="width: 110px; text-align: right;">
+							<?php echo esc_html__( 'Clicks', 'dearcontentica' ); ?>
+							<span class="dearc-tooltip-wrap dearc-tooltip-right" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Clicks explanation', 'dearcontentica' ); ?>">
+								<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+								<span class="dearc-tooltip-text" role="tooltip">
+									<strong><?php echo esc_html__( 'Clicks', 'dearcontentica' ); ?></strong><br>
+									<?php echo esc_html__( 'Number of times readers clicked this specific suggestion pair in the last 30 days.', 'dearcontentica' ); ?>
+								</span>
+							</span>
+						</th>
+						<th style="width: 110px; text-align: right;">
+							<?php echo esc_html__( 'CTR', 'dearcontentica' ); ?>
+							<span class="dearc-tooltip-wrap dearc-tooltip-right" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Click-through rate explanation', 'dearcontentica' ); ?>">
+								<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+								<span class="dearc-tooltip-text" role="tooltip">
+									<strong><?php echo esc_html__( 'Click-Through Rate (CTR)', 'dearcontentica' ); ?></strong><br>
+									<?php echo esc_html__( 'Percentage of views that generated a click (Clicks ÷ Impressions). Asterisk (*) indicates an estimated cap due to ad-blockers or browser caching.', 'dearcontentica' ); ?>
+								</span>
+							</span>
+						</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -291,7 +451,16 @@ function dearc_render_report_page(): void {
 		<hr style="margin: 40px 0 30px 0;" />
 
 		<!-- Section 2: Most Shown, Never Clicked (Weak Suggestions) -->
-		<h2><?php echo esc_html__( 'Most Shown, Never Clicked (Last 30 Days)', 'dearcontentica' ); ?></h2>
+		<h2>
+			<?php echo esc_html__( 'Most Shown, Never Clicked (Last 30 Days)', 'dearcontentica' ); ?>
+			<span class="dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Weak suggestions explanation', 'dearcontentica' ); ?>">
+				<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+				<span class="dearc-tooltip-text" role="tooltip">
+					<strong><?php echo esc_html__( 'Weak Suggestions', 'dearcontentica' ); ?></strong><br>
+					<?php echo esc_html__( 'These recommendations are shown frequently but have 0 clicks. This can indicate that the two topics are not naturally related, or the suggestion headline is unappealing.', 'dearcontentica' ); ?>
+				</span>
+			</span>
+		</h2>
 		<p class="description"><?php echo esc_html__( 'Top 10 suggestions with high impressions but zero clicks over the last 30 days. These may represent weak recommendation matches.', 'dearcontentica' ); ?></p>
 
 		<?php if ( empty( $weak_pairs ) ) : ?>
@@ -301,11 +470,56 @@ function dearc_render_report_page(): void {
 				<thead>
 					<tr>
 						<th style="width: 50px;"><?php echo esc_html__( 'Rank', 'dearcontentica' ); ?></th>
-						<th><?php echo esc_html__( 'Source Post', 'dearcontentica' ); ?></th>
-						<th><?php echo esc_html__( 'Suggested Post (Never Clicked)', 'dearcontentica' ); ?></th>
-						<th style="width: 120px; text-align: right;"><?php echo esc_html__( 'Impressions', 'dearcontentica' ); ?></th>
-						<th style="width: 100px; text-align: right;"><?php echo esc_html__( 'Clicks', 'dearcontentica' ); ?></th>
-						<th style="width: 100px; text-align: right;"><?php echo esc_html__( 'CTR', 'dearcontentica' ); ?></th>
+						<th>
+							<?php echo esc_html__( 'Source Post', 'dearcontentica' ); ?>
+							<span class="dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Source post explanation', 'dearcontentica' ); ?>">
+								<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+								<span class="dearc-tooltip-text" role="tooltip">
+									<strong><?php echo esc_html__( 'Source Post', 'dearcontentica' ); ?></strong><br>
+									<?php echo esc_html__( 'The article the reader was viewing when this suggestion was displayed.', 'dearcontentica' ); ?>
+								</span>
+							</span>
+						</th>
+						<th>
+							<?php echo esc_html__( 'Suggested Post (Never Clicked)', 'dearcontentica' ); ?>
+							<span class="dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Suggested post explanation', 'dearcontentica' ); ?>">
+								<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+								<span class="dearc-tooltip-text" role="tooltip">
+									<strong><?php echo esc_html__( 'Unclicked Suggestion', 'dearcontentica' ); ?></strong><br>
+									<?php echo esc_html__( 'The recommended article that readers ignored despite repeated impressions.', 'dearcontentica' ); ?>
+								</span>
+							</span>
+						</th>
+						<th style="width: 130px; text-align: right;">
+							<?php echo esc_html__( 'Impressions', 'dearcontentica' ); ?>
+							<span class="dearc-tooltip-wrap dearc-tooltip-right" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Impressions explanation', 'dearcontentica' ); ?>">
+								<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+								<span class="dearc-tooltip-text" role="tooltip">
+									<strong><?php echo esc_html__( 'Impressions', 'dearcontentica' ); ?></strong><br>
+									<?php echo esc_html__( 'Number of times this unclicked suggestion was shown in the last 30 days.', 'dearcontentica' ); ?>
+								</span>
+							</span>
+						</th>
+						<th style="width: 110px; text-align: right;">
+							<?php echo esc_html__( 'Clicks', 'dearcontentica' ); ?>
+							<span class="dearc-tooltip-wrap dearc-tooltip-right" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Clicks explanation', 'dearcontentica' ); ?>">
+								<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+								<span class="dearc-tooltip-text" role="tooltip">
+									<strong><?php echo esc_html__( 'Clicks', 'dearcontentica' ); ?></strong><br>
+									<?php echo esc_html__( 'Zero clicks recorded across all impressions in the last 30 days.', 'dearcontentica' ); ?>
+								</span>
+							</span>
+						</th>
+						<th style="width: 110px; text-align: right;">
+							<?php echo esc_html__( 'CTR', 'dearcontentica' ); ?>
+							<span class="dearc-tooltip-wrap dearc-tooltip-right" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Click-through rate explanation', 'dearcontentica' ); ?>">
+								<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+								<span class="dearc-tooltip-text" role="tooltip">
+									<strong><?php echo esc_html__( 'CTR', 'dearcontentica' ); ?></strong><br>
+									<?php echo esc_html__( '0.0% conversion rate indicates weak contextual relevance or unengaging titles.', 'dearcontentica' ); ?>
+								</span>
+							</span>
+						</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -351,7 +565,16 @@ function dearc_render_report_page(): void {
 		<hr style="margin: 40px 0 30px 0;" />
 
 		<!-- Section 3: Published Posts Never Suggested -->
-		<h2><?php echo esc_html__( 'Published Posts Never Suggested', 'dearcontentica' ); ?></h2>
+		<h2>
+			<?php echo esc_html__( 'Published Posts Never Suggested', 'dearcontentica' ); ?>
+			<span class="dearc-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Orphan posts explanation', 'dearcontentica' ); ?>">
+				<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+				<span class="dearc-tooltip-text" role="tooltip">
+					<strong><?php echo esc_html__( 'Orphan Posts', 'dearcontentica' ); ?></strong><br>
+					<?php echo esc_html__( 'These published posts receive no internal recommendation traffic because no other posts suggest them. Adding relevant tags or categories will connect them to the recommendation network.', 'dearcontentica' ); ?>
+				</span>
+			</span>
+		</h2>
 		<p class="description"><?php echo esc_html__( 'Published posts in enabled post types that have not been matched as a suggestion for any other content.', 'dearcontentica' ); ?></p>
 
 		<?php if ( empty( $unmatched_posts ) ) : ?>
