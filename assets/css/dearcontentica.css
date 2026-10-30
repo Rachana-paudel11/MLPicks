@@ -156,7 +156,6 @@
 
 /* Imageless Editorial Teaser Cards (Option 1) */
 .dearc-card-no-thumb .dearc-card-link {
-	border-top: 3px solid #2271b1;
 	justify-content: flex-start;
 }
 
