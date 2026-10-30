@@ -894,11 +894,19 @@ class DearC_ML {
 			}
 		}
 
+		$excerpt     = '';
+		$raw_content = get_post_field( 'post_content', $post_id );
+		$clean_text  = wp_strip_all_tags( strip_shortcodes( (string) $raw_content ) );
+		if ( '' !== $clean_text ) {
+			$excerpt = wp_trim_words( $clean_text, 14, '...' );
+		}
+
 		return array(
 			'id'        => $post_id,
 			'title'     => $title,
 			'url'       => $permalink,
 			'thumb_url' => $thumb_url,
+			'excerpt'   => $excerpt,
 			'score'     => round( $score, 4 ),
 		);
 	}

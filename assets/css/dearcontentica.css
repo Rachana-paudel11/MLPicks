@@ -140,17 +140,53 @@
 	50% { opacity: 0.25; }
 }
 
-/* Card Body (holds Title and optional Date) */
+/* Card Body (holds Title, optional Excerpt, and optional Date) */
 .dearc-card-body {
 	display: flex;
 	flex-direction: column;
 	gap: 0.25rem;
+	flex: 1;
 }
 
 .dearc-card-date {
 	font-size: 0.8rem;
 	color: color-mix(in srgb, currentColor 60%, transparent);
 	line-height: 1.3;
+}
+
+/* Imageless Editorial Teaser Cards (Option 1) */
+.dearc-card-no-thumb .dearc-card-link {
+	border-top: 3px solid #2271b1;
+	justify-content: flex-start;
+}
+
+.dearc-card-no-thumb .dearc-card-title {
+	font-size: 0.95rem;
+	font-weight: 700;
+	line-height: 1.35;
+	margin-bottom: 0.35rem;
+}
+
+.dearc-card-excerpt {
+	display: -webkit-box;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+	font-size: 0.8125rem;
+	line-height: 1.45;
+	color: color-mix(in srgb, currentColor 65%, transparent);
+	margin-top: 0.25rem;
+	margin-bottom: 0.5rem;
+}
+
+.dearc-card-no-thumb .dearc-card-date {
+	margin-top: auto;
+	padding-top: 0.35rem;
+}
+
+/* In compact horizontal list layout, hide excerpt to keep rows sleek */
+.dearc-list .dearc-card-excerpt {
+	display: none;
 }
 
 /* Horizontal List Layout (News feed style) */

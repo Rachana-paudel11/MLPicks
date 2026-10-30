@@ -559,6 +559,30 @@ class DearC_Display {
 			$classes[] = sanitize_html_class( $options['extra_card_class'] );
 		}
 
+		$thumb_html = '';
+		$thumb      = self::get_post_card_thumbnail( $post_id, 'dearc-thumb', 'medium' );
+		if ( '' !== $thumb ) {
+			$classes[]  = 'dearc-card-has-thumb';
+			$thumb_html = '<span class="dearc-thumb-wrap">' . $thumb . '</span>';
+		} else {
+			$classes[] = 'dearc-card-no-thumb';
+		}
+
+		$excerpt_html = '';
+		if ( '' === $thumb ) {
+			$raw_content = get_post_field( 'post_content', $post_id );
+			$clean_text  = wp_strip_all_tags( strip_shortcodes( (string) $raw_content ) );
+			$excerpt     = wp_trim_words( $clean_text, 14, '...' );
+			if ( '' !== $excerpt ) {
+				$excerpt_html = '<span class="dearc-card-excerpt">' . esc_html( $excerpt ) . '</span>';
+			}
+		}
+
+		$date_html = '';
+		if ( ! empty( $options['show_date'] ) ) {
+			$date_html = '<span class="dearc-card-date">- ' . esc_html( get_the_date( '', $post_id ) ) . '</span>';
+		}
+
 		$li_attrs = 'class="' . esc_attr( implode( ' ', $classes ) ) . '"';
 		$a_attrs  = 'class="dearc-card-link"';
 
@@ -569,26 +593,16 @@ class DearC_Display {
 
 		$output  = '<li ' . $li_attrs . '>';
 		$output .= '<a href="' . esc_url( $permalink ) . '" ' . $a_attrs . '>';
-
-		$thumb_html = '';
-		$thumb      = self::get_post_card_thumbnail( $post_id, 'dearc-thumb', 'medium' );
-		if ( '' !== $thumb ) {
-			$thumb_html = '<span class="dearc-thumb-wrap">' . $thumb . '</span>';
-		}
-
-		$date_html = '';
-		if ( ! empty( $options['show_date'] ) ) {
-			$date_html = '<span class="dearc-card-date">- ' . esc_html( get_the_date( '', $post_id ) ) . '</span>';
-		}
-
 		$output .= $thumb_html;
 		$output .= '<span class="dearc-card-body">';
 		$output .= '<span class="dearc-card-title">' . esc_html( $title ) . '</span>';
+		if ( '' !== $excerpt_html ) {
+			$output .= $excerpt_html;
+		}
 		if ( '' !== $date_html ) {
 			$output .= $date_html;
 		}
 		$output .= '</span>';
-
 		$output .= '</a>';
 		$output .= '</li>';
 

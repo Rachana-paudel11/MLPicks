@@ -111,13 +111,19 @@
 
 					var html = '';
 					for (var i = 0; i < data.items.length; i++) {
-						var item = data.items[i];
-						html    += '<li class="dearc-card dearc-card-personalized" data-discovery-type="personalized">';
-						html    += '<a href="' + encodeURI( item.url ) + '" class="dearc-card-link">';
+						var item      = data.items[i];
+						var cardClass = item.thumb_url ? 'dearc-card-has-thumb' : 'dearc-card-no-thumb';
+						html         += '<li class="dearc-card dearc-card-personalized ' + cardClass + '" data-discovery-type="personalized">';
+						html         += '<a href="' + encodeURI( item.url ) + '" class="dearc-card-link">';
 						if (item.thumb_url) {
 							html += '<span class="dearc-thumb-wrap"><img src="' + encodeURI( item.thumb_url ) + '" class="dearc-thumb wp-post-image" alt="" loading="lazy" /></span>';
 						}
+						html += '<span class="dearc-card-body">';
 						html += '<span class="dearc-card-title">' + escapeHtml( item.title ) + '</span>';
+						if (item.excerpt && !item.thumb_url) {
+							html += '<span class="dearc-card-excerpt">' + escapeHtml( item.excerpt ) + '</span>';
+						}
+						html += '</span>';
 						html += '</a></li>';
 					}
 					grid.innerHTML = html;
