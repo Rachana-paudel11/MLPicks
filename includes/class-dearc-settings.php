@@ -806,6 +806,7 @@ function dearc_render_settings_page(): void {
 		.dearc-sc-card {
 			background: #ffffff;
 			border: 1px solid #c3c4c7;
+			border-left: 4px solid #2271b1;
 			border-radius: 6px;
 			padding: 22px 26px;
 			margin-bottom: 20px;
@@ -816,6 +817,8 @@ function dearc_render_settings_page(): void {
 		}
 		.dearc-sc-card:hover {
 			box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+			border-color: #8c8f94;
+			border-left-color: #135e96;
 		}
 		.dearc-sc-card:last-child {
 			margin-bottom: 0;
@@ -830,8 +833,8 @@ function dearc_render_settings_page(): void {
 		}
 		.dearc-sc-title {
 			margin: 0;
-			font-size: 16.5px;
-			font-weight: 700;
+			font-size: 16px;
+			font-weight: 600;
 			color: #1d2327;
 			line-height: 1.3;
 		}
@@ -839,11 +842,13 @@ function dearc_render_settings_page(): void {
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 4px 12px;
-			border-radius: 14px;
-			border: 1px solid;
-			font-size: 13px;
-			font-weight: 600;
+			padding: 4px 10px;
+			border-radius: 4px;
+			border: 1px solid #dcdcde;
+			background: #f0f0f1;
+			color: #50575e;
+			font-size: 12.5px;
+			font-weight: 500;
 			cursor: help;
 		}
 		.dearc-sc-pill .dashicons {
@@ -851,6 +856,7 @@ function dearc_render_settings_page(): void {
 			width: 15px;
 			height: 15px;
 			line-height: 1;
+			color: #646970;
 		}
 		.dearc-sc-snippets {
 			display: flex;
@@ -1022,7 +1028,11 @@ function dearc_render_settings_page(): void {
 
 			<div class="dearc-tabs-header-row">
 				<nav class="nav-tab-wrapper dearc-tab-nav" aria-label="<?php esc_attr_e( 'Settings Tabs', 'dearcontentica' ); ?>">
-					<a href="#display" class="nav-tab nav-tab-active" data-tab="dearc-tab-display">
+					<a href="#shortcodes" class="nav-tab nav-tab-active" data-tab="dearc-tab-shortcodes">
+						<span class="dashicons dashicons-shortcode"></span>
+						<?php echo esc_html__( 'Shortcodes Guide', 'dearcontentica' ); ?>
+					</a>
+					<a href="#display" class="nav-tab" data-tab="dearc-tab-display">
 						<span class="dashicons dashicons-admin-appearance"></span>
 						<?php echo esc_html__( 'Display & Placement', 'dearcontentica' ); ?>
 					</a>
@@ -1030,15 +1040,19 @@ function dearc_render_settings_page(): void {
 						<span class="dashicons dashicons-shield"></span>
 						<?php echo esc_html__( 'Exclusions & Privacy', 'dearcontentica' ); ?>
 					</a>
-					<a href="#shortcodes" class="nav-tab" data-tab="dearc-tab-shortcodes">
-						<span class="dashicons dashicons-shortcode"></span>
-						<?php echo esc_html__( 'Shortcodes Guide', 'dearcontentica' ); ?>
-					</a>
 				</nav>
 			</div>
 
-			<!-- Tab 1: Display & Placement -->
-			<div id="dearc-tab-display" class="dearc-tab-panel is-active">
+			<!-- Tab 1: Shortcodes Guide -->
+			<div id="dearc-tab-shortcodes" class="dearc-tab-panel is-active">
+				<p class="dearc-tab-intro">
+					<?php echo esc_html__( 'Use these shortcodes to manually place recommendations anywhere inside post content, page templates, or widget blocks.', 'dearcontentica' ); ?>
+				</p>
+				<?php dearc_render_shortcode_field(); ?>
+			</div>
+
+			<!-- Tab 2: Display & Placement -->
+			<div id="dearc-tab-display" class="dearc-tab-panel" style="display: none;">
 				<p class="dearc-tab-intro">
 					<?php echo esc_html__( 'Configure the recommendation box appearance, suggestion limits, fallback behavior, and eligible post types.', 'dearcontentica' ); ?>
 				</p>
@@ -1046,7 +1060,7 @@ function dearc_render_settings_page(): void {
 				<?php do_settings_sections( 'dearcontentica' ); ?>
 			</div>
 
-			<!-- Tab 2: Exclusions & Privacy -->
+			<!-- Tab 3: Exclusions & Privacy -->
 			<div id="dearc-tab-exclusions" class="dearc-tab-panel" style="display: none;">
 				<p class="dearc-tab-intro">
 					<?php echo esc_html__( 'Define which content should never be suggested and configure privacy-safe impression and view tracking.', 'dearcontentica' ); ?>
@@ -1067,14 +1081,6 @@ function dearc_render_settings_page(): void {
 					</div>
 				<?php endif; ?>
 				<?php do_settings_sections( 'dearcontentica_exclusions' ); ?>
-			</div>
-
-			<!-- Tab 3: Shortcodes Guide -->
-			<div id="dearc-tab-shortcodes" class="dearc-tab-panel" style="display: none;">
-				<p class="dearc-tab-intro">
-					<?php echo esc_html__( 'Use these shortcodes to manually place recommendations anywhere inside post content, page templates, or widget blocks.', 'dearcontentica' ); ?>
-				</p>
-				<?php dearc_render_shortcode_field(); ?>
 			</div>
 
 			<div class="dearc-submit-wrap" style="margin-top: 20px;">
@@ -1127,11 +1133,11 @@ function dearc_render_settings_page(): void {
 				saved = localStorage.getItem( 'dearc_active_tab' );
 			} catch( e ) {}
 
-			var initial = hash || saved || 'dearc-tab-display';
+			var initial = hash || saved || 'dearc-tab-shortcodes';
 			if ( document.getElementById( initial ) ) {
 				switchTab( initial );
 			} else {
-				switchTab( 'dearc-tab-display' );
+				switchTab( 'dearc-tab-shortcodes' );
 			}
 		} );
 	</script>
@@ -1196,26 +1202,26 @@ function dearc_render_shortcode_field(): void {
 	?>
 	<div class="dearc-shortcodes-panel">
 		<!-- Quick Guidance Banner with Tooltips -->
-		<div class="dearc-sc-card" style="background: #f6f9fc; border: 1px solid #c5d9ed; border-left: 4px solid #2271b1; padding: 18px 22px; margin-bottom: 22px; border-radius: 6px;">
+		<div class="dearc-sc-card" style="background: #f6f7f7; border: 1px solid #dcdcde; border-left: 4px solid #2271b1; padding: 16px 20px; margin-bottom: 20px; border-radius: 6px;">
 			<div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
 				<div>
-					<strong style="color: #1d2327; font-size: 15px;"><?php echo esc_html__( 'Quick Choice Guide: Which shortcode should I use?', 'dearcontentica' ); ?></strong>
-					<div style="font-size: 13.5px; color: #50575e; margin-top: 4px;">
+					<strong style="color: #1d2327; font-size: 14.5px;"><?php echo esc_html__( 'Quick Choice Guide: Which shortcode should I use?', 'dearcontentica' ); ?></strong>
+					<div style="font-size: 13px; color: #50575e; margin-top: 4px;">
 						<?php echo esc_html__( 'Hover over the badges below to see how each one chooses articles:', 'dearcontentica' ); ?>
 					</div>
 				</div>
 				<div style="display: flex; gap: 8px; flex-wrap: wrap;">
-					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" style="background: #e7f5ea; border-color: #b7e1cd; color: #007017; font-weight: 600;">
-						<code style="color: #007017; font-weight: 600;">[dearcontentica]</code>
-						<span class="dashicons dashicons-info" aria-hidden="true" style="color: #007017;"></span>
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button">
+						<code>[dearcontentica]</code>
+						<span class="dashicons dashicons-info" aria-hidden="true"></span>
 						<span class="dearc-tooltip-text" role="tooltip" style="width: 280px;">
 							<strong>[dearcontentica]</strong><br>
 							<?php echo esc_html__( 'Matches this article: Shows stories on the same topic as the page being read. Best placed at the bottom of blog posts.', 'dearcontentica' ); ?>
 						</span>
 					</span>
-					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button" style="background: #eef5fa; border-color: #c5d9ed; color: #135e96; font-weight: 600;">
-						<code style="color: #135e96; font-weight: 600;">[dearcontentica_recommendations]</code>
-						<span class="dashicons dashicons-info" aria-hidden="true" style="color: #135e96;"></span>
+					<span class="dearc-attr-chip dearc-tooltip-wrap" tabindex="0" role="button">
+						<code>[dearcontentica_recommendations]</code>
+						<span class="dashicons dashicons-info" aria-hidden="true"></span>
 						<span class="dearc-tooltip-text" role="tooltip" style="width: 280px;">
 							<strong>[dearcontentica_recommendations]</strong><br>
 							<?php echo esc_html__( 'Matches reader\'s taste: Shows stories based on what this person has been reading on your site.', 'dearcontentica' ); ?>
@@ -1226,10 +1232,10 @@ function dearc_render_shortcode_field(): void {
 		</div>
 
 		<!-- 1. Related Articles -->
-		<div class="dearc-sc-card" style="border-left: 4px solid #00a32a;">
+		<div class="dearc-sc-card">
 			<div class="dearc-sc-header">
 				<h4 class="dearc-sc-title"><?php echo esc_html__( 'Related Articles', 'dearcontentica' ); ?></h4>
-				<span class="dearc-sc-pill dearc-tooltip-wrap" tabindex="0" role="button" style="background: #e7f5ea; color: #007017; border-color: #b7e1cd;">
+				<span class="dearc-sc-pill dearc-tooltip-wrap" tabindex="0" role="button">
 					<span class="dashicons dashicons-media-document" aria-hidden="true"></span>
 					<?php echo esc_html__( 'Based on This Post', 'dearcontentica' ); ?>
 					<span class="dearc-tooltip-text" role="tooltip" style="width: 260px;">
@@ -1303,10 +1309,10 @@ function dearc_render_shortcode_field(): void {
 		</div>
 
 		<!-- 2. Recent Articles -->
-		<div class="dearc-sc-card" style="border-left: 4px solid #72aee6;">
+		<div class="dearc-sc-card">
 			<div class="dearc-sc-header">
 				<h4 class="dearc-sc-title"><?php echo esc_html__( 'Recent Articles', 'dearcontentica' ); ?></h4>
-				<span class="dearc-sc-pill dearc-tooltip-wrap" tabindex="0" role="button" style="background: #f0f0f1; color: #50575e; border-color: #dcdcde;">
+				<span class="dearc-sc-pill dearc-tooltip-wrap" tabindex="0" role="button">
 					<span class="dashicons dashicons-clock" aria-hidden="true"></span>
 					<?php echo esc_html__( 'Newest First', 'dearcontentica' ); ?>
 					<span class="dearc-tooltip-text" role="tooltip" style="width: 250px;">
@@ -1366,10 +1372,10 @@ function dearc_render_shortcode_field(): void {
 		</div>
 
 		<!-- 3. Most Read & Trending -->
-		<div class="dearc-sc-card" style="border-left: 4px solid #dba617;">
+		<div class="dearc-sc-card">
 			<div class="dearc-sc-header">
 				<h4 class="dearc-sc-title"><?php echo esc_html__( 'Most Read & Trending', 'dearcontentica' ); ?></h4>
-				<span class="dearc-sc-pill dearc-tooltip-wrap" tabindex="0" role="button" style="background: #fdf3e7; color: #995c00; border-color: #f6d8ae;">
+				<span class="dearc-sc-pill dearc-tooltip-wrap" tabindex="0" role="button">
 					<span class="dashicons dashicons-chart-bar" aria-hidden="true"></span>
 					<?php echo esc_html__( 'Most Popular', 'dearcontentica' ); ?>
 					<span class="dearc-tooltip-text" role="tooltip" style="width: 250px;">
@@ -1443,10 +1449,10 @@ function dearc_render_shortcode_field(): void {
 		</div>
 
 		<!-- 4. Personalized Recommendations -->
-		<div class="dearc-sc-card" style="border-left: 4px solid #135e96;">
+		<div class="dearc-sc-card">
 			<div class="dearc-sc-header">
 				<h4 class="dearc-sc-title"><?php echo esc_html__( 'Personalized Recommendations', 'dearcontentica' ); ?></h4>
-				<span class="dearc-sc-pill dearc-tooltip-wrap" tabindex="0" role="button" style="background: #eef5fa; color: #135e96; border-color: #c5d9ed;">
+				<span class="dearc-sc-pill dearc-tooltip-wrap" tabindex="0" role="button">
 					<span class="dashicons dashicons-randomize" aria-hidden="true"></span>
 					<?php echo esc_html__( 'Tailored to the Reader', 'dearcontentica' ); ?>
 					<span class="dearc-tooltip-text" role="tooltip" style="width: 270px;">
@@ -1504,10 +1510,10 @@ function dearc_render_shortcode_field(): void {
 		</div>
 
 		<!-- 5. Related Comparison (VS Cards) -->
-		<div class="dearc-sc-card" style="border-left: 4px solid #d97706;">
+		<div class="dearc-sc-card">
 			<div class="dearc-sc-header">
 				<h4 class="dearc-sc-title"><?php echo esc_html__( 'Related Comparison (VS Cards)', 'dearcontentica' ); ?></h4>
-				<span class="dearc-sc-pill dearc-tooltip-wrap" tabindex="0" role="button" style="background: #fef3c7; color: #92400e; border-color: #fde68a;">
+				<span class="dearc-sc-pill dearc-tooltip-wrap" tabindex="0" role="button">
 					<span class="dashicons dashicons-forms" aria-hidden="true"></span>
 					<?php echo esc_html__( 'Side-by-Side VS', 'dearcontentica' ); ?>
 					<span class="dearc-tooltip-text" role="tooltip" style="width: 270px;">
