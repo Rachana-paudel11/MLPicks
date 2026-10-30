@@ -1445,7 +1445,12 @@ class DearC_Display {
 			$current_post_id = get_queried_object_id();
 		}
 		$current_post_id = (int) $current_post_id;
-		if ( $current_post_id <= 0 || ! dearc_is_suggestable_post( $current_post_id ) ) {
+		if ( $current_post_id <= 0 ) {
+			return '';
+		}
+
+		$current_post = get_post( $current_post_id );
+		if ( ! $current_post || 'publish' !== $current_post->post_status || ! empty( $current_post->post_password ) ) {
 			return '';
 		}
 
@@ -1542,6 +1547,41 @@ class DearC_Display {
 							if ( count( $competitor_ids ) >= $count ) {
 								break;
 							}
+						}
+					}
+				}
+			}
+
+			// 3. Fallback top-up: find relevant or latest published posts of enabled post types.
+			if ( count( $competitor_ids ) < $count ) {
+				$needed      = $count - count( $competitor_ids );
+				$exclude_all = array_unique( array_merge( array( $current_post_id ), $competitor_ids, $excluded_pids ) );
+				$fallback_q  = array(
+					'post_type'      => dearc_get_enabled_post_types(),
+					'post_status'    => 'publish',
+					'posts_per_page' => $needed * 2,
+					'post__not_in'   => $exclude_all,
+					'orderby'        => 'date',
+					'order'          => 'DESC',
+				);
+				if ( ! empty( $excluded_cats ) ) {
+					// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Fallback tax query for excluded categories.
+					$fallback_q['tax_query'] = array(
+						array(
+							'taxonomy' => 'category',
+							'field'    => 'term_id',
+							'terms'    => $excluded_cats,
+							'operator' => 'NOT IN',
+						),
+					);
+				}
+				$fb_posts = get_posts( $fallback_q );
+				foreach ( $fb_posts as $fb_post ) {
+					$fb_id = (int) $fb_post->ID;
+					if ( ! in_array( $fb_id, $competitor_ids, true ) && dearc_is_suggestable_post( $fb_id ) ) {
+						$competitor_ids[] = $fb_id;
+						if ( count( $competitor_ids ) >= $count ) {
+							break;
 						}
 					}
 				}
