@@ -101,6 +101,27 @@
 	transform: scale(1.02);
 }
 
+/* Card Placeholder Thumbnail (Uniform height & alignment for imageless cards) */
+.dearc-card-placeholder-wrap {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: linear-gradient(135deg, color-mix(in srgb, currentColor 3%, transparent) 0%, color-mix(in srgb, currentColor 7%, transparent) 100%);
+}
+
+.dearc-card-placeholder-inner {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: color-mix(in srgb, currentColor 25%, transparent);
+	transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.dearc-card-link:hover .dearc-card-placeholder-inner {
+	transform: scale(1.08);
+	color: #2271b1;
+}
+
 /* Title: allow wrapping, clamp to 3 lines, no text overflow */
 .dearc-card-title {
 	display: -webkit-box;

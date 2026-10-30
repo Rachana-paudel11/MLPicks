@@ -574,6 +574,8 @@ class DearC_Display {
 		$thumb      = self::get_post_card_thumbnail( $post_id, 'dearc-thumb', 'medium' );
 		if ( '' !== $thumb ) {
 			$thumb_html = '<span class="dearc-thumb-wrap">' . $thumb . '</span>';
+		} else {
+			$thumb_html = '<span class="dearc-thumb-wrap dearc-card-placeholder-wrap" aria-hidden="true"><span class="dearc-card-placeholder-inner"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></span></span>';
 		}
 
 		$date_html = '';

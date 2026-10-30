@@ -116,6 +116,8 @@
 						html    += '<a href="' + encodeURI( item.url ) + '" class="dearc-card-link">';
 						if (item.thumb_url) {
 							html += '<span class="dearc-thumb-wrap"><img src="' + encodeURI( item.thumb_url ) + '" class="dearc-thumb wp-post-image" alt="" loading="lazy" /></span>';
+						} else {
+							html += '<span class="dearc-thumb-wrap dearc-card-placeholder-wrap" aria-hidden="true"><span class="dearc-card-placeholder-inner"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></span></span>';
 						}
 						html += '<span class="dearc-card-title">' + escapeHtml( item.title ) + '</span>';
 						html += '</a></li>';
