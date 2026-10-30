@@ -16,7 +16,7 @@ class DearC_ML {
 
 	/**
 	 * Default initial model weights.
-	 * w0: bias, w1: content similarity, w2: transition probability, w3: popularity.
+	 * w0: bias, w1: content similarity, w2: transition probability, w3: popularity, w4: taxonomy affinity, w5: freshness.
 	 *
 	 * @var array<string, float>
 	 */
@@ -25,6 +25,8 @@ class DearC_ML {
 		'w1' => 2.0,
 		'w2' => 1.5,
 		'w3' => 1.0,
+		'w4' => 1.2,
+		'w5' => 0.8,
 	);
 
 	/**
@@ -173,10 +175,56 @@ class DearC_ML {
 		// 3. Feature x3: Popularity score (log-normalized 30-day view count).
 		$x3 = self::get_post_popularity_score( $candidate_id, $views_cache );
 
+		// 4. Feature x4: Taxonomy affinity with visitor reading history.
+		$x4 = 0.0;
+		if ( ! empty( $history ) ) {
+			$history_post_ids = array_slice( array_map( 'absint', wp_list_pluck( $history, 'id' ) ), 0, 5 );
+			$history_terms    = array();
+			foreach ( $history_post_ids as $h_id ) {
+				if ( $h_id > 0 ) {
+					$h_cats = wp_get_post_categories( $h_id );
+					if ( ! empty( $h_cats ) ) {
+						$history_terms = array_merge( $history_terms, $h_cats );
+					}
+					$h_tags = wp_get_post_tags( $h_id, array( 'fields' => 'ids' ) );
+					if ( ! empty( $h_tags ) && ! is_wp_error( $h_tags ) ) {
+						$history_terms = array_merge( $history_terms, $h_tags );
+					}
+				}
+			}
+			$history_terms = array_unique( $history_terms );
+
+			if ( ! empty( $history_terms ) ) {
+				$cand_terms = wp_get_post_categories( $candidate_id );
+				$cand_tags  = wp_get_post_tags( $candidate_id, array( 'fields' => 'ids' ) );
+				if ( ! empty( $cand_tags ) && ! is_wp_error( $cand_tags ) ) {
+					$cand_terms = array_merge( $cand_terms, $cand_tags );
+				}
+				$cand_terms = array_unique( $cand_terms );
+
+				if ( ! empty( $cand_terms ) ) {
+					$shared_count = count( array_intersect( $cand_terms, $history_terms ) );
+					$total_union  = count( array_unique( array_merge( $cand_terms, $history_terms ) ) );
+					if ( $total_union > 0 ) {
+						$x4 = (float) ( $shared_count / $total_union );
+					}
+				}
+			}
+		}
+
+		// 5. Feature x5: Continuous freshness decay (30-day half-life).
+		$cand_date   = get_post_time( 'U', true, $candidate_id );
+		$age_seconds = max( 0, time() - (int) $cand_date );
+		$age_days    = $age_seconds / DAY_IN_SECONDS;
+		// Exponential half-life decay with 30-day half-life: lambda = ln(2)/30 ≈ 0.0231.
+		$x5 = (float) exp( -0.023105 * $age_days );
+
 		return array(
 			'x1' => round( min( 1.0, max( 0.0, $x1 ) ), 4 ),
 			'x2' => round( min( 1.0, max( 0.0, $x2 ) ), 4 ),
 			'x3' => round( min( 1.0, max( 0.0, $x3 ) ), 4 ),
+			'x4' => round( min( 1.0, max( 0.0, $x4 ) ), 4 ),
+			'x5' => round( min( 1.0, max( 0.0, $x5 ) ), 4 ),
 		);
 	}
 
@@ -253,6 +301,8 @@ class DearC_ML {
 				'w1' => (float) $saved['w1'],
 				'w2' => (float) $saved['w2'],
 				'w3' => (float) $saved['w3'],
+				'w4' => (float) ( $saved['w4'] ?? self::DEFAULT_WEIGHTS['w4'] ),
+				'w5' => (float) ( $saved['w5'] ?? self::DEFAULT_WEIGHTS['w5'] ),
 			);
 		}
 		return self::DEFAULT_WEIGHTS;
@@ -271,6 +321,8 @@ class DearC_ML {
 			'w1' => (float) ( $weights['w1'] ?? self::DEFAULT_WEIGHTS['w1'] ),
 			'w2' => (float) ( $weights['w2'] ?? self::DEFAULT_WEIGHTS['w2'] ),
 			'w3' => (float) ( $weights['w3'] ?? self::DEFAULT_WEIGHTS['w3'] ),
+			'w4' => (float) ( $weights['w4'] ?? self::DEFAULT_WEIGHTS['w4'] ),
+			'w5' => (float) ( $weights['w5'] ?? self::DEFAULT_WEIGHTS['w5'] ),
 		);
 
 		update_option( 'dearc_ml_model', $sanitized, false );
@@ -289,7 +341,7 @@ class DearC_ML {
 	/**
 	 * Predict scoring probability using Logistic Regression.
 	 *
-	 * @param array<string, float>      $features Feature map (x1, x2, x3).
+	 * @param array<string, float>      $features Feature map (x1, x2, x3, x4, x5).
 	 * @param array<string, float>|null $weights  Optional model weights.
 	 * @return float Predicted probability score in [0.0, 1.0].
 	 */
@@ -302,12 +354,16 @@ class DearC_ML {
 		$w1 = (float) ( $weights['w1'] ?? self::DEFAULT_WEIGHTS['w1'] );
 		$w2 = (float) ( $weights['w2'] ?? self::DEFAULT_WEIGHTS['w2'] );
 		$w3 = (float) ( $weights['w3'] ?? self::DEFAULT_WEIGHTS['w3'] );
+		$w4 = (float) ( $weights['w4'] ?? self::DEFAULT_WEIGHTS['w4'] );
+		$w5 = (float) ( $weights['w5'] ?? self::DEFAULT_WEIGHTS['w5'] );
 
 		$x1 = (float) ( $features['x1'] ?? 0.0 );
 		$x2 = (float) ( $features['x2'] ?? 0.0 );
 		$x3 = (float) ( $features['x3'] ?? 0.0 );
+		$x4 = (float) ( $features['x4'] ?? 0.0 );
+		$x5 = (float) ( $features['x5'] ?? 0.0 );
 
-		$z = $w0 + ( $w1 * $x1 ) + ( $w2 * $x2 ) + ( $w3 * $x3 );
+		$z = $w0 + ( $w1 * $x1 ) + ( $w2 * $x2 ) + ( $w3 * $x3 ) + ( $w4 * $x4 ) + ( $w5 * $x5 );
 		return (float) round( self::sigmoid( $z ), 4 );
 	}
 
@@ -390,6 +446,8 @@ class DearC_ML {
 		$w1      = $weights['w1'];
 		$w2      = $weights['w2'];
 		$w3      = $weights['w3'];
+		$w4      = $weights['w4'];
+		$w5      = $weights['w5'];
 
 		$final_loss = 0.0;
 
@@ -406,6 +464,8 @@ class DearC_ML {
 				$grad_w1 = 0.0;
 				$grad_w2 = 0.0;
 				$grad_w3 = 0.0;
+				$grad_w4 = 0.0;
+				$grad_w5 = 0.0;
 				$b_size  = count( $batch );
 
 				foreach ( $batch as $sample ) {
@@ -419,6 +479,8 @@ class DearC_ML {
 							'w1' => $w1,
 							'w2' => $w2,
 							'w3' => $w3,
+							'w4' => $w4,
+							'w5' => $w5,
 						)
 					);
 					$err  = $pred - $y;
@@ -427,6 +489,8 @@ class DearC_ML {
 					$grad_w1 += $err * (float) $f['x1'];
 					$grad_w2 += $err * (float) $f['x2'];
 					$grad_w3 += $err * (float) $f['x3'];
+					$grad_w4 += $err * (float) ( $f['x4'] ?? 0.0 );
+					$grad_w5 += $err * (float) ( $f['x5'] ?? 0.0 );
 
 					// Binary cross entropy loss with epsilon clamp.
 					$p_clamped   = min( 0.9999, max( 0.0001, $pred ) );
@@ -438,10 +502,12 @@ class DearC_ML {
 				$w1 -= $learning_rate * ( ( $grad_w1 / $b_size ) + ( $lambda * $w1 ) );
 				$w2 -= $learning_rate * ( ( $grad_w2 / $b_size ) + ( $lambda * $w2 ) );
 				$w3 -= $learning_rate * ( ( $grad_w3 / $b_size ) + ( $lambda * $w3 ) );
+				$w4 -= $learning_rate * ( ( $grad_w4 / $b_size ) + ( $lambda * $w4 ) );
+				$w5 -= $learning_rate * ( ( $grad_w5 / $b_size ) + ( $lambda * $w5 ) );
 			}
 
 			// Add L2 penalty to total epoch loss.
-			$l2_penalty = 0.5 * $lambda * ( ( $w1 * $w1 ) + ( $w2 * $w2 ) + ( $w3 * $w3 ) );
+			$l2_penalty = 0.5 * $lambda * ( ( $w1 * $w1 ) + ( $w2 * $w2 ) + ( $w3 * $w3 ) + ( $w4 * $w4 ) + ( $w5 * $w5 ) );
 			$final_loss = ( $epoch_loss / $n_samples ) + $l2_penalty;
 		}
 
@@ -450,6 +516,8 @@ class DearC_ML {
 			'w1' => round( $w1, 4 ),
 			'w2' => round( $w2, 4 ),
 			'w3' => round( $w3, 4 ),
+			'w4' => round( $w4, 4 ),
+			'w5' => round( $w5, 4 ),
 		);
 
 		self::save_model_weights(
@@ -547,7 +615,18 @@ class DearC_ML {
 		}
 
 		arsort( $scored, SORT_NUMERIC );
-		$top_ids = array_slice( array_keys( $scored ), 0, $count );
+		$sorted_ids = array_keys( $scored );
+		$top_ids    = array_slice( $sorted_ids, 0, $count );
+
+		// Epsilon-Greedy Exploration (10% exploration chance on the last slot for cold-start / discovery).
+		if ( $count >= 3 && count( $sorted_ids ) > $count && wp_rand( 1, 100 ) <= 10 ) {
+			// Find an unexplored/fresh candidate from the pool that isn't already in top_ids.
+			$pool_candidates = array_slice( $sorted_ids, $count, 20 );
+			if ( ! empty( $pool_candidates ) ) {
+				$explore_idx           = wp_rand( 0, count( $pool_candidates ) - 1 );
+				$top_ids[ $count - 1 ] = $pool_candidates[ $explore_idx ];
+			}
+		}
 
 		$items = array();
 		foreach ( $top_ids as $pid ) {

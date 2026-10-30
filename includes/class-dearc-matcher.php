@@ -138,7 +138,9 @@ class DearC_Matcher {
 			$vec    = array();
 			$sum_sq = 0.0;
 			foreach ( $counts as $token => $tf ) {
-				$w             = (float) $tf * ( $idf[ $token ] ?? 0.0 );
+				// BM25 sublinear term frequency saturation: (2.2 * tf) / (tf + 1.2).
+				$sat_tf        = (float) ( ( 2.2 * (float) $tf ) / ( (float) $tf + 1.2 ) );
+				$w             = $sat_tf * ( $idf[ $token ] ?? 0.0 );
 				$vec[ $token ] = $w;
 				$sum_sq       += $w * $w;
 			}
@@ -481,20 +483,17 @@ class DearC_Matcher {
 	}
 
 	/**
-	 * Tokenize a post row into an array of words/bigrams.
+	 * Extract and normalize tokens from a text string with CJK bigram support.
 	 *
-	 * Unicode-safe: lowercase with mb_strtolower, CJK bigrams, drops short non-CJK tokens.
-	 *
-	 * @param object $record Post database record.
-	 * @return string[] Array of tokens.
+	 * @param string $text Raw text string.
+	 * @return string[] Array of normalized tokens.
 	 */
-	public function tokenize_post( object $record ): array {
-		$raw_content = (string) ( $record->post_content ?? '' );
-		$clean_text  = (string) ( $record->post_title ?? '' ) . ' '
-			. (string) ( $record->post_excerpt ?? '' ) . ' '
-			. wp_strip_all_tags( $raw_content );
+	protected function extract_normalized_tokens( string $text ): array {
+		if ( '' === trim( $text ) ) {
+			return array();
+		}
 
-		$text = mb_strtolower( $clean_text, 'UTF-8' );
+		$text = mb_strtolower( $text, 'UTF-8' );
 
 		// Split on non-letter and non-number unicode characters.
 		$raw_tokens = preg_split( '/[^\p{L}\p{N}]+/u', $text, -1, PREG_SPLIT_NO_EMPTY );
@@ -518,6 +517,58 @@ class DearC_Matcher {
 				// Non-CJK: ignore tokens with length < 3.
 				$tokens[] = $token;
 			}
+		}
+
+		return $tokens;
+	}
+
+	/**
+	 * Tokenize a post row into an array of words/bigrams with structural zone weighting.
+	 *
+	 * Unicode-safe: lowercase with mb_strtolower, CJK bigrams, drops short non-CJK tokens.
+	 * Zone weighting: Title (3x), Headings h2/h3 (2x), Excerpt (2x), Body (1x).
+	 *
+	 * @param object $record Post database record.
+	 * @return string[] Array of weighted tokens.
+	 */
+	public function tokenize_post( object $record ): array {
+		$title_text   = (string) ( $record->post_title ?? '' );
+		$excerpt_text = (string) ( $record->post_excerpt ?? '' );
+		$raw_content  = (string) ( $record->post_content ?? '' );
+
+		// Extract headings (h2, h3) before stripping tags.
+		$heading_text = '';
+		if ( preg_match_all( '/<h[23][^>]*>(.*?)<\/h[23]>/i', $raw_content, $h_matches ) ) {
+			$heading_text = implode( ' ', $h_matches[1] );
+		}
+
+		$body_text = wp_strip_all_tags( $raw_content );
+
+		$title_tokens   = $this->extract_normalized_tokens( $title_text );
+		$heading_tokens = $this->extract_normalized_tokens( $heading_text );
+		$excerpt_tokens = $this->extract_normalized_tokens( $excerpt_text );
+		$body_tokens    = $this->extract_normalized_tokens( $body_text );
+
+		$tokens = array();
+
+		// Structural weighting: Title (3x).
+		if ( ! empty( $title_tokens ) ) {
+			$tokens = array_merge( $tokens, $title_tokens, $title_tokens, $title_tokens );
+		}
+
+		// Headings (2x).
+		if ( ! empty( $heading_tokens ) ) {
+			$tokens = array_merge( $tokens, $heading_tokens, $heading_tokens );
+		}
+
+		// Excerpt (2x).
+		if ( ! empty( $excerpt_tokens ) ) {
+			$tokens = array_merge( $tokens, $excerpt_tokens, $excerpt_tokens );
+		}
+
+		// Body text (1x).
+		if ( ! empty( $body_tokens ) ) {
+			$tokens = array_merge( $tokens, $body_tokens );
 		}
 
 		return $tokens;
