@@ -1551,8 +1551,8 @@ class DearC_Display {
 				}
 			}
 
-			// Precomputed matches from DB (fallback).
-			if ( count( $competitor_ids ) < $count ) {
+			// Precomputed matches from DB (fallback only if NO competitor found at all).
+			if ( empty( $competitor_ids ) ) {
 				global $wpdb;
 				$table        = $wpdb->prefix . 'dearc_related';
 				$exclude_all  = array_unique( array_merge( array( $current_post_id ), $competitor_ids, $excluded_pids ) );
@@ -1593,8 +1593,8 @@ class DearC_Display {
 				}
 			}
 
-			// 3. Fallback top-up: find relevant or latest published posts of enabled post types.
-			if ( count( $competitor_ids ) < $count ) {
+			// 3. Fallback top-up: find relevant or latest published posts of enabled post types (only if NO competitor found at all).
+			if ( empty( $competitor_ids ) ) {
 				$needed      = $count - count( $competitor_ids );
 				$exclude_all = array_unique( array_merge( array( $current_post_id ), $competitor_ids, $excluded_pids ) );
 				$fallback_q  = array(

@@ -1237,11 +1237,18 @@ class DearC_ML {
 		}
 
 		// 4. Score each candidate using Logistic Regression on comparison features.
+		$min_comp_score = (float) apply_filters( 'dearc_min_comparison_score', 0.975, $source_id );
+		$min_entity_sym = (float) apply_filters( 'dearc_min_comparison_title_symmetry', 0.30, $source_id );
+
 		$scored = array();
 		foreach ( $valid_cands as $cand_id ) {
-			$features           = self::extract_comparison_features( $source_id, $cand_id, $meta_key );
-			$score              = self::predict_comparison_score( $features );
-			$scored[ $cand_id ] = $score;
+			$features = self::extract_comparison_features( $source_id, $cand_id, $meta_key );
+			$score    = self::predict_comparison_score( $features );
+
+			// Filter out roundups and poor entity matches.
+			if ( $score >= $min_comp_score && ( $features['c1'] ?? 0.0 ) >= $min_entity_sym ) {
+				$scored[ $cand_id ] = $score;
+			}
 		}
 
 		// Sort descending by score.
