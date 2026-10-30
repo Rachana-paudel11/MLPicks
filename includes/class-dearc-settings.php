@@ -16,17 +16,18 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 function dearc_get_settings(): array {
 	$defaults = array(
-		'suggestion_count'    => 4,
-		'enabled_post_types'  => array( 'post' ),
-		'auto_placement'      => 1,
-		'fallback_mode'       => 'hide',
-		'display_layout'      => 'grid',
-		'show_date'           => 0,
-		'track_impressions'   => 1,
-		'ignore_editor_views' => 1,
-		'heading_text'        => __( 'Read next', 'dearcontentica' ),
-		'excluded_categories' => array(),
-		'excluded_post_ids'   => array(),
+		'suggestion_count'     => 4,
+		'enabled_post_types'   => array( 'post' ),
+		'auto_placement'       => 1,
+		'fallback_mode'        => 'hide',
+		'display_layout'       => 'grid',
+		'show_date'            => 0,
+		'fallback_first_image' => 1,
+		'track_impressions'    => 1,
+		'ignore_editor_views'  => 1,
+		'heading_text'         => __( 'Read next', 'dearcontentica' ),
+		'excluded_categories'  => array(),
+		'excluded_post_ids'    => array(),
 	);
 
 	$settings = get_option( 'dearc_settings', array() );
@@ -37,17 +38,18 @@ function dearc_get_settings(): array {
 	$merged = wp_parse_args( $settings, $defaults );
 
 	// Ensure correct types.
-	$merged['suggestion_count']    = max( 1, min( 12, (int) $merged['suggestion_count'] ) );
-	$merged['enabled_post_types']  = is_array( $merged['enabled_post_types'] ) ? array_values( array_unique( $merged['enabled_post_types'] ) ) : array( 'post' );
-	$merged['auto_placement']      = ! empty( $merged['auto_placement'] ) ? 1 : 0;
-	$merged['fallback_mode']       = ( isset( $merged['fallback_mode'] ) && 'latest' === $merged['fallback_mode'] ) ? 'latest' : 'hide';
-	$merged['display_layout']      = ( isset( $merged['display_layout'] ) && 'list' === $merged['display_layout'] ) ? 'list' : 'grid';
-	$merged['show_date']           = ! empty( $merged['show_date'] ) ? 1 : 0;
-	$merged['track_impressions']   = ! empty( $merged['track_impressions'] ) ? 1 : 0;
-	$merged['ignore_editor_views'] = ! empty( $merged['ignore_editor_views'] ) ? 1 : 0;
-	$merged['heading_text']        = ! empty( $merged['heading_text'] ) ? (string) $merged['heading_text'] : __( 'Read next', 'dearcontentica' );
-	$merged['excluded_categories'] = is_array( $merged['excluded_categories'] ) ? array_map( 'absint', $merged['excluded_categories'] ) : array();
-	$merged['excluded_post_ids']   = is_array( $merged['excluded_post_ids'] ) ? array_map( 'absint', $merged['excluded_post_ids'] ) : array();
+	$merged['suggestion_count']     = max( 1, min( 12, (int) $merged['suggestion_count'] ) );
+	$merged['enabled_post_types']   = is_array( $merged['enabled_post_types'] ) ? array_values( array_unique( $merged['enabled_post_types'] ) ) : array( 'post' );
+	$merged['auto_placement']       = ! empty( $merged['auto_placement'] ) ? 1 : 0;
+	$merged['fallback_mode']        = ( isset( $merged['fallback_mode'] ) && 'latest' === $merged['fallback_mode'] ) ? 'latest' : 'hide';
+	$merged['display_layout']       = ( isset( $merged['display_layout'] ) && 'list' === $merged['display_layout'] ) ? 'list' : 'grid';
+	$merged['show_date']            = ! empty( $merged['show_date'] ) ? 1 : 0;
+	$merged['fallback_first_image'] = ! empty( $merged['fallback_first_image'] ) ? 1 : 0;
+	$merged['track_impressions']    = ! empty( $merged['track_impressions'] ) ? 1 : 0;
+	$merged['ignore_editor_views']  = ! empty( $merged['ignore_editor_views'] ) ? 1 : 0;
+	$merged['heading_text']         = ! empty( $merged['heading_text'] ) ? (string) $merged['heading_text'] : __( 'Read next', 'dearcontentica' );
+	$merged['excluded_categories']  = is_array( $merged['excluded_categories'] ) ? array_map( 'absint', $merged['excluded_categories'] ) : array();
+	$merged['excluded_post_ids']    = is_array( $merged['excluded_post_ids'] ) ? array_map( 'absint', $merged['excluded_post_ids'] ) : array();
 
 	return $merged;
 }
@@ -137,16 +139,17 @@ function dearc_register_settings(): void {
 			'type'              => 'array',
 			'sanitize_callback' => 'dearc_sanitize_settings',
 			'default'           => array(
-				'suggestion_count'    => 4,
-				'enabled_post_types'  => array( 'post' ),
-				'auto_placement'      => 1,
-				'fallback_mode'       => 'hide',
-				'display_layout'      => 'grid',
-				'show_date'           => 0,
-				'track_impressions'   => 1,
-				'heading_text'        => __( 'Read next', 'dearcontentica' ),
-				'excluded_categories' => array(),
-				'excluded_post_ids'   => array(),
+				'suggestion_count'     => 4,
+				'enabled_post_types'   => array( 'post' ),
+				'auto_placement'       => 1,
+				'fallback_mode'        => 'hide',
+				'display_layout'       => 'grid',
+				'show_date'            => 0,
+				'fallback_first_image' => 1,
+				'track_impressions'    => 1,
+				'heading_text'         => __( 'Read next', 'dearcontentica' ),
+				'excluded_categories'  => array(),
+				'excluded_post_ids'    => array(),
 			),
 		)
 	);
@@ -187,6 +190,14 @@ function dearc_register_settings(): void {
 		'dearc_show_date',
 		__( 'Show publish date', 'dearcontentica' ),
 		'dearc_render_show_date_field',
+		'dearcontentica_display',
+		'dearc_display_section'
+	);
+
+	add_settings_field(
+		'dearc_fallback_first_image',
+		__( 'Fallback image', 'dearcontentica' ),
+		'dearc_render_fallback_first_image_field',
 		'dearcontentica_display',
 		'dearc_display_section'
 	);
@@ -304,7 +315,10 @@ function dearc_sanitize_settings( $input ): array {
 	// 6. Show publish date toggle.
 	$sanitized['show_date'] = ! empty( $input['show_date'] ) ? 1 : 0;
 
-	// 7. Track impressions & editor views.
+	// 7. Fallback to first image in post content.
+	$sanitized['fallback_first_image'] = ! empty( $input['fallback_first_image'] ) ? 1 : 0;
+
+	// 8. Track impressions & editor views.
 	$sanitized['track_impressions']   = ! empty( $input['track_impressions'] ) ? 1 : 0;
 	$sanitized['ignore_editor_views'] = ! empty( $input['ignore_editor_views'] ) ? 1 : 0;
 
@@ -1624,6 +1638,21 @@ function dearc_render_show_date_field(): void {
 	<label for="dearc_show_date">
 		<input type="checkbox" name="dearc_settings[show_date]" id="dearc_show_date" value="1" <?php checked( 1, $settings['show_date'] ); ?> />
 		<?php echo esc_html__( 'Display article publication date below the title.', 'dearcontentica' ); ?>
+	</label>
+	<?php
+}
+
+/**
+ * Renders the fallback first content image setting field.
+ *
+ * @return void
+ */
+function dearc_render_fallback_first_image_field(): void {
+	$settings = dearc_get_settings();
+	?>
+	<label for="dearc_fallback_first_image">
+		<input type="checkbox" name="dearc_settings[fallback_first_image]" id="dearc_fallback_first_image" value="1" <?php checked( 1, $settings['fallback_first_image'] ); ?> />
+		<?php echo esc_html__( 'Automatically use the first image from article content if no featured image is set.', 'dearcontentica' ); ?>
 	</label>
 	<?php
 }

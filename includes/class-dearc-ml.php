@@ -712,8 +712,9 @@ class DearC_ML {
 		$title     = get_the_title( $post_id );
 		$permalink = get_permalink( $post_id );
 		$thumb_url = '';
-
-		if ( has_post_thumbnail( $post_id ) ) {
+		if ( class_exists( 'DearC_Display' ) && method_exists( 'DearC_Display', 'get_post_thumbnail_url' ) ) {
+			$thumb_url = DearC_Display::get_post_thumbnail_url( $post_id, 'medium' );
+		} elseif ( has_post_thumbnail( $post_id ) ) {
 			$img = wp_get_attachment_image_src( get_post_thumbnail_id( $post_id ), 'medium' );
 			if ( ! empty( $img[0] ) ) {
 				$thumb_url = $img[0];

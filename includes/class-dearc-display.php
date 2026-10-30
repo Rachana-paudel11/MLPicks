@@ -415,6 +415,125 @@ class DearC_Display {
 	}
 
 	/**
+	 * Retrieve thumbnail image URL for a post, with fallback to first content image.
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $size    Optional. WordPress image size. Default 'medium'.
+	 * @return string Image URL or empty string.
+	 */
+	public static function get_post_thumbnail_url( int $post_id, string $size = 'medium' ): string {
+		$post_id = (int) $post_id;
+		if ( $post_id <= 0 ) {
+			return '';
+		}
+
+		if ( has_post_thumbnail( $post_id ) ) {
+			$img = wp_get_attachment_image_src( get_post_thumbnail_id( $post_id ), $size );
+			if ( ! empty( $img[0] ) ) {
+				return (string) $img[0];
+			}
+		}
+
+		$settings = dearc_get_settings();
+		if ( empty( $settings['fallback_first_image'] ) ) {
+			return '';
+		}
+
+		$post = get_post( $post_id );
+		if ( ! $post || empty( $post->post_content ) ) {
+			return '';
+		}
+
+		// 1. Check for Gutenberg image block ID.
+		if ( preg_match( '/<!--\s+wp:image\s+{[^}]*"id":\s*(\d+)/i', $post->post_content, $matches ) ) {
+			$att_id = absint( $matches[1] );
+			if ( $att_id > 0 && wp_attachment_is_image( $att_id ) ) {
+				$img = wp_get_attachment_image_src( $att_id, $size );
+				if ( ! empty( $img[0] ) ) {
+					return (string) $img[0];
+				}
+			}
+		}
+
+		// 2. Fallback to standard <img> src in post content.
+		if ( preg_match( '/<img[^>]+src=[\'"]([^\'"]+)[\'"]/i', $post->post_content, $matches ) ) {
+			$src = esc_url_raw( $matches[1] );
+			if ( '' !== $src ) {
+				return $src;
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Retrieve thumbnail HTML markup for a post card, with fallback to first content image.
+	 *
+	 * @param int    $post_id     Post ID.
+	 * @param string $thumb_class Optional. CSS class for the thumbnail element. Default 'dearc-thumb'.
+	 * @param string $size        Optional. WordPress image size. Default 'medium'.
+	 * @return string Rendered <img> tag or empty string.
+	 */
+	public static function get_post_card_thumbnail( int $post_id, string $thumb_class = 'dearc-thumb', string $size = 'medium' ): string {
+		$post_id = (int) $post_id;
+		if ( $post_id <= 0 ) {
+			return '';
+		}
+
+		if ( has_post_thumbnail( $post_id ) ) {
+			return (string) get_the_post_thumbnail(
+				$post_id,
+				$size,
+				array(
+					'class'   => $thumb_class,
+					'alt'     => '',
+					'loading' => 'lazy',
+				)
+			);
+		}
+
+		$settings = dearc_get_settings();
+		if ( empty( $settings['fallback_first_image'] ) ) {
+			return '';
+		}
+
+		$post = get_post( $post_id );
+		if ( ! $post || empty( $post->post_content ) ) {
+			return '';
+		}
+
+		// 1. Check for Gutenberg image block ID.
+		if ( preg_match( '/<!--\s+wp:image\s+{[^}]*"id":\s*(\d+)/i', $post->post_content, $matches ) ) {
+			$att_id = absint( $matches[1] );
+			if ( $att_id > 0 && wp_attachment_is_image( $att_id ) ) {
+				$img = wp_get_attachment_image(
+					$att_id,
+					$size,
+					false,
+					array(
+						'class'   => $thumb_class,
+						'alt'     => '',
+						'loading' => 'lazy',
+					)
+				);
+				if ( ! empty( $img ) ) {
+					return (string) $img;
+				}
+			}
+		}
+
+		// 2. Fallback to standard <img> src in post content.
+		if ( preg_match( '/<img[^>]+src=[\'"]([^\'"]+)[\'"]/i', $post->post_content, $matches ) ) {
+			$src = esc_url( $matches[1] );
+			if ( '' !== $src ) {
+				return '<img src="' . $src . '" class="' . esc_attr( $thumb_class ) . '" alt="" loading="lazy" />';
+			}
+		}
+
+		return '';
+	}
+
+	/**
 	 * Render a single recommendation card item.
 	 *
 	 * @param int                  $post_id Post ID.
@@ -452,16 +571,8 @@ class DearC_Display {
 		$output .= '<a href="' . esc_url( $permalink ) . '" ' . $a_attrs . '>';
 
 		$thumb_html = '';
-		if ( has_post_thumbnail( $post_id ) ) {
-			$thumb      = get_the_post_thumbnail(
-				$post_id,
-				'medium',
-				array(
-					'class'   => 'dearc-thumb',
-					'alt'     => '',
-					'loading' => 'lazy',
-				)
-			);
+		$thumb      = self::get_post_card_thumbnail( $post_id, 'dearc-thumb', 'medium' );
+		if ( '' !== $thumb ) {
 			$thumb_html = '<span class="dearc-thumb-wrap">' . $thumb . '</span>';
 		}
 
@@ -1508,16 +1619,8 @@ class DearC_Display {
 		$output = '<a href="' . esc_url( $permalink ) . '" class="dearc-card-link dearc-comparison-side"' . $track_attr . '>';
 
 		// Thumbnail.
-		if ( has_post_thumbnail( $post_id ) ) {
-			$thumb   = get_the_post_thumbnail(
-				$post_id,
-				'medium',
-				array(
-					'class'   => 'dearc-comparison-thumb',
-					'alt'     => '',
-					'loading' => 'lazy',
-				)
-			);
+		$thumb = self::get_post_card_thumbnail( $post_id, 'dearc-comparison-thumb', 'medium' );
+		if ( '' !== $thumb ) {
 			$output .= '<span class="dearc-comparison-thumb-wrap">' . $thumb . '</span>';
 		}
 
