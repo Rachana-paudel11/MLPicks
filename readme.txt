@@ -4,7 +4,7 @@ Tags: related posts, related content, read next, internal links, recommendations
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.3
+Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -135,85 +135,16 @@ DearContentica is built with a strict privacy-first architecture:
 
 == Changelog ==
 
-= 1.3.3 =
-* Added pure-PHP Logistic Regression machine learning model trained with mini-batch Stochastic Gradient Descent (SGD) and L2 regularization.
-* Added [dearcontentica_recommendations] shortcode with zero-CLS skeleton placeholder cards.
-* Added high-performance /dearcontentica/v1/recommendations REST endpoint (sub-25ms response time).
-* Implemented visitor profile centroid scoring with 7-day half-life exponential time decay.
-* Added client-side recommendations hydration with privacy consent checking.
-* Added complete uninstallation cleanup for dearc_ml_model and ML cron tasks.
-
-= 1.3.2 =
-* Added anonymous reading transition tracking and {prefix}dearc_transitions table (DB version 1.3.2) for the native machine learning model.
-* Updated view tracking beacon to anonymously record transition pairs (from_post_id -> to_post_id) and maintain visitor-side localStorage reading history.
-* Implemented dearc_get_negative_samples() for training pair generation with strict validation against source post, positive post, observed transitions, and post exclusions.
-* Added dearc_record_transition(), dearc_get_post_transitions(), and dearc_get_transition_probability() helpers.
-* Automatically purge post transitions upon unpublishing or permanent deletion.
-* Added complete uninstallation cleanup for {prefix}dearc_transitions.
-
-= 1.3.1 =
-* Added compact content vector generation and {prefix}dearc_vectors table (DB version 1.3.1) for local machine learning similarity.
-* Implemented asynchronous background vector calculation and resumable batch backfill.
-* Added internal functions dearc_get_post_vector() and dearc_vector_cosine_similarity() for Phase 4c.
-* Preserved strict local privacy: article vectors are derived only from site content and nothing leaves the server.
-
-= 1.3.0 =
-* Added `[dearcontentica_related_articles]` alias shortcode supporting `count`, `heading`, and `fallback` attribute overrides.
-* Added clean Shortcode Reference card with click-to-copy buttons and attribute guides in Settings.
-* Added public template helper `dearc_get_related_articles_html()`.
-* Added `{prefix}dearc_views` table with database schema migration to version 1.3.0.
-* Added anonymous `/dearcontentica/v1/view` REST endpoint and lightweight front-end view beacon with browser-side `localStorage` daily deduplication.
-* Implemented in-memory crawler/bot filter and filterable per-post rate limiting.
-* Added setting option to ignore views from logged-in editors.
-* Added nightly WP-Cron archive roll-up job to merge daily views older than 90 days into an archive row (`1970-01-01`), pruning old records while preserving 100% of the all-time total view count.
-* Added `[dearcontentica_most_read]` shortcode supporting periods (`2` for trending, `7`, `30`, `all`), categories, custom headings, 10-minute caching, and template helper `dearc_get_most_read_html()`.
-* Extracted shared, accessible card grid and item rendering engine in DearC_Display.
-* Added `[dearcontentica_recent_articles]` discovery shortcode with count, category, post_type, exclude_current, and heading attributes.
-* Added 10-minute transient caching for recent articles with automatic cache invalidation on post publish, edit, trash, and delete.
-* Clarified that `_dearc_hide` selectively suppresses only the related content box.
-* Added complete uninstallation cleanup for `{prefix}dearc_views`, view transients, and cache salt.
-
-= 1.2.0 =
-* Reorganized admin pages under a unified top-level "DearContentica" menu (Settings and Report).
-* Upgraded matching engine to TF-IDF cosine text similarity with smoothed inverse document frequency.
-* Added rarity-weighted taxonomy scoring, ignoring the site's default category.
-* Added minimum relevance scoring threshold to filter out weak single-word overlaps.
-* Added normalized title deduplication to prevent duplicate-titled suggestions.
-* Added anonymous viewport impression tracking using IntersectionObserver with fallback.
-* Added "Track impressions" toggle in DearContentica > Settings.
-* Added multi-row atomic impression recording REST route with dedicated rate limiting.
-* Enhanced admin analytics report with Impressions, CTR, 30-day matching windows, and a "Most shown, never clicked" weak suggestions table.
-* Updated database schema to version 1.2.0 with dbDelta and automated upgrade migration.
-* Cleaned up legacy admin debug helpers.
-* Polished Read next box UI with container-adaptive CSS grid, currentColor borders, and theme inheritance.
-* Implemented accessible single-link card targets, clean semantic lists, and aria-labelledby heading association.
-* Added 3-line title clamping and fixed 16:9 lazy-loading thumbnail presentation.
-* Omitted empty image placeholder blocks for posts without featured images.
-* Consistent skipping and REST rejection of untitled post suggestions across matching, display, and analytics.
-* Primed post and thumbnail caches to optimize single post view query performance.
-* Suggestion count acts as a strict maximum; the box is never padded with unrelated content by default.
-* Added fallback mode setting: "Show only the close matches, and hide the box if there are none" (default) or "Latest posts" fallback under a separate heading.
-* Strictly excluded filler posts from impression, click, and CTR analytics tracking.
-* Added prominent [dearcontentica] shortcode display with one-click copy and explanatory tooltip on Settings page and post editor.
-* Implemented automatic stylesheet and script cache-busting using filemtime.
-* Added per-post "Hide the Read next box on this post" checkbox (`_dearc_hide`) in editor meta box.
-* Enforced strictly one box per post per page with static re-entry guard and rendered registry.
-* Strengthened frontend loop safety to render only on singular main queries, skipping feeds, excerpts, REST, and admin.
-* Added admin warning notice on Settings page if conflicting related posts plugins are active.
-* Added complete uninstallation cleanup for `_dearc_hide` and `_dearc_hand_picked` postmeta.
-
-= 1.1.0 =
-* Added privacy-friendly suggestion click tracking table and REST route with rate limiting.
-* Added admin analytics report under DearContentica > Report showing top-clicked suggestion pairs and unrecommended posts.
-* Added native WordPress privacy policy guide content via `wp_add_privacy_policy_content`.
-* Optimized visitor query execution and primed post caches.
-* Verified full compliance with WordPress Coding Standards (WPCS).
-* Added complete localization support and `.pot` template.
-
 = 1.0.0 =
-* Initial release.
-* Asynchronous WP-Cron suggestion generation and candidate caching.
-* Unicode-safe weighted matching engine with taxonomy, text overlap, and freshness decay.
-* Responsive front-end card display and `[dearcontentica]` shortcode.
-* Settings panel and editor hand-picked overrides meta box.
-* Automated database migration and multisite uninstallation routine.
+* Initial public release.
+* Asynchronous WP-Cron suggestion generation and precomputation with zero front-end query overhead.
+* Multi-factor matching engine combining rarity-weighted taxonomy proximity, TF-IDF cosine text similarity, and freshness decay tie-breakers.
+* Native pure-PHP machine learning engine trained via mini-batch SGD to score visitor reading profile centroids and empirical transition probabilities.
+* Side-by-side comparison (VS) cards with automatic competitor detection, specs, and price comparison metadata.
+* Full suite of discovery shortcodes: `[dearcontentica]`, `[dearcontentica_related_articles]`, `[dearcontentica_recent_articles]`, `[dearcontentica_most_read]`, and `[dearcontentica_recommendations]`.
+* 100% privacy-first analytics: anonymous daily click, view, and viewport impression tracking with zero personal data collection.
+* Comprehensive admin Click & Suggestion Report dashboard with 30-day top pairs, weak suggestions, and orphan post discovery.
+* Hand-picked suggestion overrides and per-post visibility controls in the post editor.
+* High-performance `/dearcontentica/v1/recommendations` and `/dearcontentica/v1/view` REST endpoints.
+* Multisite compatible with automated table provisioning and complete uninstallation cleanup.
+

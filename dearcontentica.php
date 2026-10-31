@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       DearContentica
  * Description:       Related content manager for WordPress.
- * Version:           1.3.3
+ * Version:           1.0.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            DearHive
