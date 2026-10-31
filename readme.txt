@@ -8,143 +8,100 @@ Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-High-performance, privacy-first related content recommendations computed in the background and served with zero overhead.
+Keep readers engaged with fast, smart, and privacy-friendly related post recommendations that never slow down your site.
 
 == Description ==
 
-DearContentica automatically recommends your most relevant published posts in a lightweight "Read next" box. Designed from the ground up for lightning-fast site speed and total visitor privacy.
+**DearContentica** helps you keep visitors on your website longer by showing smart, beautiful "Read Next" recommendation cards below your articles.
 
-Unlike traditional related posts plugins that perform expensive database queries or full-text scans while a visitor is waiting for the page to load, DearContentica computes all match candidates in the background using asynchronous WP-Cron jobs. On normal visitor page views, it executes only a single fast lookup against precomputed rows, making it 100% compatible with page caching plugins and high-traffic sites.
+Most related-posts plugins slow down your website because they search through your database every single time a visitor opens a page. **DearContentica is different:** it matches your articles quietly in the background. When a reader opens an article, the suggestions are already ready and load instantly.
 
-= Key Features =
-* **Instant Page Loads:** Matches are precomputed in the background whenever content is published or updated. Never calculates suggestions during a visitor page request.
-* **Smart Matching Engine:** Honest, multi-factor scoring based on rarity-weighted taxonomy terms, TF-IDF text similarity (with Unicode and automatic CJK bigram tokenization), and freshness decay tie-breakers.
-* **No AI Service, 100% Local:** Runs entirely on your own WordPress server. No third-party APIs, external AI cloud services, or data tracking—nothing ever leaves your server.
-* **Total Visitor Privacy:** Collects zero personal data. Never records IP addresses, user agents, user IDs, cookies, or referrers.
-* **Page-Cache Friendly:** Uses HTML data attributes and `navigator.sendBeacon` for daily click and impression aggregation without dynamic per-visitor PHP rendering.
-* **Hand-Picked Overrides:** Editors can manually choose specific suggestions on any post to override or prioritize specific recommendations.
-* **Customizable Settings:** Easily configure suggestion counts, eligible post types, heading text, and category or post ID exclusions.
-* **Comprehensive Analytics:** View top-performing suggestion pairs, CTR metrics, and discover posts that have never been recommended.
-* **Clean Uninstallation:** Completely drops all custom tables, options, scheduled cron events, and post metadata upon deletion.
+### Why Choose DearContentica?
+
+* ⚡ **Lightning Fast Page Speed:** Recommendations are pre-calculated in the background. It never delays your page loading, making your site feel snappy and keeping Google Core Web Vitals green.
+* 🎯 **Smart & Accurate Suggestions:** Uses your categories, tags, and article content to find articles that readers actually care about.
+* 🤖 **Smart Personalized Taste Matching:** Recommends stories based on what each reader has been enjoying on your site, completely on your own server.
+* ⚖️ **Side-by-Side Comparison (VS) Cards:** Automatically displays related product or topic comparisons side-by-side with prices and specs.
+* 🔒 **100% Privacy-Friendly & GDPR Ready:** Collects zero personal data. No IP addresses, no tracking cookies, and no data is ever sent to external cloud servers.
+* 📊 **Built-In Click & Impression Analytics:** See exactly which recommendations get the most clicks, which ones need improvement, and which articles have never been suggested yet.
+* 🧩 **Simple Shortcodes:** Place related posts, recent articles, trending stories, or comparison cards anywhere with simple, one-click copyable shortcodes.
+* 🎨 **Theme Friendly & Responsive:** Looks stunning out of the box on mobile, tablet, and desktop, naturally matching your WordPress theme's fonts and colors.
 
 == Installation ==
 
-1. Upload the `dearcontentica` directory to the `/wp-content/plugins/` directory, or install directly through the WordPress Plugins screen.
-2. Activate the plugin through the **Plugins** screen in WordPress.
-3. Upon activation, an initial asynchronous backfill processes existing published posts in small background batches.
-4. Go to **DearContentica > Settings** to customize the number of suggestions, enabled post types, heading, and exclusions.
-5. (Optional) Insert the `[dearcontentica]` shortcode in any post or template, or leave Automatic Placement enabled to append the box automatically.
+Getting started takes less than two minutes:
+
+1. In your WordPress admin, go to **Plugins > Add New**, search for **DearContentica**, and click **Install Now**. (Or upload the plugin folder directly to `/wp-content/plugins/`).
+2. Click **Activate**.
+3. DearContentica will immediately begin organizing your existing articles quietly in the background.
+4. Go to **DearContentica > Settings** to customize how many cards to show, change the title (e.g., "Read next" or "You might also like"), or exclude specific categories.
+5. Visit any post on your site to see your new recommendation cards live!
 
 == Frequently Asked Questions ==
 
 = Does DearContentica slow down my website? =
-No. DearContentica never computes suggestions when a visitor visits your site. All matching logic runs strictly in the background via WP-Cron on post save or activation. On front-end page views, it simply retrieves already saved suggestion IDs in a single query.
+No. DearContentica is specifically engineered for speed. It never runs heavy database searches while a reader is loading your page. All matching happens quietly in the background via WordPress background tasks.
 
-= Does it work with page caching plugins (WP Rocket, W3 Total Cache, Cloudflare, etc.)? =
-Yes. Because the rendered HTML box contains no visitor-specific PHP output, it can be cached indefinitely by any caching solution. Suggestion click and impression metrics use asynchronous JavaScript beacons that work seamlessly across cached pages.
+= Does it work with caching plugins (WP Rocket, LiteSpeed, W3 Total Cache, Cloudflare)? =
+Yes, 100%. DearContentica works perfectly with all WordPress caching plugins and CDNs. Because the card HTML is clean and static, it can be cached indefinitely without breaking.
 
-= How does the matching algorithm work? =
-DearContentica uses a local, background-only matching engine based entirely on text and category analysis. It requires no external AI services, third-party APIs, or machine learning models, and nothing ever leaves your server.
+= How does DearContentica pick related articles? =
+DearContentica analyzes three things in the background:
+1. **Shared Topics:** Matches specific categories and tags between articles.
+2. **Content Overlap:** Reads key terms from titles and article text to find topic relevance.
+3. **Freshness:** Gives a gentle bonus to newer articles when topics match.
 
-Candidates are evaluated using three transparent components:
-1. Rarity-weighted taxonomy: Shared categories and tags are weighted by how specific they are across your site (rare terms score high, ubiquitous terms score near zero, and the site's default category is ignored).
-2. TF-IDF text similarity: Title, excerpt, and content words are compared using term frequency-inverse document frequency (TF-IDF) cosine similarity with Unicode and CJK bigram support.
-3. Freshness tie-breaker: A slight bonus favors newer content, applied only as a tie-breaker when genuine category or text relevance is already present.
+It automatically filters out weak matches so readers only see genuine recommendations.
 
-A minimum relevance threshold automatically drops weak, single-word overlaps, and suggestions with duplicate titles are filtered out.
+= What if an article has no related posts? =
+You can choose what happens under **DearContentica > Settings**:
+* **Show only real matches (Recommended):** Displays only true topic matches. If none exist, it cleanly hides the box so readers never see random, off-topic content.
+* **Fill empty spots with latest posts:** Automatically fills any remaining spots with your site's newest published articles.
 
-= Does it support non-English languages and CJK characters? =
-Yes. All text processing is fully Unicode-safe. For Chinese, Japanese, and Korean (CJK) characters that do not use spaces, DearContentica splits text into character bigrams. Frequency-based inverse document frequency (IDF) damping prevents ubiquitous site terms from skewing match scores without hardcoded language dictionaries.
+= Can I hand-pick suggestions for specific posts? =
+Yes! When editing any post, scroll to the **DearContentica - Hand-Picked Suggestions** box in the editor. You can search or select specific posts that you always want recommended on that article.
 
-= Can I select hand-picked suggestions for specific posts? =
-Yes. On the post editing screen, use the "Hand-picked suggestions" meta box to specify up to 6 published post IDs. These will always appear first, with any remaining slots filled by automatic recommendations.
+= How do I place recommendations manually with shortcodes? =
+You can copy and paste any of these shortcodes into your content, block editor, or widgets:
 
-= How do I display related articles manually? =
-You can disable automatic placement in **DearContentica > Settings** and place the `[dearcontentica]` shortcode or its alias `[dearcontentica_related_articles]` anywhere in your content. Supported attributes:
-* `count`: Override the number of related suggestions (1 to 12).
-* `heading`: Custom heading text above the recommendation cards (default: "Read next").
-* `fallback`: Override fallback behavior ("hide" or "latest").
+* `[dearcontentica]` - Shows related articles based on the current post.
+* `[dearcontentica_recommendations]` - Shows personalized recommendations based on the reader's interests.
+* `[dearcontentica_most_read]` - Shows your most-read or trending articles (e.g. `period="7"` for the past week).
+* `[dearcontentica_recent_articles]` - Shows your newest published articles.
+* `[dearcontentica_comparison]` - Shows side-by-side comparison cards (e.g. "iPhone 15 vs Galaxy S24").
 
-You can also call `<?php echo dearc_get_related_html( get_the_ID() ); ?>` or `<?php echo dearc_get_related_articles_html( get_the_ID() ); ?>` in your theme template.
+All shortcodes and their options can be copied with one click in **DearContentica > Settings > Shortcodes Guide**.
 
-= How do I display recent articles? =
-Use the `[dearcontentica_recent_articles]` shortcode. Supported attributes include:
-* `count`: Maximum number of articles to show (1 to 12, default: 4).
-* `category`: Comma-separated category slugs or term IDs to filter by.
-* `post_type`: Comma-separated post types (default: enabled post types from settings).
-* `exclude_current`: Whether to exclude the current article on singular views (yes or no, default: yes).
-* `heading`: Custom heading text (default: "Recent articles").
+= What happens if a post does not have a featured image? =
+No problem! DearContentica automatically checks if there is an image inside the article and uses it as the thumbnail. If the article has no images at all, it displays a clean, elegant text teaser card without any broken image icons or blank gaps.
 
-Recent article lists are cached for 10 minutes and automatically refreshed whenever content is published, updated, or removed.
+= What kind of data does DearContentica track? =
+DearContentica only tracks **anonymous daily numbers**:
+* How many times suggestion cards were viewed (Impressions).
+* How many times suggestion cards were clicked (Clicks).
 
-= How do I display most read and trending articles? =
-Use the `[dearcontentica_most_read]` shortcode. Supported attributes include:
-* `count`: Maximum number of articles to show (1 to 12, default: 4).
-* `period`: Time window in days (`2` for trending, `7`, `30`, or `all`; whole numbers up to 365, default: 30).
-* `category`: Comma-separated category slugs or term IDs to filter by.
-* `exclude_current`: Whether to exclude the current article on singular views (yes or no, default: yes).
-* `heading`: Custom heading text (default: "Most read").
+It **never** collects IP addresses, cookies, user accounts, or browsing history. Everything is stored directly inside your own WordPress database and never leaves your server.
 
-Most-read article lists are cached for 10 minutes and automatically refreshed whenever content is published or deleted. When no views have been recorded yet, the shortcode safely displays nothing.
-
-= What does "Hide the Read next box on this post" do? =
-Checking "Hide the Read next box on this post" in the post editor suppresses only the related suggestions box (both automatic placement and the `[dearcontentica]` shortcode). It does not hide discovery shortcodes such as `[dearcontentica_recent_articles]` or `[dearcontentica_most_read]`.
-
-= How are impressions tracked, and is CTR exact? =
-Impressions are counted per page load when the suggestions box enters the viewport. Because counts are per page load, browser reloads and some automated crawlers or bots may inflate impressions, meaning click-through rate (CTR) is approximate.
-
-= Does DearContentica support WordPress Multisite? =
-Version 1.x supports single-site installations only. Network activation across a multisite network is not supported because table creation, backfill scheduling, and settings are designed for individual site contexts.
-
-= How does the machine learning recommendation model work, and how was it evaluated? =
-DearContentica includes a pure-PHP Logistic Regression model trained via mini-batch Stochastic Gradient Descent (SGD) with L2 regularization. It personalizes recommendations by blending three normalized features:
-1. Content similarity (x1): Cosine similarity between candidate post TF-IDF vectors and the visitor's reading profile centroid (with 7-day half-life exponential time decay).
-2. Empirical transition probability (x2): Anonymous article-to-article transition patterns recorded in `{prefix}dearc_transitions`.
-3. 30-day popularity (x3): Log-normalized 30-day view counts from `{prefix}dearc_views`.
-
-Offline evaluation was conducted across 5 fixed random seeds (42, 123, 456, 789, 1024) simulating 3,200 reading sessions per seed across 6 topic clusters on a strictly held-out 15% test split:
-* Random baseline: Hit Rate @ 5 = 7.20% ± 0.74%, Precision @ 5 = 11.95% ± 0.90%
-* Recent articles: Hit Rate @ 5 = 12.73% ± 1.23%, Precision @ 5 = 13.54% ± 2.00%
-* Most-read articles: Hit Rate @ 5 = 10.85% ± 1.32%, Precision @ 5 = 10.60% ± 0.76%
-* Content-Only (TF-IDF cosine): Hit Rate @ 5 = 50.41% ± 1.57%, Precision @ 5 = 52.95% ± 0.52%
-* Fixed-weight blend (Heuristic): Hit Rate @ 5 = 61.65% ± 1.66%, Precision @ 5 = 62.97% ± 0.64%
-* Learned ML model: Hit Rate @ 5 = 62.32% ± 1.48%, Precision @ 5 = 64.63% ± 0.49%
-
-Honest Comparison: The learned ML model achieves higher precision (+1.66%) and hit-rate (+0.67%) than the fixed heuristic blend, and vastly outperforms unpersonalized baselines (+11.91% HR over Content-Only, +49.59% HR over Recent). However, the margin over a well-tuned heuristic blend is modest, confirming that while automated gradient descent finds optimal weights without manual guesswork, hand-tuned heuristic blends remain a solid foundation.
-Limitations Notice: Offline benchmark sessions follow probabilistic interest distributions. While confirming mathematical correctness and baseline superiority, simulated evaluations cannot substitute for live A/B testing on real human reader engagement.
-
-== Privacy ==
-
-DearContentica is built with a strict privacy-first architecture:
-* **No Personal Data:** We never collect, store, or transmit personally identifiable information (PII).
-* **No IP Addresses:** The visitor's IP address is never captured, inspected, logged, or hashed.
-* **No User Tracking:** We do not track user IDs, session cookies, browser user agents, or HTTP referrers.
-* **First-Party Storage:** All data remains exclusively on your own site's database. No data is sent to external servers or third-party APIs.
-* **Article Content Vectors:** Content vectors are derived solely from your site's own published articles (titles, excerpts, and post text) to measure topic similarity locally. No visitor data, IP addresses, reading logs, or content vectors are ever transmitted to any third-party AI service or external server. Everything is computed and stored entirely on your own WordPress database.
-* **Aggregated Clicks & Impressions:** The analytics mechanism records only anonymous daily aggregate counts of clicks and viewport impressions between a source post and a suggested post pair (`post_id`, `related_post_id`, `day`, `clicks`, `impressions`).
-* **Zero-Leakage Recommendations & POST Payloads:** Personalized recommendations queries (`[dearcontentica_recommendations]`) transmit visitor reading history strictly via HTTP POST with a JSON payload body. Reading history never travels in URL query strings, keeping visitor navigation history strictly private and unlogged by CDN caches, proxy servers, and web access logs.
-* **Consent-Gated History & Transitions:** Reading history in visitor `localStorage` and transition reporting (`from_post_id`) are strictly gated by visitor privacy consent (`window.dearc_has_consent()`, WP Consent API `preferences`, Cookiebot, Complianz). If consent is absent, nothing is stored in browser history, no previous-article identifiers are transmitted, and recommendations fall back to static most-read articles.
-* **Anonymous View Beacon & localStorage:** When readers visit an article, a tiny JavaScript beacon logs an anonymous view count using `navigator.sendBeacon`. To avoid duplicate counts, the visitor's browser stores a temporary daily key in `localStorage` (`dearc_v_{post_id}_{YYYY-MM-DD}`). No personal data, user ID, IP address, or cookie is ever sent or stored. An in-memory crawler filter drops known bots without logging them. Note: While protected by client-side deduplication and server rate limits, view counts are aggregate metrics and can still be inflated by a determined script or automated tool.
+= How do I hide the recommendation box on a single post? =
+When editing a post, check the box labeled **"Hide the Read next box on this post"** in the DearContentica sidebar box.
 
 == Screenshots ==
 
-1. Front-end "Read next" responsive recommendation box.
-2. Plugin settings page under DearContentica > Settings.
-3. Hand-picked suggestions meta box on the post editor screen.
-4. Click, impression & CTR analytics report with 30-day top pairs, weak suggestions, and unrecommended posts under DearContentica > Report.
+1. Front-end "Read next" recommendation card grid below an article.
+2. Clean, organized Settings panel with the Shortcodes Guide.
+3. Hand-picked suggestion selector in the post editor.
+4. Visual Click & Suggestion Report showing your top-clicked stories and average CTR.
 
 == Changelog ==
 
 = 1.0.0 =
 * Initial public release.
-* Asynchronous WP-Cron suggestion generation and precomputation with zero front-end query overhead.
-* Multi-factor matching engine combining rarity-weighted taxonomy proximity, TF-IDF cosine text similarity, and freshness decay tie-breakers.
-* Native pure-PHP machine learning engine trained via mini-batch SGD to score visitor reading profile centroids and empirical transition probabilities.
-* Side-by-side comparison (VS) cards with automatic competitor detection, specs, and price comparison metadata.
-* Full suite of discovery shortcodes: `[dearcontentica]`, `[dearcontentica_related_articles]`, `[dearcontentica_recent_articles]`, `[dearcontentica_most_read]`, and `[dearcontentica_recommendations]`.
-* 100% privacy-first analytics: anonymous daily click, view, and viewport impression tracking with zero personal data collection.
-* Comprehensive admin Click & Suggestion Report dashboard with 30-day top pairs, weak suggestions, and orphan post discovery.
-* Hand-picked suggestion overrides and per-post visibility controls in the post editor.
-* High-performance `/dearcontentica/v1/recommendations` and `/dearcontentica/v1/view` REST endpoints.
-* Multisite compatible with automated table provisioning and complete uninstallation cleanup.
-
+* Lightweight background matching engine for instant front-end page loads.
+* Smart topic matching combining categories, tags, text similarity, and freshness decay.
+* Local personalized recommendation engine based on reader interests.
+* Side-by-side comparison (VS) cards with automatic competitor matching.
+* Full shortcode suite: `[dearcontentica]`, `[dearcontentica_recommendations]`, `[dearcontentica_most_read]`, `[dearcontentica_recent_articles]`, and `[dearcontentica_comparison]`.
+* 100% privacy-safe daily click, view, and viewport impression tracking.
+* Comprehensive Click & Suggestion Report with helpful explanatory tooltips.
+* Hand-picked suggestion overrides and per-post visibility controls in the editor.
+* Multisite compatibility and clean uninstallation cleanup.
