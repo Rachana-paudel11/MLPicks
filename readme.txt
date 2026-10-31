@@ -16,16 +16,16 @@ Keep readers engaged with fast, smart, and privacy-friendly related post recomme
 
 Most related-posts plugins slow down your website because they search through your database every single time a visitor opens a page. **DearContentica is different:** it matches your articles quietly in the background. When a reader opens an article, the suggestions are already ready and load instantly.
 
-### Why Choose DearContentica?
+= Key Features =
 
-* ⚡ **Lightning Fast Page Speed:** Recommendations are pre-calculated in the background. It never delays your page loading, making your site feel snappy and keeping Google Core Web Vitals green.
-* 🎯 **Smart & Accurate Suggestions:** Uses your categories, tags, and article content to find articles that readers actually care about.
-* 🤖 **Smart Personalized Taste Matching:** Recommends stories based on what each reader has been enjoying on your site, completely on your own server.
-* ⚖️ **Side-by-Side Comparison (VS) Cards:** Automatically displays related product or topic comparisons side-by-side with prices and specs.
-* 🔒 **100% Privacy-Friendly & GDPR Ready:** Collects zero personal data. No IP addresses, no tracking cookies, and no data is ever sent to external cloud servers.
-* 📊 **Built-In Click & Impression Analytics:** See exactly which recommendations get the most clicks, which ones need improvement, and which articles have never been suggested yet.
-* 🧩 **Simple Shortcodes:** Place related posts, recent articles, trending stories, or comparison cards anywhere with simple, one-click copyable shortcodes.
-* 🎨 **Theme Friendly & Responsive:** Looks stunning out of the box on mobile, tablet, and desktop, naturally matching your WordPress theme's fonts and colors.
+* **Lightning Fast Page Speed:** Recommendations are pre-calculated in the background. It never delays your page loading, making your site feel snappy and keeping Google Core Web Vitals green.
+* **Smart & Accurate Suggestions:** Uses your categories, tags, and article content to find articles that readers actually care about.
+* **Smart Personalized Taste Matching:** Recommends stories based on what each reader has been enjoying on your site, completely on your own server.
+* **Side-by-Side Comparison (VS) Cards:** Automatically displays related product or topic comparisons side-by-side with prices and specs.
+* **100% Privacy-Friendly & GDPR Ready:** Collects zero personal data. No IP addresses, no tracking cookies, and no data is ever sent to external cloud servers.
+* **Built-In Click & Impression Analytics:** See exactly which recommendations get the most clicks, which ones need improvement, and which articles have never been suggested yet.
+* **Simple Shortcodes:** Place related posts, recent articles, trending stories, or comparison cards anywhere with simple, one-click copyable shortcodes.
+* **Theme Friendly & Responsive:** Looks clean and professional out of the box on mobile, tablet, and desktop, naturally matching your WordPress theme's fonts and colors.
 
 == Installation ==
 
