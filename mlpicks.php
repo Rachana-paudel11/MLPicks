@@ -108,10 +108,11 @@ function mlpicks_get_post_vector( int $post_id, bool $force_refresh = false ): ?
 	global $wpdb;
 	$table = $wpdb->prefix . 'mlpicks_vectors';
 
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 	$row = $wpdb->get_row(
 		$wpdb->prepare(
-			"SELECT terms_json, norm FROM {$table} WHERE post_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			'SELECT terms_json, norm FROM %i WHERE post_id = %d',
+			$table,
 			$post_id
 		)
 	);
@@ -223,6 +224,7 @@ if ( ! function_exists( 'dearc_get_related_html' ) ) {
 	 * @param array<string, mixed> $args    Optional. Display overrides.
 	 * @return string Escaped HTML markup.
 	 */
+	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- Backward compatibility alias for legacy theme integration.
 	function dearc_get_related_html( int $post_id, array $args = array() ): string {
 		return mlpicks_get_related_html( $post_id, $args );
 	}
@@ -236,6 +238,7 @@ if ( ! function_exists( 'dearc_get_related_articles_html' ) ) {
 	 * @param array<string, mixed> $args    Optional. Display overrides.
 	 * @return string Escaped HTML markup.
 	 */
+	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- Backward compatibility alias for legacy theme integration.
 	function dearc_get_related_articles_html( int $post_id, array $args = array() ): string {
 		return mlpicks_get_related_html( $post_id, $args );
 	}
@@ -248,6 +251,7 @@ if ( ! function_exists( 'dearc_get_recent_articles_html' ) ) {
 	 * @param array<string, mixed> $args Display arguments.
 	 * @return string Escaped HTML markup or empty string.
 	 */
+	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- Backward compatibility alias for legacy theme integration.
 	function dearc_get_recent_articles_html( array $args = array() ): string {
 		return mlpicks_get_recent_articles_html( $args );
 	}
@@ -260,6 +264,7 @@ if ( ! function_exists( 'dearc_get_most_read_html' ) ) {
 	 * @param array<string, mixed> $args Display arguments.
 	 * @return string Escaped HTML markup or empty string.
 	 */
+	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- Backward compatibility alias for legacy theme integration.
 	function dearc_get_most_read_html( array $args = array() ): string {
 		return mlpicks_get_most_read_html( $args );
 	}
@@ -272,6 +277,7 @@ if ( ! function_exists( 'dearc_get_recommendations_html' ) ) {
 	 * @param array<string, mixed> $args Display arguments.
 	 * @return string Escaped HTML markup.
 	 */
+	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- Backward compatibility alias for legacy theme integration.
 	function dearc_get_recommendations_html( array $args = array() ): string {
 		return mlpicks_get_recommendations_html( $args );
 	}

@@ -134,10 +134,11 @@ function mlpicks_delete_post_related_rows( int $post_id ): void {
 	global $wpdb;
 	$table_name = $wpdb->prefix . 'mlpicks_related';
 
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table operations.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 	$wpdb->query(
 		$wpdb->prepare(
-			"DELETE FROM {$table_name} WHERE post_id = %d OR related_post_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			'DELETE FROM %i WHERE post_id = %d OR related_post_id = %d',
+			$table_name,
 			$post_id,
 			$post_id
 		)
@@ -189,10 +190,11 @@ function mlpicks_compute_and_save_matches( int $post_id ): void {
 	$table_name = $wpdb->prefix . 'mlpicks_related';
 
 	// 1. Delete old rows where this post is the source post_id.
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table operations.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 	$wpdb->query(
 		$wpdb->prepare(
-			"DELETE FROM {$table_name} WHERE post_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			'DELETE FROM %i WHERE post_id = %d',
+			$table_name,
 			$post_id
 		)
 	);
@@ -204,10 +206,11 @@ function mlpicks_compute_and_save_matches( int $post_id ): void {
 	// 2. Insert newly computed matches.
 	$updated_at = current_time( 'mysql', true );
 	foreach ( $related as $related_post_id => $score ) {
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table operations.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$wpdb->query(
 			$wpdb->prepare(
-				"INSERT INTO {$table_name} (post_id, related_post_id, score, updated_at) VALUES (%d, %d, %f, %s)", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				'INSERT INTO %i (post_id, related_post_id, score, updated_at) VALUES (%d, %d, %f, %s)',
+				$table_name,
 				$post_id,
 				(int) $related_post_id,
 				(float) $score,

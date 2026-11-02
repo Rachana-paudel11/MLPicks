@@ -259,7 +259,7 @@ class MLPicks_Display {
 			);
 			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- $sql is prepared above.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql is prepared above.
 			$auto_candidates = $wpdb->get_col( $sql );
 			if ( ! empty( $auto_candidates ) ) {
 				foreach ( $auto_candidates as $cand_id ) {
@@ -296,6 +296,7 @@ class MLPicks_Display {
 					'post_type'              => $post->post_type,
 					'post_status'            => 'publish',
 					'posts_per_page'         => max( 12, $needed * 2 ),
+					// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- Excludes current post and already-selected IDs.
 					'post__not_in'           => $fallback_exclude,
 					'has_password'           => false,
 					'orderby'                => 'date',
@@ -800,6 +801,7 @@ class MLPicks_Display {
 		);
 
 		if ( ! empty( $post__not_in ) ) {
+			// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- Excludes already-rendered and excluded posts.
 			$query_args['post__not_in'] = $post__not_in;
 		}
 
@@ -975,16 +977,18 @@ class MLPicks_Display {
 			return '';
 		}
 
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name cannot be prepared with %s.
 		if ( 'all' === $period ) {
 			// All-time: sum all historical days including 1970-01-01 archive row.
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 			$rows = $wpdb->get_results(
-				"SELECT post_id, SUM(views) AS total_views
-				FROM {$table_views}
-				GROUP BY post_id
-				ORDER BY total_views DESC
-				LIMIT 50",
+				$wpdb->prepare(
+					'SELECT post_id, SUM(views) AS total_views
+					FROM %i
+					GROUP BY post_id
+					ORDER BY total_views DESC
+					LIMIT 50',
+					$table_views
+				),
 				ARRAY_A
 			);
 		} else {
@@ -992,16 +996,18 @@ class MLPicks_Display {
 			$cutoff = gmdate( 'Y-m-d', strtotime( "-{$days} days" ) );
 
 			// Specific period (e.g. 2 for trending, 7, 30): exclude archive row (1970-01-01).
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT post_id, SUM(views) AS total_views
-					FROM {$table_views}
-					WHERE day >= %s AND day != '1970-01-01'
+					'SELECT post_id, SUM(views) AS total_views
+					FROM %i
+					WHERE day >= %s AND day != %s
 					GROUP BY post_id
 					ORDER BY total_views DESC
-					LIMIT 50",
-					$cutoff
+					LIMIT 50',
+					$table_views,
+					$cutoff,
+					'1970-01-01'
 				),
 				ARRAY_A
 			);
@@ -1298,34 +1304,34 @@ class MLPicks_Display {
 
 		if ( 0 === $period ) {
 			// All-time query.
-			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-			$rows = $wpdb->get_results(
-				"SELECT post_id, SUM(views) AS total_views 
-				FROM {$table_views} 
-				GROUP BY post_id 
-				ORDER BY total_views DESC 
-				LIMIT 50",
-				ARRAY_A
-			);
-			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
-		} else {
-			$cutoff = gmdate( 'Y-m-d', strtotime( "-{$period} days" ) );
-			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT post_id, SUM(views) AS total_views 
-					FROM {$table_views} 
+					'SELECT post_id, SUM(views) AS total_views 
+					FROM %i 
+					GROUP BY post_id 
+					ORDER BY total_views DESC 
+					LIMIT 50',
+					$table_views
+				),
+				ARRAY_A
+			);
+		} else {
+			$cutoff = gmdate( 'Y-m-d', strtotime( "-{$period} days" ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT post_id, SUM(views) AS total_views 
+					FROM %i 
 					WHERE day >= %s 
 					GROUP BY post_id 
 					ORDER BY total_views DESC 
-					LIMIT 50",
+					LIMIT 50',
+					$table_views,
 					$cutoff
 				),
 				ARRAY_A
 			);
-			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		}
 
 		if ( empty( $rows ) ) {
@@ -1587,7 +1593,7 @@ class MLPicks_Display {
 				);
 				// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Query prepared above.
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Query prepared above.
 				$auto_candidates = $wpdb->get_col( $sql );
 				if ( ! empty( $auto_candidates ) ) {
 					foreach ( $auto_candidates as $cand_id ) {
@@ -1610,6 +1616,7 @@ class MLPicks_Display {
 					'post_type'      => mlpicks_get_enabled_post_types(),
 					'post_status'    => 'publish',
 					'posts_per_page' => $needed * 2,
+					// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- Excludes current post and already-chosen competitors.
 					'post__not_in'   => $exclude_all,
 					'orderby'        => 'date',
 					'order'          => 'DESC',

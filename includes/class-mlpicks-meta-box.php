@@ -67,6 +67,7 @@ function mlpicks_render_hand_picked_meta_box( $post ): void {
 			'post_status'    => 'publish',
 			'has_password'   => false,
 			'posts_per_page' => 100,
+			// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- Excludes current post being edited.
 			'post__not_in'   => array( $post->ID ),
 			'orderby'        => 'title',
 			'order'          => 'ASC',

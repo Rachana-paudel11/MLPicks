@@ -295,19 +295,18 @@ class MLPicks_ML {
 			static $max_views     = 1;
 
 			if ( null === $runtime_views ) {
-				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 				$rows = $wpdb->get_results(
 					$wpdb->prepare(
-						"SELECT post_id, SUM(views) AS total_views 
-						FROM {$table_views} 
+						'SELECT post_id, SUM(views) AS total_views 
+						FROM %i 
 						WHERE day >= %s 
-						GROUP BY post_id",
+						GROUP BY post_id',
+						$table_views,
 						$cutoff
 					),
 					ARRAY_A
 				);
-				// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 				$runtime_views = array();
 				$max_v         = 1;
@@ -510,16 +509,17 @@ class MLPicks_ML {
 		$table_transitions = $wpdb->prefix . 'mlpicks_transitions';
 
 		// 1. Fetch observed positive transition pairs.
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$transitions = $wpdb->get_results(
-			"SELECT from_post_id, to_post_id, weight 
-			FROM {$table_transitions} 
-			ORDER BY weight DESC 
-			LIMIT 500",
+			$wpdb->prepare(
+				'SELECT from_post_id, to_post_id, weight 
+				FROM %i 
+				ORDER BY weight DESC 
+				LIMIT 500',
+				$table_transitions
+			),
 			ARRAY_A
 		);
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
 
 		if ( empty( $transitions ) ) {
 			// No data to train yet; keep current weights.
@@ -803,6 +803,7 @@ class MLPicks_ML {
 						'post_status'      => 'publish',
 						'posts_per_page'   => $needed,
 						'category__in'     => $valid_cats,
+						// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Exclude current post and already-picked candidate IDs.
 						'exclude'          => array_merge( $exclude_ids, $picked ),
 						'orderby'          => 'date',
 						'order'            => 'DESC',
@@ -853,7 +854,7 @@ class MLPicks_ML {
 			);
 			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 			$rel = $wpdb->get_col( $sql );
 			if ( ! empty( $rel ) ) {
 				$candidate_ids = array_merge( $candidate_ids, array_map( 'intval', $rel ) );
@@ -863,10 +864,11 @@ class MLPicks_ML {
 		// 2. Add observed transitions from recent post.
 		if ( ! empty( $history_ids ) ) {
 			$last_id = (int) $history_ids[0];
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 			$trans = $wpdb->get_col(
 				$wpdb->prepare(
-					"SELECT to_post_id FROM {$table_trans} WHERE from_post_id = %d LIMIT 20", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					'SELECT to_post_id FROM %i WHERE from_post_id = %d LIMIT 20',
+					$table_trans,
 					$last_id
 				)
 			);
@@ -1057,18 +1059,20 @@ class MLPicks_ML {
 		// 2. Feature c2: Mutual Reciprocity Score (A <-> B).
 		global $wpdb;
 		$table_rel = $wpdb->prefix . 'mlpicks_related';
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$score_ab = (float) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT score FROM {$table_rel} WHERE post_id = %d AND related_post_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				'SELECT score FROM %i WHERE post_id = %d AND related_post_id = %d',
+				$table_rel,
 				$source_id,
 				$candidate_id
 			)
 		);
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$score_ba = (float) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT score FROM {$table_rel} WHERE post_id = %d AND related_post_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				'SELECT score FROM %i WHERE post_id = %d AND related_post_id = %d',
+				$table_rel,
 				$candidate_id,
 				$source_id
 			)
@@ -1212,7 +1216,7 @@ class MLPicks_ML {
 			);
 			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 			$rel_cands = $wpdb->get_col( $sql );
 			if ( ! empty( $rel_cands ) ) {
 				$candidates = array_merge( $candidates, array_map( 'intval', $rel_cands ) );
@@ -1239,7 +1243,7 @@ class MLPicks_ML {
 			);
 			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 			$cat_cands = $wpdb->get_col( $cat_sql );
 			if ( ! empty( $cat_cands ) ) {
 				$candidates = array_merge( $candidates, array_map( 'intval', $cat_cands ) );

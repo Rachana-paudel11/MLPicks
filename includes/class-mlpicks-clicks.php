@@ -42,7 +42,7 @@ function mlpicks_install_tables(): void {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $old_table ) ) === $old_table &&
 			$wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $new_table ) ) !== $new_table ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-			$wpdb->query( "RENAME TABLE `{$old_table}` TO `{$new_table}`" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$wpdb->query( "RENAME TABLE `{$old_table}` TO `{$new_table}`" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		}
 	}
 
@@ -226,6 +226,7 @@ function mlpicks_register_click_route(): void {
 					'default'           => 4,
 					'sanitize_callback' => 'absint',
 				),
+				// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- REST route parameter definition, not a WP_Query argument.
 				'exclude' => array(
 					'required'          => false,
 					'type'              => 'integer',
@@ -383,10 +384,11 @@ function mlpicks_handle_click_tracking( WP_REST_Request $request ): WP_REST_Resp
 	global $wpdb;
 	$table_related = $wpdb->prefix . 'mlpicks_related';
 
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Querying custom table.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 	$is_valid_suggestion = (bool) $wpdb->get_var(
 		$wpdb->prepare(
-			"SELECT 1 FROM {$table_related} WHERE post_id = %d AND related_post_id = %d LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			'SELECT 1 FROM %i WHERE post_id = %d AND related_post_id = %d LIMIT 1',
+			$table_related,
 			$post_id,
 			$related_post_id
 		)
@@ -408,19 +410,18 @@ function mlpicks_handle_click_tracking( WP_REST_Request $request ): WP_REST_Resp
 	$table_clicks = $wpdb->prefix . 'mlpicks_clicks';
 	$today        = current_time( 'Y-m-d', true );
 
-	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name cannot be prepared with %s.
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table write.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 	$wpdb->query(
 		$wpdb->prepare(
-			"INSERT INTO {$table_clicks} (post_id, related_post_id, day, clicks, impressions) 
+			'INSERT INTO %i (post_id, related_post_id, day, clicks, impressions) 
 			VALUES (%d, %d, %s, 1, 0) 
-			ON DUPLICATE KEY UPDATE clicks = clicks + 1",
+			ON DUPLICATE KEY UPDATE clicks = clicks + 1',
+			$table_clicks,
 			$post_id,
 			$related_post_id,
 			$today
 		)
 	);
-	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 	return new WP_REST_Response( array( 'success' => true ), 200 );
 }
@@ -515,10 +516,11 @@ function mlpicks_handle_impression_tracking( WP_REST_Request $request ): WP_REST
 	global $wpdb;
 	$table_related = $wpdb->prefix . 'mlpicks_related';
 
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table lookup.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 	$saved_ids            = $wpdb->get_col(
 		$wpdb->prepare(
-			"SELECT related_post_id FROM {$table_related} WHERE post_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			'SELECT related_post_id FROM %i WHERE post_id = %d',
+			$table_related,
 			$post_id
 		)
 	);
@@ -572,16 +574,17 @@ function mlpicks_handle_impression_tracking( WP_REST_Request $request ): WP_REST
 	}
 
 	$query_placeholders = implode( ', ', $placeholders );
+	array_unshift( $values, $table_clicks );
 	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 	$sql = $wpdb->prepare(
-		"INSERT INTO {$table_clicks} (post_id, related_post_id, day, clicks, impressions) 
+		"INSERT INTO %i (post_id, related_post_id, day, clicks, impressions) 
 		VALUES {$query_placeholders} 
 		ON DUPLICATE KEY UPDATE impressions = impressions + 1",
 		$values
 	);
 	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 	$wpdb->query( $sql );
 
 	return new WP_REST_Response( array( 'recorded' => count( $valid_ids ) ), 200 );
@@ -709,16 +712,15 @@ function mlpicks_handle_view_tracking( WP_REST_Request $request ): WP_REST_Respo
 	$table_views = $wpdb->prefix . 'mlpicks_views';
 	$today       = current_time( 'Y-m-d', true );
 
-	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name cannot be prepared with %s.
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 	$wpdb->query(
 		$wpdb->prepare(
-			"INSERT INTO {$table_views} (post_id, day, views) VALUES (%d, %s, 1) ON DUPLICATE KEY UPDATE views = views + 1",
+			'INSERT INTO %i (post_id, day, views) VALUES (%d, %s, 1) ON DUPLICATE KEY UPDATE views = views + 1',
+			$table_views,
 			$post_id,
 			$today
 		)
 	);
-	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 	$transition_recorded = false;
 	if ( $from_post_id > 0 && $from_post_id !== $post_id ) {
@@ -751,24 +753,27 @@ function mlpicks_run_views_rollup(): bool {
 	$wpdb->query( 'START TRANSACTION' );
 
 	// 1. Roll older rows into 1970-01-01 archive row per post using one cutoff date value.
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 	$insert_res = $wpdb->query(
 		$wpdb->prepare(
-			"INSERT INTO {$table_views} (post_id, day, views)
+			"INSERT INTO %i (post_id, day, views)
 			SELECT post_id, '1970-01-01', SUM(views)
-			FROM {$table_views}
+			FROM %i
 			WHERE day < %s AND day != '1970-01-01'
 			GROUP BY post_id
 			ON DUPLICATE KEY UPDATE views = views + VALUES(views)",
+			$table_views,
+			$table_views,
 			$cutoff_date
 		)
 	);
 
 	// 2. Delete the summarized rows older than 90 days (strictly keeping 1970-01-01).
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 	$delete_res = $wpdb->query(
 		$wpdb->prepare(
-			"DELETE FROM {$table_views} WHERE day < %s AND day != '1970-01-01'",
+			"DELETE FROM %i WHERE day < %s AND day != '1970-01-01'",
+			$table_views,
 			$cutoff_date
 		)
 	);
@@ -851,13 +856,13 @@ function mlpicks_record_transition( int $from_post_id, int $to_post_id, float $w
 	$table_transitions = $wpdb->prefix . 'mlpicks_transitions';
 	$now               = current_time( 'mysql', true );
 
-	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name.
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 	$result = $wpdb->query(
 		$wpdb->prepare(
-			"INSERT INTO {$table_transitions} (from_post_id, to_post_id, weight, updated_at)
+			'INSERT INTO %i (from_post_id, to_post_id, weight, updated_at)
 			VALUES (%d, %d, %f, %s)
-			ON DUPLICATE KEY UPDATE weight = weight + %f, updated_at = %s",
+			ON DUPLICATE KEY UPDATE weight = weight + %f, updated_at = %s',
+			$table_transitions,
 			$from_post_id,
 			$to_post_id,
 			$weight,
@@ -866,7 +871,6 @@ function mlpicks_record_transition( int $from_post_id, int $to_post_id, float $w
 			$now
 		)
 	);
-	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 	return false !== $result;
 }
@@ -886,10 +890,11 @@ function mlpicks_get_post_transitions( int $from_post_id ): array {
 	global $wpdb;
 	$table_transitions = $wpdb->prefix . 'mlpicks_transitions';
 
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 	$results = $wpdb->get_results(
 		$wpdb->prepare(
-			"SELECT to_post_id, weight FROM {$table_transitions} WHERE from_post_id = %d ORDER BY weight DESC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			'SELECT to_post_id, weight FROM %i WHERE from_post_id = %d ORDER BY weight DESC',
+			$table_transitions,
 			$from_post_id
 		),
 		ARRAY_A
@@ -950,16 +955,15 @@ function mlpicks_delete_post_transitions( int $post_id ): int {
 	global $wpdb;
 	$table_transitions = $wpdb->prefix . 'mlpicks_transitions';
 
-	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name.
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 	$deleted = $wpdb->query(
 		$wpdb->prepare(
-			"DELETE FROM {$table_transitions} WHERE from_post_id = %d OR to_post_id = %d",
+			'DELETE FROM %i WHERE from_post_id = %d OR to_post_id = %d',
+			$table_transitions,
 			$post_id,
 			$post_id
 		)
 	);
-	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 	return false !== $deleted ? (int) $deleted : 0;
 }
@@ -1019,10 +1023,11 @@ function mlpicks_get_negative_samples( int $from_post_id, int $positive_post_id,
 
 	// Exclude all posts that have an observed transition originating from $from_post_id.
 	if ( $from_post_id > 0 ) {
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$observed_transitions = $wpdb->get_col(
 			$wpdb->prepare(
-				"SELECT to_post_id FROM {$table_transitions} WHERE from_post_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				'SELECT to_post_id FROM %i WHERE from_post_id = %d',
+				$table_transitions,
 				$from_post_id
 			)
 		);

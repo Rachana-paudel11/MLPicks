@@ -348,6 +348,7 @@ class MLPicks_Matcher {
 				'post_type'              => $candidate_post_types,
 				'post_status'            => 'publish',
 				'has_password'           => false,
+				// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- Excludes source post from candidate pool.
 				'post__not_in'           => $exclude_post_ids,
 				// phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page -- Up to 200 candidates per Task 2 design.
 				'posts_per_page'         => 200,
@@ -377,6 +378,7 @@ class MLPicks_Matcher {
 				'post_type'              => $candidate_post_types,
 				'post_status'            => 'publish',
 				'has_password'           => false,
+				// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- Excludes source post and chosen candidates.
 				'post__not_in'           => $topup_exclude_ids,
 				'posts_per_page'         => $needed,
 				'orderby'                => 'date',
