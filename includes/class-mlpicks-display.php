@@ -379,13 +379,13 @@ class MLPicks_Display {
 			$show_date = ! empty( $settings['show_date'] );
 		}
 
-		$layout_class = 'list' === $layout ? ' mlpicks-layout-list dearc-layout-list' : ' mlpicks-layout-grid dearc-layout-grid';
-		$output       = '<section class="mlpicks-related-container dearc-related-container' . esc_attr( $layout_class ) . '" data-post-id="' . esc_attr( $post_id ) . '" data-endpoint="' . esc_url( $endpoint ) . '"' . $impression_attr . ' aria-label="' . esc_attr__( 'Related content', 'mlpicks' ) . '">';
+		$layout_class = 'list' === $layout ? ' mlpicks-layout-list' : ' mlpicks-layout-grid';
+		$output       = '<section class="mlpicks-related-container' . esc_attr( $layout_class ) . '" data-post-id="' . esc_attr( $post_id ) . '" data-endpoint="' . esc_url( $endpoint ) . '"' . $impression_attr . ' aria-label="' . esc_attr__( 'Related content', 'mlpicks' ) . '">';
 
 		// Group 1: Real close matches under main heading.
 		if ( ! empty( $real_ids ) ) {
 			$heading_id = 'mlpicks-heading-' . $post_id;
-			$output    .= '<h3 id="' . esc_attr( $heading_id ) . '" class="mlpicks-heading dearc-heading">' . esc_html( $heading ) . '</h3>';
+			$output    .= '<h3 id="' . esc_attr( $heading_id ) . '" class="mlpicks-heading">' . esc_html( $heading ) . '</h3>';
 			$output    .= self::render_cards_grid(
 				$real_ids,
 				array(
@@ -402,14 +402,14 @@ class MLPicks_Display {
 		// Group 2: Filler newest posts under separate heading (no tracking attributes).
 		if ( ! empty( $filler_ids ) ) {
 			$fallback_heading_id = 'mlpicks-heading-fallback-' . $post_id;
-			$output             .= '<h3 id="' . esc_attr( $fallback_heading_id ) . '" class="mlpicks-heading dearc-heading mlpicks-heading-fallback dearc-heading-fallback">' . esc_html__( 'Latest posts', 'mlpicks' ) . '</h3>';
+			$output             .= '<h3 id="' . esc_attr( $fallback_heading_id ) . '" class="mlpicks-heading mlpicks-heading-fallback">' . esc_html__( 'Latest posts', 'mlpicks' ) . '</h3>';
 			$output             .= self::render_cards_grid(
 				$filler_ids,
 				array(
 					'heading_id'   => $fallback_heading_id,
 					'layout'       => $layout,
 					'card_options' => array(
-						'extra_card_class' => 'mlpicks-card-fallback dearc-card-fallback',
+						'extra_card_class' => 'mlpicks-card-fallback',
 						'track_related'    => false,
 						'show_date'        => $show_date,
 					),
@@ -479,11 +479,11 @@ class MLPicks_Display {
 	 * Retrieve thumbnail HTML markup for a post card, with fallback to first content image.
 	 *
 	 * @param int    $post_id     Post ID.
-	 * @param string $thumb_class Optional. CSS class for the thumbnail element. Default 'dearc-thumb'.
+	 * @param string $thumb_class Optional. CSS class for the thumbnail element. Default 'mlpicks-thumb'.
 	 * @param string $size        Optional. WordPress image size. Default 'medium'.
 	 * @return string Rendered <img> tag or empty string.
 	 */
-	public static function get_post_card_thumbnail( int $post_id, string $thumb_class = 'dearc-thumb', string $size = 'medium' ): string {
+	public static function get_post_card_thumbnail( int $post_id, string $thumb_class = 'mlpicks-thumb', string $size = 'medium' ): string {
 		$post_id = (int) $post_id;
 		if ( $post_id <= 0 ) {
 			return '';
@@ -563,20 +563,18 @@ class MLPicks_Display {
 		$title     = get_the_title( $post_id );
 		$permalink = get_permalink( $post_id );
 
-		$classes = array( 'mlpicks-card', 'dearc-card' );
+		$classes = array( 'mlpicks-card' );
 		if ( ! empty( $options['extra_card_class'] ) ) {
 			$classes[] = sanitize_html_class( $options['extra_card_class'] );
 		}
 
 		$thumb_html = '';
-		$thumb      = self::get_post_card_thumbnail( $post_id, 'mlpicks-thumb dearc-thumb', 'medium' );
+		$thumb      = self::get_post_card_thumbnail( $post_id, 'mlpicks-thumb', 'medium' );
 		if ( '' !== $thumb ) {
 			$classes[]  = 'mlpicks-card-has-thumb';
-			$classes[]  = 'dearc-card-has-thumb';
-			$thumb_html = '<span class="mlpicks-thumb-wrap dearc-thumb-wrap">' . $thumb . '</span>';
+			$thumb_html = '<span class="mlpicks-thumb-wrap">' . $thumb . '</span>';
 		} else {
 			$classes[] = 'mlpicks-card-no-thumb';
-			$classes[] = 'dearc-card-no-thumb';
 		}
 
 		$excerpt_html = '';
@@ -585,17 +583,17 @@ class MLPicks_Display {
 			$clean_text  = wp_strip_all_tags( strip_shortcodes( (string) $raw_content ) );
 			$excerpt     = wp_trim_words( $clean_text, 14, '...' );
 			if ( '' !== $excerpt ) {
-				$excerpt_html = '<span class="mlpicks-card-excerpt dearc-card-excerpt">' . esc_html( $excerpt ) . '</span>';
+				$excerpt_html = '<span class="mlpicks-card-excerpt">' . esc_html( $excerpt ) . '</span>';
 			}
 		}
 
 		$date_html = '';
 		if ( ! empty( $options['show_date'] ) ) {
-			$date_html = '<span class="mlpicks-card-date dearc-card-date">- ' . esc_html( get_the_date( '', $post_id ) ) . '</span>';
+			$date_html = '<span class="mlpicks-card-date">- ' . esc_html( get_the_date( '', $post_id ) ) . '</span>';
 		}
 
 		$li_attrs = 'class="' . esc_attr( implode( ' ', $classes ) ) . '"';
-		$a_attrs  = 'class="mlpicks-card-link dearc-card-link"';
+		$a_attrs  = 'class="mlpicks-card-link"';
 
 		if ( ! empty( $options['track_related'] ) ) {
 			$li_attrs .= ' data-related-id="' . esc_attr( $post_id ) . '"';
@@ -605,8 +603,8 @@ class MLPicks_Display {
 		$output  = '<li ' . $li_attrs . '>';
 		$output .= '<a href="' . esc_url( $permalink ) . '" ' . $a_attrs . '>';
 		$output .= $thumb_html;
-		$output .= '<span class="mlpicks-card-body dearc-card-body">';
-		$output .= '<span class="mlpicks-card-title dearc-card-title">' . esc_html( $title ) . '</span>';
+		$output .= '<span class="mlpicks-card-body">';
+		$output .= '<span class="mlpicks-card-title">' . esc_html( $title ) . '</span>';
 		if ( '' !== $excerpt_html ) {
 			$output .= $excerpt_html;
 		}
@@ -642,7 +640,7 @@ class MLPicks_Display {
 		$card_options = ! empty( $args['card_options'] ) && is_array( $args['card_options'] ) ? $args['card_options'] : array();
 		$layout       = ! empty( $args['layout'] ) && 'list' === $args['layout'] ? 'list' : 'grid';
 
-		$list_class = 'list' === $layout ? 'mlpicks-grid dearc-grid mlpicks-list dearc-list' : 'mlpicks-grid dearc-grid';
+		$list_class = 'list' === $layout ? 'mlpicks-grid mlpicks-list' : 'mlpicks-grid';
 		$aria_attr  = $heading_id ? ' aria-labelledby="' . esc_attr( $heading_id ) . '"' : '';
 		$output     = '<ul class="' . esc_attr( $list_class ) . '"' . $aria_attr . '>';
 
@@ -690,7 +688,7 @@ class MLPicks_Display {
 			'show_date'       => '',
 		);
 
-		$parsed = shortcode_atts( $defaults, $atts, 'dearcontentica_recent_articles' );
+		$parsed = shortcode_atts( $defaults, $atts, 'mlpicks_recent_articles' );
 
 		// 1. Sanitize attributes.
 		$count           = max( 1, min( 12, absint( $parsed['count'] ) ) );
@@ -848,7 +846,7 @@ class MLPicks_Display {
 		}
 
 		// 7. Render markup.
-		$heading_id = 'dearc-recent-heading-' . ( $current_post_id > 0 ? $current_post_id : 'global' ) . '-' . substr( md5( $sanitized_sig ), 0, 6 );
+		$heading_id = 'mlpicks-recent-heading-' . ( $current_post_id > 0 ? $current_post_id : 'global' ) . '-' . substr( md5( $sanitized_sig ), 0, 6 );
 
 		$settings = mlpicks_get_settings();
 		$layout   = ! empty( $parsed['layout'] ) ? sanitize_key( (string) $parsed['layout'] ) : ( $settings['display_layout'] ?? 'grid' );
@@ -863,16 +861,16 @@ class MLPicks_Display {
 			$show_date = ! empty( $settings['show_date'] );
 		}
 
-		$layout_class = 'list' === $layout ? ' mlpicks-layout-list dearc-layout-list' : ' mlpicks-layout-grid dearc-layout-grid';
-		$output       = '<section class="mlpicks-related-container dearc-related-container mlpicks-discovery-container dearc-discovery-container' . esc_attr( $layout_class ) . '" data-discovery-type="recent" aria-label="' . esc_attr( $heading ) . '">';
-		$output      .= '<h3 id="' . esc_attr( $heading_id ) . '" class="mlpicks-heading dearc-heading">' . esc_html( $heading ) . '</h3>';
+		$layout_class = 'list' === $layout ? ' mlpicks-layout-list' : ' mlpicks-layout-grid';
+		$output       = '<section class="mlpicks-related-container mlpicks-discovery-container' . esc_attr( $layout_class ) . '" data-discovery-type="recent" aria-label="' . esc_attr( $heading ) . '">';
+		$output      .= '<h3 id="' . esc_attr( $heading_id ) . '" class="mlpicks-heading">' . esc_html( $heading ) . '</h3>';
 		$output      .= self::render_cards_grid(
 			$qualifying_ids,
 			array(
 				'heading_id'   => $heading_id,
 				'layout'       => $layout,
 				'card_options' => array(
-					'extra_card_class' => 'mlpicks-card-recent dearc-card-recent',
+					'extra_card_class' => 'mlpicks-card-recent',
 					'track_related'    => false,
 					'show_date'        => $show_date,
 				),
@@ -913,7 +911,7 @@ class MLPicks_Display {
 				'show_date'       => '',
 			),
 			$atts,
-			'dearcontentica_most_read'
+			'mlpicks_most_read'
 		);
 
 		return self::render_most_read( $sanitized_atts );
@@ -1092,7 +1090,7 @@ class MLPicks_Display {
 		}
 
 		// 9. Render markup.
-		$heading_id = 'dearc-most-read-heading-' . ( $current_post_id > 0 ? $current_post_id : 'global' ) . '-' . substr( md5( $sanitized_sig ), 0, 6 );
+		$heading_id = 'mlpicks-most-read-heading-' . ( $current_post_id > 0 ? $current_post_id : 'global' ) . '-' . substr( md5( $sanitized_sig ), 0, 6 );
 
 		$settings = mlpicks_get_settings();
 		$layout   = ! empty( $args['layout'] ) ? sanitize_key( (string) $args['layout'] ) : ( $settings['display_layout'] ?? 'grid' );
@@ -1107,16 +1105,16 @@ class MLPicks_Display {
 			$show_date = ! empty( $settings['show_date'] );
 		}
 
-		$layout_class = 'list' === $layout ? ' mlpicks-layout-list dearc-layout-list' : ' mlpicks-layout-grid dearc-layout-grid';
-		$output       = '<section class="mlpicks-related-container dearc-related-container mlpicks-discovery-container dearc-discovery-container' . esc_attr( $layout_class ) . '" data-discovery-type="most_read" aria-label="' . esc_attr( $heading ) . '">';
-		$output      .= '<h3 id="' . esc_attr( $heading_id ) . '" class="mlpicks-heading dearc-heading">' . esc_html( $heading ) . '</h3>';
+		$layout_class = 'list' === $layout ? ' mlpicks-layout-list' : ' mlpicks-layout-grid';
+		$output       = '<section class="mlpicks-related-container mlpicks-discovery-container' . esc_attr( $layout_class ) . '" data-discovery-type="most_read" aria-label="' . esc_attr( $heading ) . '">';
+		$output      .= '<h3 id="' . esc_attr( $heading_id ) . '" class="mlpicks-heading">' . esc_html( $heading ) . '</h3>';
 		$output      .= self::render_cards_grid(
 			$qualifying_ids,
 			array(
 				'heading_id'   => $heading_id,
 				'layout'       => $layout,
 				'card_options' => array(
-					'extra_card_class' => 'mlpicks-card-most-read dearc-card-most-read',
+					'extra_card_class' => 'mlpicks-card-most-read',
 					'track_related'    => false,
 					'show_date'        => $show_date,
 				),
@@ -1217,7 +1215,7 @@ class MLPicks_Display {
 				'show_date' => '',
 			),
 			is_array( $atts ) ? $atts : array(),
-			'dearcontentica_related_articles'
+			'mlpicks_related_articles'
 		);
 
 		self::mark_rendered( $post_id );
@@ -1395,7 +1393,7 @@ class MLPicks_Display {
 			'exclude_current' => 'yes',
 		);
 
-		$parsed = shortcode_atts( $defaults, $args, 'dearcontentica_recommendations' );
+		$parsed = shortcode_atts( $defaults, $args, 'mlpicks_recommendations' );
 
 		$count           = max( 1, min( 12, absint( $parsed['count'] ) ) );
 		$heading         = sanitize_text_field( $parsed['heading'] );
@@ -1414,18 +1412,18 @@ class MLPicks_Display {
 		wp_enqueue_script( 'mlpicks-recommendations' );
 
 		$endpoint   = rest_url( 'mlpicks/v1/recommendations' );
-		$heading_id = 'dearc-rec-heading-' . ( $current_post_id > 0 ? $current_post_id : 'global' ) . '-' . substr( md5( $sanitized_sig ), 0, 6 );
+		$heading_id = 'mlpicks-rec-heading-' . ( $current_post_id > 0 ? $current_post_id : 'global' ) . '-' . substr( md5( $sanitized_sig ), 0, 6 );
 
-		$output  = '<section class="mlpicks-related-container dearc-related-container mlpicks-discovery-container dearc-discovery-container mlpicks-recommendations-container dearc-recommendations-container" data-discovery-type="personalized" data-endpoint="' . esc_url( $endpoint ) . '" data-count="' . (int) $count . '" data-exclude="' . (int) $exclude_id . '" aria-label="' . esc_attr( $heading ) . '">';
-		$output .= '<h3 id="' . esc_attr( $heading_id ) . '" class="mlpicks-heading dearc-heading">' . esc_html( $heading ) . '</h3>';
-		$output .= '<ul class="mlpicks-grid dearc-grid mlpicks-recommendations-grid dearc-recommendations-grid" aria-labelledby="' . esc_attr( $heading_id ) . '">';
+		$output  = '<section class="mlpicks-related-container mlpicks-discovery-container mlpicks-recommendations-container" data-discovery-type="personalized" data-endpoint="' . esc_url( $endpoint ) . '" data-count="' . (int) $count . '" data-exclude="' . (int) $exclude_id . '" aria-label="' . esc_attr( $heading ) . '">';
+		$output .= '<h3 id="' . esc_attr( $heading_id ) . '" class="mlpicks-heading">' . esc_html( $heading ) . '</h3>';
+		$output .= '<ul class="mlpicks-grid mlpicks-recommendations-grid" aria-labelledby="' . esc_attr( $heading_id ) . '">';
 
 		// Zero-CLS skeleton placeholder cards with identical dimensions and styles.
 		for ( $i = 0; $i < $count; $i++ ) {
-			$output .= '<li class="mlpicks-card dearc-card mlpicks-card-placeholder dearc-card-placeholder" aria-hidden="true">';
-			$output .= '<div class="mlpicks-card-link dearc-card-link">';
-			$output .= '<span class="mlpicks-thumb-wrap dearc-thumb-wrap mlpicks-skeleton-thumb dearc-skeleton-thumb"></span>';
-			$output .= '<span class="mlpicks-card-title dearc-card-title mlpicks-skeleton-title dearc-skeleton-title"></span>';
+			$output .= '<li class="mlpicks-card mlpicks-card-placeholder" aria-hidden="true">';
+			$output .= '<div class="mlpicks-card-link">';
+			$output .= '<span class="mlpicks-thumb-wrap mlpicks-skeleton-thumb"></span>';
+			$output .= '<span class="mlpicks-card-title mlpicks-skeleton-title"></span>';
 			$output .= '</div>';
 			$output .= '</li>';
 		}
@@ -1488,7 +1486,7 @@ class MLPicks_Display {
 			'show_date'  => 'no',
 		);
 
-		$parsed = shortcode_atts( $defaults, $atts, 'dearcontentica_comparison' );
+		$parsed = shortcode_atts( $defaults, $atts, 'mlpicks_comparison' );
 
 		$count     = max( 1, min( 6, absint( $parsed['count'] ) ) );
 		$heading   = sanitize_text_field( $parsed['heading'] );
@@ -1666,20 +1664,20 @@ class MLPicks_Display {
 			$impression_attr = ' data-impression-endpoint="' . esc_url( rest_url( 'mlpicks/v1/impression' ) ) . '"';
 		}
 
-		$heading_id = 'dearc-comp-heading-' . $current_post_id . '-' . substr( md5( (string) wp_json_encode( $competitor_ids ) ), 0, 6 );
+		$heading_id = 'mlpicks-comp-heading-' . $current_post_id . '-' . substr( md5( (string) wp_json_encode( $competitor_ids ) ), 0, 6 );
 
-		$output  = '<section class="mlpicks-related-container dearc-related-container mlpicks-comparison-container dearc-comparison-container" data-post-id="' . esc_attr( $current_post_id ) . '" data-endpoint="' . esc_url( $endpoint ) . '"' . $impression_attr . ' aria-label="' . esc_attr( $heading ) . '">';
-		$output .= '<h3 id="' . esc_attr( $heading_id ) . '" class="mlpicks-heading dearc-heading">' . esc_html( $heading ) . '</h3>';
-		$output .= '<div class="mlpicks-comparison-cards dearc-comparison-cards">';
+		$output  = '<section class="mlpicks-related-container mlpicks-comparison-container" data-post-id="' . esc_attr( $current_post_id ) . '" data-endpoint="' . esc_url( $endpoint ) . '"' . $impression_attr . ' aria-label="' . esc_attr( $heading ) . '">';
+		$output .= '<h3 id="' . esc_attr( $heading_id ) . '" class="mlpicks-heading">' . esc_html( $heading ) . '</h3>';
+		$output .= '<div class="mlpicks-comparison-cards">';
 
 		foreach ( $competitor_ids as $comp_id ) {
-			$output .= '<div class="mlpicks-comparison-card dearc-comparison-card">';
+			$output .= '<div class="mlpicks-comparison-card">';
 
 			// Current item (Left).
 			$output .= self::render_comparison_side( $current_post_id, false, $meta_key, $show_date );
 
 			// VS Divider (Center).
-			$output .= '<div class="mlpicks-comparison-vs dearc-comparison-vs" aria-hidden="true"><span>' . esc_html__( 'vs', 'mlpicks' ) . '</span></div>';
+			$output .= '<div class="mlpicks-comparison-vs" aria-hidden="true"><span>' . esc_html__( 'vs', 'mlpicks' ) . '</span></div>';
 
 			// Competitor item (Right, with click tracking data attribute).
 			$output .= self::render_comparison_side( $comp_id, true, $meta_key, $show_date );
@@ -1708,18 +1706,18 @@ class MLPicks_Display {
 
 		$track_attr = $track_related ? ' data-related-id="' . esc_attr( $post_id ) . '"' : '';
 
-		$output = '<a href="' . esc_url( $permalink ) . '" class="mlpicks-card-link dearc-card-link mlpicks-comparison-side dearc-comparison-side"' . $track_attr . '>';
+		$output = '<a href="' . esc_url( $permalink ) . '" class="mlpicks-card-link mlpicks-comparison-side"' . $track_attr . '>';
 
 		// Thumbnail.
-		$thumb = self::get_post_card_thumbnail( $post_id, 'mlpicks-comparison-thumb dearc-comparison-thumb', 'medium' );
+		$thumb = self::get_post_card_thumbnail( $post_id, 'mlpicks-comparison-thumb', 'medium' );
 		if ( '' !== $thumb ) {
-			$output .= '<span class="mlpicks-comparison-thumb-wrap dearc-comparison-thumb-wrap">' . $thumb . '</span>';
+			$output .= '<span class="mlpicks-comparison-thumb-wrap">' . $thumb . '</span>';
 		} else {
-			$output .= '<span class="mlpicks-comparison-thumb-wrap dearc-comparison-thumb-wrap mlpicks-comparison-placeholder-wrap dearc-comparison-placeholder-wrap"><span class="mlpicks-comparison-placeholder-icon dearc-comparison-placeholder-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></span></span>';
+			$output .= '<span class="mlpicks-comparison-thumb-wrap mlpicks-comparison-placeholder-wrap"><span class="mlpicks-comparison-placeholder-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></span></span>';
 		}
 
 		// Title.
-		$output .= '<span class="mlpicks-comparison-title dearc-comparison-title">' . esc_html( $title ) . '</span>';
+		$output .= '<span class="mlpicks-comparison-title">' . esc_html( $title ) . '</span>';
 
 		// Meta line (price / custom field / date).
 		$meta_val = '';
@@ -1743,7 +1741,7 @@ class MLPicks_Display {
 		}
 
 		if ( '' !== $meta_val ) {
-			$output .= '<span class="mlpicks-comparison-meta dearc-comparison-meta">' . esc_html( $meta_val ) . '</span>';
+			$output .= '<span class="mlpicks-comparison-meta">' . esc_html( $meta_val ) . '</span>';
 		}
 
 		$output .= '</a>';

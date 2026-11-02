@@ -32,7 +32,7 @@ function mlpicks_get_settings(): array {
 
 	$settings = get_option( 'mlpicks_settings', null );
 	if ( null === $settings ) {
-		$legacy = get_option( 'dearc_settings', null );
+		$legacy = get_option( 'mlpicks_settings', null );
 		if ( is_array( $legacy ) ) {
 			$settings = $legacy;
 			update_option( 'mlpicks_settings', $settings );
@@ -684,7 +684,7 @@ function mlpicks_render_auto_placement_field(): void {
  */
 function mlpicks_render_shortcode_field(): void {
 	?>
-	<div class="mlpicks-shortcodes-panel dearc-shortcodes-panel">
+	<div class="mlpicks-shortcodes-panel">
 		<!-- Quick Guidance Banner with Tooltips -->
 		<div class="mlpicks-sc-card" style="background: #f6f7f7; border: 1px solid #dcdcde; border-left: 4px solid #2271b1; padding: 16px 20px; margin-bottom: 20px; border-radius: 6px;">
 			<div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
@@ -731,13 +731,13 @@ function mlpicks_render_shortcode_field(): void {
 			<div class="mlpicks-sc-snippets">
 				<div class="mlpicks-sc-row">
 					<input type="text" readonly value="[mlpicks]" id="mlpicks-shortcode-code" class="regular-text mlpicks-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'mlpicks' ); ?>" />
-					<button type="button" class="button button-secondary mlpicks-copy-btn dearc-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks]');">
+					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks]');">
 						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
 					</button>
 				</div>
 				<div class="mlpicks-sc-row">
 					<input type="text" readonly value='[mlpicks_related_articles count="4" heading="Related stories"]' class="regular-text mlpicks-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'mlpicks' ); ?>" />
-					<button type="button" class="button button-secondary mlpicks-copy-btn dearc-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_related_articles count=&quot;4&quot; heading=&quot;Related stories&quot;]');">
+					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_related_articles count=&quot;4&quot; heading=&quot;Related stories&quot;]');">
 						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
 					</button>
 				</div>
@@ -808,7 +808,7 @@ function mlpicks_render_shortcode_field(): void {
 			<div class="mlpicks-sc-snippets">
 				<div class="mlpicks-sc-row">
 					<input type="text" readonly value='[mlpicks_recent_articles count="4"]' class="regular-text mlpicks-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'mlpicks' ); ?>" />
-					<button type="button" class="button button-secondary mlpicks-copy-btn dearc-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_recent_articles count=&quot;4&quot;]');">
+					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_recent_articles count=&quot;4&quot;]');">
 						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
 					</button>
 				</div>
@@ -871,13 +871,13 @@ function mlpicks_render_shortcode_field(): void {
 			<div class="mlpicks-sc-snippets">
 				<div class="mlpicks-sc-row">
 					<input type="text" readonly value='[mlpicks_most_read period="2" count="4" heading="Trending stories"]' class="regular-text mlpicks-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'mlpicks' ); ?>" />
-					<button type="button" class="button button-secondary mlpicks-copy-btn dearc-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_most_read period=&quot;2&quot; count=&quot;4&quot; heading=&quot;Trending stories&quot;]');">
+					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_most_read period=&quot;2&quot; count=&quot;4&quot; heading=&quot;Trending stories&quot;]');">
 						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
 					</button>
 				</div>
 				<div class="mlpicks-sc-row">
 					<input type="text" readonly value='[mlpicks_most_read period="30" count="4"]' class="regular-text mlpicks-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'mlpicks' ); ?>" />
-					<button type="button" class="button button-secondary mlpicks-copy-btn dearc-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_most_read period=&quot;30&quot; count=&quot;4&quot;]');">
+					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_most_read period=&quot;30&quot; count=&quot;4&quot;]');">
 						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
 					</button>
 				</div>
@@ -948,13 +948,13 @@ function mlpicks_render_shortcode_field(): void {
 			<div class="mlpicks-sc-snippets">
 				<div class="mlpicks-sc-row">
 					<input type="text" readonly value="[mlpicks_recommendations]" class="regular-text mlpicks-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'mlpicks' ); ?>" />
-					<button type="button" class="button button-secondary mlpicks-copy-btn dearc-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_recommendations]');">
+					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_recommendations]');">
 						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
 					</button>
 				</div>
 				<div class="mlpicks-sc-row">
 					<input type="text" readonly value='[mlpicks_recommendations count="4" heading="Recommended for you"]' class="regular-text mlpicks-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'mlpicks' ); ?>" />
-					<button type="button" class="button button-secondary mlpicks-copy-btn dearc-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_recommendations count=&quot;4&quot; heading=&quot;Recommended for you&quot;]');">
+					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_recommendations count=&quot;4&quot; heading=&quot;Recommended for you&quot;]');">
 						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
 					</button>
 				</div>
@@ -1009,13 +1009,13 @@ function mlpicks_render_shortcode_field(): void {
 			<div class="mlpicks-sc-snippets">
 				<div class="mlpicks-sc-row">
 					<input type="text" readonly value="[mlpicks_comparison]" class="regular-text mlpicks-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'mlpicks' ); ?>" />
-					<button type="button" class="button button-secondary mlpicks-copy-btn dearc-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_comparison]');">
+					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_comparison]');">
 						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
 					</button>
 				</div>
 				<div class="mlpicks-sc-row">
 					<input type="text" readonly value='[mlpicks_comparison count="2" heading="Related Comparison"]' class="regular-text mlpicks-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'mlpicks' ); ?>" />
-					<button type="button" class="button button-secondary mlpicks-copy-btn dearc-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_comparison count=&quot;2&quot; heading=&quot;Related Comparison&quot;]');">
+					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_comparison count=&quot;2&quot; heading=&quot;Related Comparison&quot;]');">
 						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
 					</button>
 				</div>

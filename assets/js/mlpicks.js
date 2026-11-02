@@ -38,11 +38,11 @@
 	 * @param {HTMLElement} container Related suggestions container element.
 	 */
 	function recordImpression(container) {
-		if ( ! container || container.getAttribute( 'data-mlpicks-imp-sent' ) === '1' || container.getAttribute( 'data-dearc-imp-sent' ) === '1') {
+		if ( ! container || container.getAttribute( 'data-mlpicks-imp-sent' ) === '1' || container.getAttribute( 'data-mlpicks-imp-sent' ) === '1') {
 			return;
 		}
 		container.setAttribute( 'data-mlpicks-imp-sent', '1' );
-		container.setAttribute( 'data-dearc-imp-sent', '1' );
+		container.setAttribute( 'data-mlpicks-imp-sent', '1' );
 
 		var endpoint = container.getAttribute( 'data-impression-endpoint' );
 		var postId   = parseInt( container.getAttribute( 'data-post-id' ), 10 );
@@ -50,7 +50,7 @@
 			return;
 		}
 
-		var cards       = container.querySelectorAll( '.mlpicks-card[data-related-id], .dearc-card[data-related-id]' );
+		var cards       = container.querySelectorAll( '.mlpicks-card[data-related-id], .mlpicks-card[data-related-id]' );
 		var cardsLength = cards.length;
 		var relatedIds  = [];
 		for (var i = 0; i < cardsLength; i++) {
@@ -75,7 +75,7 @@
 	 * Initialize viewport observation for suggestion containers.
 	 */
 	function initImpressionTracker() {
-		var containers = document.querySelectorAll( '.mlpicks-related-container[data-impression-endpoint], .dearc-related-container[data-impression-endpoint]' );
+		var containers = document.querySelectorAll( '.mlpicks-related-container[data-impression-endpoint], .mlpicks-related-container[data-impression-endpoint]' );
 		if ( ! containers || ! containers.length) {
 			return;
 		}
@@ -119,19 +119,19 @@
 	document.addEventListener(
 		'click',
 		function (event) {
-			var link = event.target.closest( '.mlpicks-related-container a, .dearc-related-container a' );
+			var link = event.target.closest( '.mlpicks-related-container a, .mlpicks-related-container a' );
 			if ( ! link) {
 				return;
 			}
 
-			var container = link.closest( '.mlpicks-related-container, .dearc-related-container' );
+			var container = link.closest( '.mlpicks-related-container, .mlpicks-related-container' );
 			if ( ! container) {
 				return;
 			}
 
 			var postId    = parseInt( container.getAttribute( 'data-post-id' ), 10 );
 			var endpoint  = container.getAttribute( 'data-endpoint' );
-			var card      = link.closest( '.mlpicks-card, .dearc-card' );
+			var card      = link.closest( '.mlpicks-card, .mlpicks-card' );
 			var relatedId = parseInt( card ? card.getAttribute( 'data-related-id' ) : link.getAttribute( 'data-related-id' ), 10 );
 
 			if ( ! postId || ! relatedId || ! endpoint) {

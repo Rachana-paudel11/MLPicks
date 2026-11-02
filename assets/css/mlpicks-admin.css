@@ -349,8 +349,7 @@
 	margin: 0;
 	cursor: pointer;
 }
-.mlpicks-shortcodes-panel,
-.dearc-shortcodes-panel {
+.mlpicks-shortcodes-panel {
 	max-width: 100%;
 	width: 100%;
 	margin-top: 4px;
@@ -444,8 +443,7 @@
 	background: #fff !important;
 	outline: none;
 }
-.mlpicks-copy-btn,
-.dearc-copy-btn {
+.mlpicks-copy-btn {
 	font-size: 14px !important;
 	height: 40px !important;
 	line-height: 1 !important;
@@ -459,8 +457,7 @@
 	flex-shrink: 0;
 	cursor: pointer;
 }
-.mlpicks-copy-btn .dashicons,
-.dearc-copy-btn .dashicons {
+.mlpicks-copy-btn .dashicons {
 	font-size: 17px;
 	width: 17px;
 	height: 17px;

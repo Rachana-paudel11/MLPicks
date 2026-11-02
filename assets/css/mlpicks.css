@@ -1,5 +1,5 @@
 /* MLPicks - Read Next Box Styles */
-.dearc-related-container {
+.mlpicks-related-container {
 	margin-top: 2.75rem;
 	margin-bottom: 2.5rem;
 	font-family: inherit;
@@ -7,7 +7,7 @@
 	clear: both;
 }
 
-.dearc-heading {
+.mlpicks-heading {
 	margin: 0 0 1.25rem 0;
 	font-size: inherit;
 	font-family: inherit;
@@ -16,16 +16,16 @@
 	color: inherit;
 }
 
-.dearc-heading-fallback {
+.mlpicks-heading-fallback {
 	margin-top: 2rem;
 }
 
-.dearc-related-container > .dearc-heading:first-child {
+.mlpicks-related-container > .mlpicks-heading:first-child {
 	margin-top: 0;
 }
 
 /* Grid layout with theme leakage resets */
-.dearc-grid {
+.mlpicks-grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
 	gap: 1.25rem;
@@ -34,14 +34,14 @@
 	list-style: none;
 }
 
-.dearc-card {
+.mlpicks-card {
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
 /* Card Link: Entire card is a single link target */
-.dearc-card-link {
+.mlpicks-card-link {
 	display: flex;
 	flex-direction: column;
 	height: 100%;
@@ -56,28 +56,28 @@
 	transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
-.dearc-card-link:hover {
+.mlpicks-card-link:hover {
 	background-color: color-mix(in srgb, currentColor 5%, transparent);
 	border-color: color-mix(in srgb, currentColor 30%, transparent);
 }
 
-.dearc-card-link:focus {
+.mlpicks-card-link:focus {
 	outline: none;
 }
 
-.dearc-card-link:focus-visible {
+.mlpicks-card-link:focus-visible {
 	outline: 2px solid currentColor;
 	outline-offset: 3px;
 }
 
-.dearc-card-link:hover .dearc-card-title,
-.dearc-card-link:focus-visible .dearc-card-title {
+.mlpicks-card-link:hover .mlpicks-card-title,
+.mlpicks-card-link:focus-visible .mlpicks-card-title {
 	color: #2271b1;
 	text-decoration: underline;
 }
 
 /* Thumbnail */
-.dearc-thumb-wrap {
+.mlpicks-thumb-wrap {
 	display: block;
 	position: relative;
 	width: 100%;
@@ -88,7 +88,7 @@
 	background-color: color-mix(in srgb, currentColor 5%, transparent);
 }
 
-.dearc-thumb {
+.mlpicks-thumb {
 	display: block;
 	width: 100%;
 	height: 100%;
@@ -97,12 +97,12 @@
 	transition: transform 0.2s ease;
 }
 
-.dearc-card-link:hover .dearc-thumb {
+.mlpicks-card-link:hover .mlpicks-thumb {
 	transform: scale(1.02);
 }
 
 /* Title: allow wrapping, clamp to 3 lines, no text overflow */
-.dearc-card-title {
+.mlpicks-card-title {
 	display: -webkit-box;
 	-webkit-line-clamp: 3;
 	-webkit-box-orient: vertical;
@@ -119,54 +119,54 @@
 }
 
 /* Recommendations Skeleton Placeholders (Zero CLS) */
-.dearc-card-placeholder .dearc-card-link {
+.mlpicks-card-placeholder .mlpicks-card-link {
 	pointer-events: none;
 	user-select: none;
 }
-.dearc-skeleton-thumb {
+.mlpicks-skeleton-thumb {
 	background-color: color-mix(in srgb, currentColor 8%, transparent);
-	animation: dearc-skeleton-pulse 1.5s infinite ease-in-out;
+	animation: mlpicks-skeleton-pulse 1.5s infinite ease-in-out;
 }
-.dearc-skeleton-title {
+.mlpicks-skeleton-title {
 	display: block;
 	height: 1.15rem;
 	width: 85%;
 	background-color: color-mix(in srgb, currentColor 8%, transparent);
 	border-radius: 3px;
-	animation: dearc-skeleton-pulse 1.5s infinite ease-in-out;
+	animation: mlpicks-skeleton-pulse 1.5s infinite ease-in-out;
 }
-@keyframes dearc-skeleton-pulse {
+@keyframes mlpicks-skeleton-pulse {
 	0%, 100% { opacity: 0.6; }
 	50% { opacity: 0.25; }
 }
 
 /* Card Body (holds Title, optional Excerpt, and optional Date) */
-.dearc-card-body {
+.mlpicks-card-body {
 	display: flex;
 	flex-direction: column;
 	gap: 0.25rem;
 	flex: 1;
 }
 
-.dearc-card-date {
+.mlpicks-card-date {
 	font-size: 0.8rem;
 	color: color-mix(in srgb, currentColor 60%, transparent);
 	line-height: 1.3;
 }
 
 /* Imageless Editorial Teaser Cards (Option 1) */
-.dearc-card-no-thumb .dearc-card-link {
+.mlpicks-card-no-thumb .mlpicks-card-link {
 	justify-content: flex-start;
 }
 
-.dearc-card-no-thumb .dearc-card-title {
+.mlpicks-card-no-thumb .mlpicks-card-title {
 	font-size: 0.95rem;
 	font-weight: 700;
 	line-height: 1.35;
 	margin-bottom: 0.35rem;
 }
 
-.dearc-card-excerpt {
+.mlpicks-card-excerpt {
 	display: -webkit-box;
 	-webkit-line-clamp: 3;
 	-webkit-box-orient: vertical;
@@ -178,18 +178,18 @@
 	margin-bottom: 0.5rem;
 }
 
-.dearc-card-no-thumb .dearc-card-date {
+.mlpicks-card-no-thumb .mlpicks-card-date {
 	margin-top: auto;
 	padding-top: 0.35rem;
 }
 
 /* In compact horizontal list layout, hide excerpt to keep rows sleek */
-.dearc-list .dearc-card-excerpt {
+.mlpicks-list .mlpicks-card-excerpt {
 	display: none;
 }
 
 /* Horizontal List Layout (News feed style) */
-.dearc-list {
+.mlpicks-list {
 	display: flex;
 	flex-direction: column;
 	gap: 0;
@@ -198,17 +198,17 @@
 	list-style: none;
 }
 
-.dearc-list .dearc-card {
+.mlpicks-list .mlpicks-card {
 	border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent);
 	margin: 0;
 	padding: 0;
 }
 
-.dearc-list .dearc-card:last-child {
+.mlpicks-list .mlpicks-card:last-child {
 	border-bottom: none;
 }
 
-.dearc-list .dearc-card-link {
+.mlpicks-list .mlpicks-card-link {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
@@ -221,22 +221,22 @@
 	text-decoration: none;
 }
 
-.dearc-list .dearc-card-link:hover {
+.mlpicks-list .mlpicks-card-link:hover {
 	background: transparent;
 }
 
-.dearc-list .dearc-card-link:hover .dearc-card-title {
+.mlpicks-list .mlpicks-card-link:hover .mlpicks-card-title {
 	color: #2271b1;
 	text-decoration: none;
 }
 
-.dearc-list .dearc-card-body {
+.mlpicks-list .mlpicks-card-body {
 	flex: 1;
 	min-width: 0;
 	order: 1;
 }
 
-.dearc-list .dearc-card-title {
+.mlpicks-list .mlpicks-card-title {
 	font-size: 1rem;
 	font-weight: 700;
 	line-height: 1.35;
@@ -246,7 +246,7 @@
 	overflow: hidden;
 }
 
-.dearc-list .dearc-thumb-wrap {
+.mlpicks-list .mlpicks-thumb-wrap {
 	order: 2;
 	width: 110px;
 	min-width: 110px;
@@ -258,17 +258,17 @@
 }
 
 @media (max-width: 480px) {
-	.dearc-list .dearc-thumb-wrap {
+	.mlpicks-list .mlpicks-thumb-wrap {
 		width: 85px;
 		min-width: 85px;
 	}
-	.dearc-list .dearc-card-title {
+	.mlpicks-list .mlpicks-card-title {
 		font-size: 0.925rem;
 	}
 }
 
 /* Related Comparison (VS Card Layout) */
-.dearc-comparison-cards {
+.mlpicks-comparison-cards {
 	display: flex;
 	flex-direction: column;
 	gap: 1.25rem;
@@ -276,7 +276,7 @@
 	padding: 0;
 }
 
-.dearc-comparison-card {
+.mlpicks-comparison-card {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -289,12 +289,12 @@
 	transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.dearc-comparison-card:hover {
+.mlpicks-comparison-card:hover {
 	border-color: color-mix(in srgb, currentColor 28%, transparent);
 	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
 }
 
-.dearc-comparison-side {
+.mlpicks-comparison-side {
 	flex: 1;
 	min-width: 0;
 	display: flex;
@@ -310,12 +310,12 @@
 	transition: transform 0.15s ease;
 }
 
-.dearc-comparison-side:hover {
+.mlpicks-comparison-side:hover {
 	transform: translateY(-2px);
 	background: transparent;
 }
 
-.dearc-comparison-thumb-wrap {
+.mlpicks-comparison-thumb-wrap {
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -328,7 +328,7 @@
 	background: transparent;
 }
 
-.dearc-comparison-thumb {
+.mlpicks-comparison-thumb {
 	max-width: 100%;
 	max-height: 85px;
 	width: auto;
@@ -338,20 +338,20 @@
 	border-radius: 4px;
 }
 
-.dearc-comparison-placeholder-wrap {
+.mlpicks-comparison-placeholder-wrap {
 	background-color: color-mix(in srgb, currentColor 4%, transparent);
 	border: 1px dashed color-mix(in srgb, currentColor 14%, transparent);
 	border-radius: 8px;
 }
 
-.dearc-comparison-placeholder-icon {
+.mlpicks-comparison-placeholder-icon {
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	color: color-mix(in srgb, currentColor 25%, transparent);
 }
 
-.dearc-comparison-title {
+.mlpicks-comparison-title {
 	font-size: 0.9rem;
 	font-weight: 600;
 	line-height: 1.35;
@@ -363,18 +363,18 @@
 	transition: color 0.15s ease-in-out;
 }
 
-.dearc-comparison-side:hover .dearc-comparison-title {
+.mlpicks-comparison-side:hover .mlpicks-comparison-title {
 	color: #2271b1;
 	text-decoration: underline;
 }
 
-.dearc-comparison-meta {
+.mlpicks-comparison-meta {
 	font-size: 0.9rem;
 	font-weight: 700;
 	color: color-mix(in srgb, currentColor 85%, transparent);
 }
 
-.dearc-comparison-vs {
+.mlpicks-comparison-vs {
 	position: relative;
 	display: flex;
 	align-items: center;
@@ -395,19 +395,19 @@
 }
 
 @media (max-width: 480px) {
-	.dearc-comparison-card {
+	.mlpicks-comparison-card {
 		padding: 1rem 0.5rem;
 	}
-	.dearc-comparison-thumb-wrap {
+	.mlpicks-comparison-thumb-wrap {
 		max-width: 85px;
 	}
-	.dearc-comparison-title {
+	.mlpicks-comparison-title {
 		font-size: 0.825rem;
 	}
-	.dearc-comparison-meta {
+	.mlpicks-comparison-meta {
 		font-size: 0.825rem;
 	}
-	.dearc-comparison-vs {
+	.mlpicks-comparison-vs {
 		width: 24px;
 		height: 24px;
 		font-size: 0.7rem;
