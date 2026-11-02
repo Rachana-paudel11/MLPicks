@@ -1,5 +1,5 @@
 === MLPicks ===
-Contributors: DearHive
+Contributors: Rachana Paudel
 Tags: related posts, related content, read next, internal links, recommendations
 Requires at least: 6.2
 Tested up to: 7.1
