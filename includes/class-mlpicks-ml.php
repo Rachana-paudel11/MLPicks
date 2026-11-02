@@ -2,6 +2,37 @@
 /**
  * Machine Learning Engine: Feature Extraction, Logistic Regression, SGD Training, and Profile Centroid.
  *
+ * Why Machine Learning is used in MLPicks:
+ * 1. 100% Self-Hosted & Zero Cloud Dependency:
+ *    Traditional related posts rely on static category/tag matching or manual curation, which fails
+ *    to reflect actual reader interest. Offloading to external cloud AI/SaaS APIs introduces recurring
+ *    subscription costs, external latency, and potential API service outages. MLPicks implements a
+ *    self-contained, pure-PHP machine learning pipeline running directly on the local WordPress server.
+ *
+ * 2. Privacy-First Personalization (GDPR / ePrivacy by Design):
+ *    Personalized recommendations are derived from reader browsing history stored client-side in the
+ *    browser's localStorage and evaluated against TF-IDF content centroid vectors. No cookies, tracking
+ *    tokens, or Personally Identifiable Information (PII) are stored on the server or transmitted externally.
+ *
+ * 3. Multi-Signal Adaptive Scoring:
+ *    Instead of relying on a single heuristic, a trained Logistic Regression model mathematically balances
+ *    5 distinct signals:
+ *    - Content & profile cosine similarity in TF-IDF vector space
+ *    - Markov first-order transition probabilities (empirical reader journeys between posts)
+ *    - 30-day view velocity and popularity
+ *    - Taxonomy and category affinity
+ *    - Publication freshness decay
+ *
+ * 4. Continuous On-Server Learning (SGD):
+ *    The engine learns continuously from real reader interactions (clicks, impressions, dwell time)
+ *    using Mini-batch Stochastic Gradient Descent (SGD) with L2 regularization, automatically tuning
+ *    feature weights to match audience behavior over time.
+ *
+ * 5. Zero Frontend Performance Impact:
+ *    Model training, weight updates, and heavy matrix operations execute asynchronously via WordPress
+ *    cron jobs (wp_schedule_single_event), ensuring sub-millisecond inference and preserving optimal
+ *    Core Web Vitals.
+ *
  * @package MLPicks
  */
 
@@ -11,6 +42,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * Class MLPicks_ML
+ *
+ * Core Machine Learning engine implementing client-side centroid profile calculation,
+ * 5-feature Logistic Regression candidate ranking, Markov transition probabilities,
+ * and background Mini-batch Stochastic Gradient Descent (SGD) model optimization.
  */
 class MLPicks_ML {
 
