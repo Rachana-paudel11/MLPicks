@@ -1,9 +1,9 @@
 /**
- * DearContentica Admin Scripts
+ * MLPicks Admin Scripts
  *
- * Tab switching and clipboard copy handler for DearContentica admin settings.
+ * Tab switching and clipboard copy handler for MLPicks admin settings.
  *
- * @package DearContentica
+ * @package MLPicks
  */
 
 /* global wp */
@@ -17,7 +17,7 @@
 	 * @param {HTMLElement} btn The clicked button element.
 	 * @param {string} text The shortcode text to copy.
 	 */
-	window.dearcCopyShortcode = function( btn, text ) {
+	window.mlpicksCopyShortcode = function( btn, text ) {
 		if ( ! btn || ! text ) {
 			return;
 		}
@@ -36,7 +36,7 @@
 		}
 
 		var copiedText = ( typeof wp !== 'undefined' && wp.i18n && wp.i18n.__ )
-			? wp.i18n.__( 'Copied!', 'dearcontentica' )
+			? wp.i18n.__( 'Copied!', 'mlpicks' )
 			: 'Copied!';
 
 		var orig = btn.innerHTML;
@@ -51,9 +51,9 @@
 	 * Initialize settings tab switching and state restoration.
 	 */
 	document.addEventListener( 'DOMContentLoaded', function() {
-		var tabs = document.querySelectorAll( '.dearc-tab-nav .nav-tab' );
-		var panels = document.querySelectorAll( '.dearc-tab-panel' );
-		var submitWrap = document.querySelector( '.dearc-submit-wrap' );
+		var tabs = document.querySelectorAll( '.mlpicks-tab-nav .nav-tab' );
+		var panels = document.querySelectorAll( '.mlpicks-tab-panel' );
+		var submitWrap = document.querySelector( '.mlpicks-submit-wrap' );
 
 		if ( ! tabs.length || ! panels.length ) {
 			return;
@@ -63,7 +63,7 @@
 			if ( ! targetId ) {
 				return;
 			}
-			var activeTab = document.querySelector( '.dearc-tab-nav .nav-tab[data-tab="' + targetId + '"]' );
+			var activeTab = document.querySelector( '.mlpicks-tab-nav .nav-tab[data-tab="' + targetId + '"]' );
 			var activePanel = document.getElementById( targetId );
 			if ( ! activeTab || ! activePanel ) {
 				return;
@@ -86,7 +86,7 @@
 			}
 
 			try {
-				localStorage.setItem( 'dearc_active_tab', targetId );
+				localStorage.setItem( 'mlpicks_active_tab', targetId );
 			} catch ( e ) {}
 		}
 
@@ -96,22 +96,22 @@
 				var targetId = this.getAttribute( 'data-tab' );
 				switchTab( targetId );
 				if ( window.history && window.history.replaceState ) {
-					window.history.replaceState( null, null, '#' + targetId.replace( 'dearc-tab-', '' ) );
+					window.history.replaceState( null, null, '#' + targetId.replace( 'mlpicks-tab-', '' ) );
 				}
 			} );
 		} );
 
-		var hash = window.location.hash ? 'dearc-tab-' + window.location.hash.replace( '#', '' ) : null;
+		var hash = window.location.hash ? 'mlpicks-tab-' + window.location.hash.replace( '#', '' ) : null;
 		var saved = null;
 		try {
-			saved = localStorage.getItem( 'dearc_active_tab' );
+			saved = localStorage.getItem( 'mlpicks_active_tab' );
 		} catch ( e ) {}
 
-		var initial = hash || saved || 'dearc-tab-display';
+		var initial = hash || saved || 'mlpicks-tab-display';
 		if ( document.getElementById( initial ) ) {
 			switchTab( initial );
 		} else {
-			switchTab( 'dearc-tab-display' );
+			switchTab( 'mlpicks-tab-display' );
 		}
 	} );
 } )();

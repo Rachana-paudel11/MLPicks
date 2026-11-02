@@ -1,8 +1,8 @@
 <?php
 /**
- * Frontend display handler for DearContentica related content.
+ * Frontend display handler for MLPicks related content.
  *
- * @package DearContentica
+ * @package MLPicks
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -10,11 +10,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Class DearC_Display
+ * Class MLPicks_Display
  *
  * Handles frontend rendering, shortcodes, and auto-placement.
  */
-class DearC_Display {
+class MLPicks_Display {
 
 	/**
 	 * Registry of post IDs where the related content box has already rendered.
@@ -44,6 +44,15 @@ class DearC_Display {
 	 */
 	public static function init(): void {
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'register_display_assets' ) );
+		// Primary MLPicks shortcodes.
+		add_shortcode( 'mlpicks', array( __CLASS__, 'shortcode' ) );
+		add_shortcode( 'mlpicks_related_articles', array( __CLASS__, 'related_articles_shortcode' ) );
+		add_shortcode( 'mlpicks_recent_articles', array( __CLASS__, 'recent_articles_shortcode' ) );
+		add_shortcode( 'mlpicks_most_read', array( __CLASS__, 'most_read_shortcode' ) );
+		add_shortcode( 'mlpicks_recommendations', array( __CLASS__, 'recommendations_shortcode' ) );
+		add_shortcode( 'mlpicks_comparison', array( __CLASS__, 'comparison_shortcode' ) );
+
+		// Legacy aliases for backwards compatibility.
 		add_shortcode( 'dearcontentica', array( __CLASS__, 'shortcode' ) );
 		add_shortcode( 'dearcontentica_related_articles', array( __CLASS__, 'related_articles_shortcode' ) );
 		add_shortcode( 'dearcontentica_recent_articles', array( __CLASS__, 'recent_articles_shortcode' ) );
@@ -86,36 +95,36 @@ class DearC_Display {
 
 
 	/**
-	 * Register DearContentica stylesheet and scripts.
+	 * Register MLPicks stylesheet and scripts.
 	 *
 	 * @return void
 	 */
 	public static function register_display_assets(): void {
-		$css_path    = dirname( __DIR__ ) . '/assets/css/dearcontentica.css';
-		$js_path     = dirname( __DIR__ ) . '/assets/js/dearcontentica.js';
-		$rec_js_path = dirname( __DIR__ ) . '/assets/js/dearcontentica-recommendations.js';
+		$css_path    = dirname( __DIR__ ) . '/assets/css/mlpicks.css';
+		$js_path     = dirname( __DIR__ ) . '/assets/js/mlpicks.js';
+		$rec_js_path = dirname( __DIR__ ) . '/assets/js/mlpicks-recommendations.js';
 		$css_ver     = file_exists( $css_path ) ? (string) filemtime( $css_path ) : '1.3.2';
 		$js_ver      = file_exists( $js_path ) ? (string) filemtime( $js_path ) : '1.3.2';
 		$rec_js_ver  = file_exists( $rec_js_path ) ? (string) filemtime( $rec_js_path ) : '1.3.2';
 
 		wp_register_style(
-			'dearcontentica',
-			plugins_url( 'assets/css/dearcontentica.css', dirname( __DIR__ ) . '/dearcontentica.php' ),
+			'mlpicks',
+			plugins_url( 'assets/css/mlpicks.css', dirname( __DIR__ ) . '/mlpicks.php' ),
 			array(),
 			$css_ver
 		);
 
 		wp_register_script(
-			'dearcontentica',
-			plugins_url( 'assets/js/dearcontentica.js', dirname( __DIR__ ) . '/dearcontentica.php' ),
+			'mlpicks',
+			plugins_url( 'assets/js/mlpicks.js', dirname( __DIR__ ) . '/mlpicks.php' ),
 			array(),
 			$js_ver,
 			true
 		);
 
 		wp_register_script(
-			'dearcontentica-recommendations',
-			plugins_url( 'assets/js/dearcontentica-recommendations.js', dirname( __DIR__ ) . '/dearcontentica.php' ),
+			'mlpicks-recommendations',
+			plugins_url( 'assets/js/mlpicks-recommendations.js', dirname( __DIR__ ) . '/mlpicks.php' ),
 			array(),
 			$rec_js_ver,
 			true
@@ -160,13 +169,13 @@ class DearC_Display {
 		}
 
 		// Obey per-post hide setting.
-		if ( '1' === (string) get_post_meta( $post_id, '_dearc_hide', true ) ) {
+		if ( '1' === (string) get_post_meta( $post_id, '_mlpicks_hide', true ) ) {
 			return '';
 		}
 
 		self::$is_rendering = true;
 
-		$settings = dearc_get_settings();
+		$settings = mlpicks_get_settings();
 		$limit    = (int) ( $settings['suggestion_count'] ?? 4 );
 		if ( ! empty( $args['count'] ) ) {
 			$limit = max( 1, min( 12, (int) $args['count'] ) );
@@ -188,7 +197,7 @@ class DearC_Display {
 		if ( ! empty( $args['heading'] ) ) {
 			$heading = sanitize_text_field( (string) $args['heading'] );
 		} else {
-			$heading = ! empty( $settings['heading_text'] ) ? $settings['heading_text'] : __( 'Read next', 'dearcontentica' );
+			$heading = ! empty( $settings['heading_text'] ) ? $settings['heading_text'] : __( 'Read next', 'mlpicks' );
 		}
 
 		$excluded_pids = ! empty( $settings['excluded_post_ids'] ) ? array_map( 'intval', $settings['excluded_post_ids'] ) : array();
@@ -197,7 +206,7 @@ class DearC_Display {
 		$real_ids = array();
 
 		// 1. Hand-picked suggestions first.
-		$hand_picked = get_post_meta( $post_id, '_dearc_hand_picked', true );
+		$hand_picked = get_post_meta( $post_id, '_mlpicks_hand_picked', true );
 		if ( is_array( $hand_picked ) && ! empty( $hand_picked ) ) {
 			foreach ( $hand_picked as $h_id ) {
 				$h_id = (int) $h_id;
@@ -206,7 +215,7 @@ class DearC_Display {
 				}
 
 				$h_post = get_post( $h_id );
-				if ( ! $h_post || ! dearc_is_suggestable_post( $h_post ) ) {
+				if ( ! $h_post || ! mlpicks_is_suggestable_post( $h_post ) ) {
 					continue;
 				}
 
@@ -224,7 +233,7 @@ class DearC_Display {
 		// 2. Fill remaining slots with automatic precomputed matches.
 		if ( count( $real_ids ) < $limit ) {
 			global $wpdb;
-			$table       = $wpdb->prefix . 'dearc_related';
+			$table       = $wpdb->prefix . 'mlpicks_related';
 			$exclude_all = array_unique( array_merge( array( $post_id ), $real_ids, $excluded_pids ) );
 
 			$placeholders = implode( ',', array_fill( 0, count( $exclude_all ), '%d' ) );
@@ -259,7 +268,7 @@ class DearC_Display {
 						continue;
 					}
 
-					if ( ! dearc_is_suggestable_post( $cand_id ) ) {
+					if ( ! mlpicks_is_suggestable_post( $cand_id ) ) {
 						continue;
 					}
 
@@ -314,7 +323,7 @@ class DearC_Display {
 				if ( ! empty( $fallback_query->posts ) ) {
 					foreach ( $fallback_query->posts as $f_id ) {
 						$f_id = (int) $f_id;
-						if ( ! dearc_is_suggestable_post( $f_id ) ) {
+						if ( ! mlpicks_is_suggestable_post( $f_id ) ) {
 							continue;
 						}
 						if ( ! in_array( $f_id, $real_ids, true ) && ! in_array( $f_id, $filler_ids, true ) ) {
@@ -335,8 +344,8 @@ class DearC_Display {
 		}
 
 		// 4. Enqueue stylesheet and script (only when the box is actually rendered).
-		wp_enqueue_style( 'dearcontentica' );
-		wp_enqueue_script( 'dearcontentica' );
+		wp_enqueue_style( 'mlpicks' );
+		wp_enqueue_script( 'mlpicks' );
 
 		// 5. Prime post and thumbnail caches to avoid extra queries during rendering.
 		$all_rendered_ids = array_merge( $real_ids, $filler_ids );
@@ -351,10 +360,10 @@ class DearC_Display {
 		}
 
 		// 6. Build escaped HTML markup with cache-friendly data attributes.
-		$endpoint        = rest_url( 'dearcontentica/v1/click' );
+		$endpoint        = rest_url( 'mlpicks/v1/click' );
 		$impression_attr = '';
 		if ( ! empty( $settings['track_impressions'] ) ) {
-			$impression_attr = ' data-impression-endpoint="' . esc_url( rest_url( 'dearcontentica/v1/impression' ) ) . '"';
+			$impression_attr = ' data-impression-endpoint="' . esc_url( rest_url( 'mlpicks/v1/impression' ) ) . '"';
 		}
 
 		$layout = ! empty( $args['layout'] ) ? sanitize_key( (string) $args['layout'] ) : ( $settings['display_layout'] ?? 'grid' );
@@ -370,13 +379,13 @@ class DearC_Display {
 			$show_date = ! empty( $settings['show_date'] );
 		}
 
-		$layout_class = 'list' === $layout ? ' dearc-layout-list' : ' dearc-layout-grid';
-		$output       = '<section class="dearc-related-container' . esc_attr( $layout_class ) . '" data-post-id="' . esc_attr( $post_id ) . '" data-endpoint="' . esc_url( $endpoint ) . '"' . $impression_attr . ' aria-label="' . esc_attr__( 'Related content', 'dearcontentica' ) . '">';
+		$layout_class = 'list' === $layout ? ' mlpicks-layout-list dearc-layout-list' : ' mlpicks-layout-grid dearc-layout-grid';
+		$output       = '<section class="mlpicks-related-container dearc-related-container' . esc_attr( $layout_class ) . '" data-post-id="' . esc_attr( $post_id ) . '" data-endpoint="' . esc_url( $endpoint ) . '"' . $impression_attr . ' aria-label="' . esc_attr__( 'Related content', 'mlpicks' ) . '">';
 
 		// Group 1: Real close matches under main heading.
 		if ( ! empty( $real_ids ) ) {
-			$heading_id = 'dearc-heading-' . $post_id;
-			$output    .= '<h3 id="' . esc_attr( $heading_id ) . '" class="dearc-heading">' . esc_html( $heading ) . '</h3>';
+			$heading_id = 'mlpicks-heading-' . $post_id;
+			$output    .= '<h3 id="' . esc_attr( $heading_id ) . '" class="mlpicks-heading dearc-heading">' . esc_html( $heading ) . '</h3>';
 			$output    .= self::render_cards_grid(
 				$real_ids,
 				array(
@@ -392,15 +401,15 @@ class DearC_Display {
 
 		// Group 2: Filler newest posts under separate heading (no tracking attributes).
 		if ( ! empty( $filler_ids ) ) {
-			$fallback_heading_id = 'dearc-heading-fallback-' . $post_id;
-			$output             .= '<h3 id="' . esc_attr( $fallback_heading_id ) . '" class="dearc-heading dearc-heading-fallback">' . esc_html__( 'Latest posts', 'dearcontentica' ) . '</h3>';
+			$fallback_heading_id = 'mlpicks-heading-fallback-' . $post_id;
+			$output             .= '<h3 id="' . esc_attr( $fallback_heading_id ) . '" class="mlpicks-heading dearc-heading mlpicks-heading-fallback dearc-heading-fallback">' . esc_html__( 'Latest posts', 'mlpicks' ) . '</h3>';
 			$output             .= self::render_cards_grid(
 				$filler_ids,
 				array(
 					'heading_id'   => $fallback_heading_id,
 					'layout'       => $layout,
 					'card_options' => array(
-						'extra_card_class' => 'dearc-card-fallback',
+						'extra_card_class' => 'mlpicks-card-fallback dearc-card-fallback',
 						'track_related'    => false,
 						'show_date'        => $show_date,
 					),
@@ -434,7 +443,7 @@ class DearC_Display {
 			}
 		}
 
-		$settings = dearc_get_settings();
+		$settings = mlpicks_get_settings();
 		if ( empty( $settings['fallback_first_image'] ) ) {
 			return '';
 		}
@@ -492,7 +501,7 @@ class DearC_Display {
 			);
 		}
 
-		$settings = dearc_get_settings();
+		$settings = mlpicks_get_settings();
 		if ( empty( $settings['fallback_first_image'] ) ) {
 			return '';
 		}
@@ -547,24 +556,26 @@ class DearC_Display {
 	 */
 	public static function render_card_item( int $post_id, array $options = array() ): string {
 		$post_id = (int) $post_id;
-		if ( ! dearc_is_suggestable_post( $post_id ) ) {
+		if ( ! mlpicks_is_suggestable_post( $post_id ) ) {
 			return '';
 		}
 
 		$title     = get_the_title( $post_id );
 		$permalink = get_permalink( $post_id );
 
-		$classes = array( 'dearc-card' );
+		$classes = array( 'mlpicks-card', 'dearc-card' );
 		if ( ! empty( $options['extra_card_class'] ) ) {
 			$classes[] = sanitize_html_class( $options['extra_card_class'] );
 		}
 
 		$thumb_html = '';
-		$thumb      = self::get_post_card_thumbnail( $post_id, 'dearc-thumb', 'medium' );
+		$thumb      = self::get_post_card_thumbnail( $post_id, 'mlpicks-thumb dearc-thumb', 'medium' );
 		if ( '' !== $thumb ) {
+			$classes[]  = 'mlpicks-card-has-thumb';
 			$classes[]  = 'dearc-card-has-thumb';
-			$thumb_html = '<span class="dearc-thumb-wrap">' . $thumb . '</span>';
+			$thumb_html = '<span class="mlpicks-thumb-wrap dearc-thumb-wrap">' . $thumb . '</span>';
 		} else {
+			$classes[] = 'mlpicks-card-no-thumb';
 			$classes[] = 'dearc-card-no-thumb';
 		}
 
@@ -574,17 +585,17 @@ class DearC_Display {
 			$clean_text  = wp_strip_all_tags( strip_shortcodes( (string) $raw_content ) );
 			$excerpt     = wp_trim_words( $clean_text, 14, '...' );
 			if ( '' !== $excerpt ) {
-				$excerpt_html = '<span class="dearc-card-excerpt">' . esc_html( $excerpt ) . '</span>';
+				$excerpt_html = '<span class="mlpicks-card-excerpt dearc-card-excerpt">' . esc_html( $excerpt ) . '</span>';
 			}
 		}
 
 		$date_html = '';
 		if ( ! empty( $options['show_date'] ) ) {
-			$date_html = '<span class="dearc-card-date">- ' . esc_html( get_the_date( '', $post_id ) ) . '</span>';
+			$date_html = '<span class="mlpicks-card-date dearc-card-date">- ' . esc_html( get_the_date( '', $post_id ) ) . '</span>';
 		}
 
 		$li_attrs = 'class="' . esc_attr( implode( ' ', $classes ) ) . '"';
-		$a_attrs  = 'class="dearc-card-link"';
+		$a_attrs  = 'class="mlpicks-card-link dearc-card-link"';
 
 		if ( ! empty( $options['track_related'] ) ) {
 			$li_attrs .= ' data-related-id="' . esc_attr( $post_id ) . '"';
@@ -594,8 +605,8 @@ class DearC_Display {
 		$output  = '<li ' . $li_attrs . '>';
 		$output .= '<a href="' . esc_url( $permalink ) . '" ' . $a_attrs . '>';
 		$output .= $thumb_html;
-		$output .= '<span class="dearc-card-body">';
-		$output .= '<span class="dearc-card-title">' . esc_html( $title ) . '</span>';
+		$output .= '<span class="mlpicks-card-body dearc-card-body">';
+		$output .= '<span class="mlpicks-card-title dearc-card-title">' . esc_html( $title ) . '</span>';
 		if ( '' !== $excerpt_html ) {
 			$output .= $excerpt_html;
 		}
@@ -631,7 +642,7 @@ class DearC_Display {
 		$card_options = ! empty( $args['card_options'] ) && is_array( $args['card_options'] ) ? $args['card_options'] : array();
 		$layout       = ! empty( $args['layout'] ) && 'list' === $args['layout'] ? 'list' : 'grid';
 
-		$list_class = 'list' === $layout ? 'dearc-grid dearc-list' : 'dearc-grid';
+		$list_class = 'list' === $layout ? 'mlpicks-grid dearc-grid mlpicks-list dearc-list' : 'mlpicks-grid dearc-grid';
 		$aria_attr  = $heading_id ? ' aria-labelledby="' . esc_attr( $heading_id ) . '"' : '';
 		$output     = '<ul class="' . esc_attr( $list_class ) . '"' . $aria_attr . '>';
 
@@ -674,7 +685,7 @@ class DearC_Display {
 			'category'        => '',
 			'post_type'       => '',
 			'exclude_current' => 'yes',
-			'heading'         => __( 'Recent articles', 'dearcontentica' ),
+			'heading'         => __( 'Recent articles', 'mlpicks' ),
 			'layout'          => '',
 			'show_date'       => '',
 		);
@@ -688,7 +699,7 @@ class DearC_Display {
 		$exclude_current = in_array( $raw_exclude, array( 'yes', 'true', '1' ), true );
 
 		// Sanitize post types.
-		$enabled_types = dearc_get_enabled_post_types();
+		$enabled_types = mlpicks_get_enabled_post_types();
 		if ( ! empty( $parsed['post_type'] ) ) {
 			$raw_types  = is_array( $parsed['post_type'] ) ? $parsed['post_type'] : explode( ',', (string) $parsed['post_type'] );
 			$post_types = array_values( array_intersect( array_map( 'sanitize_key', array_map( 'trim', $raw_types ) ), get_post_types( array( 'public' => true ) ) ) );
@@ -722,13 +733,13 @@ class DearC_Display {
 		}
 
 		// 3. Transient caching (10-minute lifetime).
-		$cache_salt    = (int) get_option( 'dearc_discovery_cache_salt', 1 );
-		$transient_key = 'dearc_rec_' . md5( $sanitized_sig . '_' . $current_post_id . '_' . $cache_salt );
+		$cache_salt    = (int) get_option( 'mlpicks_discovery_cache_salt', 1 );
+		$transient_key = 'mlpicks_rec_' . md5( $sanitized_sig . '_' . $current_post_id . '_' . $cache_salt );
 		$cached_html   = get_transient( $transient_key );
 		if ( false !== $cached_html && is_string( $cached_html ) ) {
 			self::$rendered_discovery_shortcodes[ $dedup_key ] = true;
 			if ( '' !== $cached_html ) {
-				wp_enqueue_style( 'dearcontentica' );
+				wp_enqueue_style( 'mlpicks' );
 			}
 			return $cached_html;
 		}
@@ -736,7 +747,7 @@ class DearC_Display {
 		self::$is_rendering = true;
 
 		// 4. Build query.
-		$settings      = dearc_get_settings();
+		$settings      = mlpicks_get_settings();
 		$excluded_pids = ! empty( $settings['excluded_post_ids'] ) ? array_map( 'absint', $settings['excluded_post_ids'] ) : array();
 		$excluded_cats = ! empty( $settings['excluded_categories'] ) ? array_map( 'absint', $settings['excluded_categories'] ) : array();
 
@@ -805,7 +816,7 @@ class DearC_Display {
 		if ( ! empty( $q->posts ) ) {
 			foreach ( $q->posts as $cand_id ) {
 				$cand_id = (int) $cand_id;
-				if ( ! dearc_is_suggestable_post( $cand_id ) ) {
+				if ( ! mlpicks_is_suggestable_post( $cand_id ) ) {
 					continue;
 				}
 				$qualifying_ids[] = $cand_id;
@@ -823,7 +834,7 @@ class DearC_Display {
 		}
 
 		// 5. Enqueue stylesheet only (discovery cards have no tracking beacon, so JS is not required).
-		wp_enqueue_style( 'dearcontentica' );
+		wp_enqueue_style( 'mlpicks' );
 
 		// 6. Prime post and thumbnail caches.
 		if ( function_exists( '_prime_post_caches' ) ) {
@@ -839,7 +850,7 @@ class DearC_Display {
 		// 7. Render markup.
 		$heading_id = 'dearc-recent-heading-' . ( $current_post_id > 0 ? $current_post_id : 'global' ) . '-' . substr( md5( $sanitized_sig ), 0, 6 );
 
-		$settings = dearc_get_settings();
+		$settings = mlpicks_get_settings();
 		$layout   = ! empty( $parsed['layout'] ) ? sanitize_key( (string) $parsed['layout'] ) : ( $settings['display_layout'] ?? 'grid' );
 		if ( ! in_array( $layout, array( 'grid', 'list' ), true ) ) {
 			$layout = 'grid';
@@ -852,16 +863,16 @@ class DearC_Display {
 			$show_date = ! empty( $settings['show_date'] );
 		}
 
-		$layout_class = 'list' === $layout ? ' dearc-layout-list' : ' dearc-layout-grid';
-		$output       = '<section class="dearc-related-container dearc-discovery-container' . esc_attr( $layout_class ) . '" data-discovery-type="recent" aria-label="' . esc_attr( $heading ) . '">';
-		$output      .= '<h3 id="' . esc_attr( $heading_id ) . '" class="dearc-heading">' . esc_html( $heading ) . '</h3>';
+		$layout_class = 'list' === $layout ? ' mlpicks-layout-list dearc-layout-list' : ' mlpicks-layout-grid dearc-layout-grid';
+		$output       = '<section class="mlpicks-related-container dearc-related-container mlpicks-discovery-container dearc-discovery-container' . esc_attr( $layout_class ) . '" data-discovery-type="recent" aria-label="' . esc_attr( $heading ) . '">';
+		$output      .= '<h3 id="' . esc_attr( $heading_id ) . '" class="mlpicks-heading dearc-heading">' . esc_html( $heading ) . '</h3>';
 		$output      .= self::render_cards_grid(
 			$qualifying_ids,
 			array(
 				'heading_id'   => $heading_id,
 				'layout'       => $layout,
 				'card_options' => array(
-					'extra_card_class' => 'dearc-card-recent',
+					'extra_card_class' => 'mlpicks-card-recent dearc-card-recent',
 					'track_related'    => false,
 					'show_date'        => $show_date,
 				),
@@ -896,7 +907,7 @@ class DearC_Display {
 				'count'           => 4,
 				'period'          => '30',
 				'category'        => '',
-				'heading'         => __( 'Most read', 'dearcontentica' ),
+				'heading'         => __( 'Most read', 'mlpicks' ),
 				'exclude_current' => 'yes',
 				'layout'          => '',
 				'show_date'       => '',
@@ -909,7 +920,7 @@ class DearC_Display {
 	}
 
 	/**
-	 * Render most-read articles grid based on {prefix}dearc_views table.
+	 * Render most-read articles grid based on {prefix}mlpicks_views table.
 	 *
 	 * @param array<string, mixed> $args Display arguments.
 	 * @return string Rendered HTML or empty string.
@@ -926,7 +937,7 @@ class DearC_Display {
 		$count           = isset( $args['count'] ) ? max( 1, min( 12, (int) $args['count'] ) ) : 4;
 		$period_raw      = isset( $args['period'] ) ? sanitize_key( (string) $args['period'] ) : '30';
 		$period          = ( 'all' === $period_raw || is_numeric( $period_raw ) ) ? $period_raw : '30';
-		$heading         = ! empty( $args['heading'] ) ? sanitize_text_field( (string) $args['heading'] ) : __( 'Most read', 'dearcontentica' );
+		$heading         = ! empty( $args['heading'] ) ? sanitize_text_field( (string) $args['heading'] ) : __( 'Most read', 'mlpicks' );
 		$category        = ! empty( $args['category'] ) ? sanitize_text_field( (string) $args['category'] ) : '';
 		$exclude_current = ! isset( $args['exclude_current'] ) || in_array( strtolower( (string) $args['exclude_current'] ), array( 'yes', '1', 'true' ), true );
 
@@ -941,23 +952,23 @@ class DearC_Display {
 			return '';
 		}
 
-		// 4. Check transient cache (10-minute lifetime, invalidated via dearc_discovery_cache_salt).
-		$salt          = (int) get_option( 'dearc_discovery_cache_salt', 1 );
-		$transient_key = 'dearc_mr_' . md5( $sanitized_sig . '_' . $salt );
+		// 4. Check transient cache (10-minute lifetime, invalidated via mlpicks_discovery_cache_salt).
+		$salt          = (int) get_option( 'mlpicks_discovery_cache_salt', 1 );
+		$transient_key = 'mlpicks_mr_' . md5( $sanitized_sig . '_' . $salt );
 		$cached        = get_transient( $transient_key );
 
 		if ( false !== $cached ) {
 			self::$is_rendering                                = false;
 			self::$rendered_discovery_shortcodes[ $dedup_key ] = true;
 			if ( '' !== $cached ) {
-				wp_enqueue_style( 'dearcontentica' );
+				wp_enqueue_style( 'mlpicks' );
 			}
 			return (string) $cached;
 		}
 
-		// 5. Query candidate posts from dearc_views.
+		// 5. Query candidate posts from mlpicks_views.
 		global $wpdb;
-		$table_views = $wpdb->prefix . 'dearc_views';
+		$table_views = $wpdb->prefix . 'mlpicks_views';
 
 		// Verify table exists.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -1007,7 +1018,7 @@ class DearC_Display {
 		}
 
 		// 6. Filter candidate posts.
-		$settings          = dearc_get_settings();
+		$settings          = mlpicks_get_settings();
 		$excluded_cats     = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
 		$excluded_post_ids = ! empty( $settings['excluded_post_ids'] ) ? array_map( 'intval', $settings['excluded_post_ids'] ) : array();
 
@@ -1039,7 +1050,7 @@ class DearC_Display {
 				continue;
 			}
 
-			if ( ! dearc_is_suggestable_post( $cand_id ) ) {
+			if ( ! mlpicks_is_suggestable_post( $cand_id ) ) {
 				continue;
 			}
 
@@ -1067,7 +1078,7 @@ class DearC_Display {
 		}
 
 		// 7. Enqueue stylesheet.
-		wp_enqueue_style( 'dearcontentica' );
+		wp_enqueue_style( 'mlpicks' );
 
 		// 8. Prime post and thumbnail caches.
 		if ( function_exists( '_prime_post_caches' ) ) {
@@ -1083,7 +1094,7 @@ class DearC_Display {
 		// 9. Render markup.
 		$heading_id = 'dearc-most-read-heading-' . ( $current_post_id > 0 ? $current_post_id : 'global' ) . '-' . substr( md5( $sanitized_sig ), 0, 6 );
 
-		$settings = dearc_get_settings();
+		$settings = mlpicks_get_settings();
 		$layout   = ! empty( $args['layout'] ) ? sanitize_key( (string) $args['layout'] ) : ( $settings['display_layout'] ?? 'grid' );
 		if ( ! in_array( $layout, array( 'grid', 'list' ), true ) ) {
 			$layout = 'grid';
@@ -1096,16 +1107,16 @@ class DearC_Display {
 			$show_date = ! empty( $settings['show_date'] );
 		}
 
-		$layout_class = 'list' === $layout ? ' dearc-layout-list' : ' dearc-layout-grid';
-		$output       = '<section class="dearc-related-container dearc-discovery-container' . esc_attr( $layout_class ) . '" data-discovery-type="most_read" aria-label="' . esc_attr( $heading ) . '">';
-		$output      .= '<h3 id="' . esc_attr( $heading_id ) . '" class="dearc-heading">' . esc_html( $heading ) . '</h3>';
+		$layout_class = 'list' === $layout ? ' mlpicks-layout-list dearc-layout-list' : ' mlpicks-layout-grid dearc-layout-grid';
+		$output       = '<section class="mlpicks-related-container dearc-related-container mlpicks-discovery-container dearc-discovery-container' . esc_attr( $layout_class ) . '" data-discovery-type="most_read" aria-label="' . esc_attr( $heading ) . '">';
+		$output      .= '<h3 id="' . esc_attr( $heading_id ) . '" class="mlpicks-heading dearc-heading">' . esc_html( $heading ) . '</h3>';
 		$output      .= self::render_cards_grid(
 			$qualifying_ids,
 			array(
 				'heading_id'   => $heading_id,
 				'layout'       => $layout,
 				'card_options' => array(
-					'extra_card_class' => 'dearc-card-most-read',
+					'extra_card_class' => 'mlpicks-card-most-read dearc-card-most-read',
 					'track_related'    => false,
 					'show_date'        => $show_date,
 				),
@@ -1122,7 +1133,7 @@ class DearC_Display {
 	}
 
 	/**
-	 * Shortcode [dearcontentica] to render the Read Next box.
+	 * Shortcode [mlpicks] to render the Read Next box.
 	 *
 	 * Attributes:
 	 * - count: int (1-12).
@@ -1141,7 +1152,7 @@ class DearC_Display {
 		$post_id = (int) $post_id;
 
 		// Obey per-post hide setting.
-		if ( '1' === (string) get_post_meta( $post_id, '_dearc_hide', true ) ) {
+		if ( '1' === (string) get_post_meta( $post_id, '_mlpicks_hide', true ) ) {
 			return '';
 		}
 
@@ -1159,7 +1170,7 @@ class DearC_Display {
 				'show_date' => '',
 			),
 			is_array( $atts ) ? $atts : array(),
-			'dearcontentica'
+			'mlpicks'
 		);
 
 		self::mark_rendered( $post_id );
@@ -1167,7 +1178,7 @@ class DearC_Display {
 	}
 
 	/**
-	 * Shortcode [dearcontentica_related_articles] alias of [dearcontentica].
+	 * Shortcode [dearcontentica_related_articles] alias of [mlpicks].
 	 *
 	 * Attributes:
 	 * - count: int (1-12).
@@ -1188,11 +1199,11 @@ class DearC_Display {
 		$post_id = (int) $post_id;
 
 		// Obey per-post hide setting.
-		if ( '1' === (string) get_post_meta( $post_id, '_dearc_hide', true ) ) {
+		if ( '1' === (string) get_post_meta( $post_id, '_mlpicks_hide', true ) ) {
 			return '';
 		}
 
-		// Strictly one box per post per page (shares same registry with [dearcontentica]).
+		// Strictly one box per post per page (shares same registry with [mlpicks]).
 		if ( self::is_rendered( $post_id ) ) {
 			return '';
 		}
@@ -1225,13 +1236,13 @@ class DearC_Display {
 			return $content;
 		}
 
-		$settings = dearc_get_settings();
+		$settings = mlpicks_get_settings();
 		if ( empty( $settings['auto_placement'] ) ) {
 			return $content;
 		}
 
 		// Only singular views of enabled post types.
-		if ( ! is_singular( dearc_get_enabled_post_types() ) ) {
+		if ( ! is_singular( mlpicks_get_enabled_post_types() ) ) {
 			return $content;
 		}
 
@@ -1248,7 +1259,7 @@ class DearC_Display {
 		$post_id = (int) $post_id;
 
 		// Obey per-post hide setting.
-		if ( '1' === (string) get_post_meta( $post_id, '_dearc_hide', true ) ) {
+		if ( '1' === (string) get_post_meta( $post_id, '_mlpicks_hide', true ) ) {
 			return $content;
 		}
 
@@ -1257,9 +1268,9 @@ class DearC_Display {
 			return $content;
 		}
 
-		// If post content already manually includes any DearContentica shortcode, do not duplicate.
+		// If post content already manually includes any MLPicks shortcode, do not duplicate.
 		if (
-			has_shortcode( $content, 'dearcontentica' )
+			has_shortcode( $content, 'mlpicks' )
 			|| has_shortcode( $content, 'dearcontentica_related_articles' )
 			|| has_shortcode( $content, 'dearcontentica_recommendations' )
 			|| has_shortcode( $content, 'dearcontentica_most_read' )
@@ -1284,7 +1295,7 @@ class DearC_Display {
 	 */
 	public static function get_most_read_post_ids( int $period = 30, int $limit = 4, array $category_ids = array(), array $exclude_ids = array() ): array {
 		global $wpdb;
-		$table_views = $wpdb->prefix . 'dearc_views';
+		$table_views = $wpdb->prefix . 'mlpicks_views';
 		$limit       = max( 1, min( 50, $limit ) );
 
 		if ( 0 === $period ) {
@@ -1323,7 +1334,7 @@ class DearC_Display {
 			return array();
 		}
 
-		$settings          = dearc_get_settings();
+		$settings          = mlpicks_get_settings();
 		$excluded_cats     = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
 		$excluded_post_ids = ! empty( $settings['excluded_post_ids'] ) ? array_map( 'intval', $settings['excluded_post_ids'] ) : array();
 		$all_excluded_pids = array_flip( array_merge( $excluded_post_ids, $exclude_ids ) );
@@ -1334,7 +1345,7 @@ class DearC_Display {
 			if ( isset( $all_excluded_pids[ $cand_id ] ) ) {
 				continue;
 			}
-			if ( ! dearc_is_suggestable_post( $cand_id ) ) {
+			if ( ! mlpicks_is_suggestable_post( $cand_id ) ) {
 				continue;
 			}
 			if ( ! empty( $excluded_cats ) || ! empty( $category_ids ) ) {
@@ -1357,7 +1368,7 @@ class DearC_Display {
 	}
 
 	/**
-	 * Shortcode callback for [dearcontentica_recommendations].
+	 * Shortcode callback for [mlpicks_recommendations].
 	 *
 	 * @param array<string, mixed> $atts Shortcode attributes.
 	 * @return string Rendered HTML markup.
@@ -1380,7 +1391,7 @@ class DearC_Display {
 
 		$defaults = array(
 			'count'           => 4,
-			'heading'         => __( 'Recommended for you', 'dearcontentica' ),
+			'heading'         => __( 'Recommended for you', 'mlpicks' ),
 			'exclude_current' => 'yes',
 		);
 
@@ -1399,22 +1410,22 @@ class DearC_Display {
 		}
 		self::$rendered_discovery_shortcodes[ $dedup_key ] = true;
 
-		wp_enqueue_style( 'dearcontentica' );
-		wp_enqueue_script( 'dearcontentica-recommendations' );
+		wp_enqueue_style( 'mlpicks' );
+		wp_enqueue_script( 'mlpicks-recommendations' );
 
-		$endpoint   = rest_url( 'dearcontentica/v1/recommendations' );
+		$endpoint   = rest_url( 'mlpicks/v1/recommendations' );
 		$heading_id = 'dearc-rec-heading-' . ( $current_post_id > 0 ? $current_post_id : 'global' ) . '-' . substr( md5( $sanitized_sig ), 0, 6 );
 
-		$output  = '<section class="dearc-related-container dearc-discovery-container dearc-recommendations-container" data-discovery-type="personalized" data-endpoint="' . esc_url( $endpoint ) . '" data-count="' . (int) $count . '" data-exclude="' . (int) $exclude_id . '" aria-label="' . esc_attr( $heading ) . '">';
-		$output .= '<h3 id="' . esc_attr( $heading_id ) . '" class="dearc-heading">' . esc_html( $heading ) . '</h3>';
-		$output .= '<ul class="dearc-grid dearc-recommendations-grid" aria-labelledby="' . esc_attr( $heading_id ) . '">';
+		$output  = '<section class="mlpicks-related-container dearc-related-container mlpicks-discovery-container dearc-discovery-container mlpicks-recommendations-container dearc-recommendations-container" data-discovery-type="personalized" data-endpoint="' . esc_url( $endpoint ) . '" data-count="' . (int) $count . '" data-exclude="' . (int) $exclude_id . '" aria-label="' . esc_attr( $heading ) . '">';
+		$output .= '<h3 id="' . esc_attr( $heading_id ) . '" class="mlpicks-heading dearc-heading">' . esc_html( $heading ) . '</h3>';
+		$output .= '<ul class="mlpicks-grid dearc-grid mlpicks-recommendations-grid dearc-recommendations-grid" aria-labelledby="' . esc_attr( $heading_id ) . '">';
 
 		// Zero-CLS skeleton placeholder cards with identical dimensions and styles.
 		for ( $i = 0; $i < $count; $i++ ) {
-			$output .= '<li class="dearc-card dearc-card-placeholder" aria-hidden="true">';
-			$output .= '<div class="dearc-card-link">';
-			$output .= '<span class="dearc-thumb-wrap dearc-skeleton-thumb"></span>';
-			$output .= '<span class="dearc-card-title dearc-skeleton-title"></span>';
+			$output .= '<li class="mlpicks-card dearc-card mlpicks-card-placeholder dearc-card-placeholder" aria-hidden="true">';
+			$output .= '<div class="mlpicks-card-link dearc-card-link">';
+			$output .= '<span class="mlpicks-thumb-wrap dearc-thumb-wrap mlpicks-skeleton-thumb dearc-skeleton-thumb"></span>';
+			$output .= '<span class="mlpicks-card-title dearc-card-title mlpicks-skeleton-title dearc-skeleton-title"></span>';
 			$output .= '</div>';
 			$output .= '</li>';
 		}
@@ -1470,7 +1481,7 @@ class DearC_Display {
 
 		$defaults = array(
 			'count'      => 2,
-			'heading'    => __( 'Related Comparison', 'dearcontentica' ),
+			'heading'    => __( 'Related Comparison', 'mlpicks' ),
 			'compare_to' => '',
 			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Shortcode attribute definition, not a database query.
 			'meta_key'   => '',
@@ -1484,7 +1495,7 @@ class DearC_Display {
 		$meta_key  = sanitize_key( trim( (string) $parsed['meta_key'] ) );
 		$show_date = in_array( strtolower( trim( (string) $parsed['show_date'] ) ), array( 'yes', 'true', '1' ), true );
 
-		$settings      = dearc_get_settings();
+		$settings      = mlpicks_get_settings();
 		$excluded_pids = ! empty( $settings['excluded_post_ids'] ) ? array_map( 'intval', $settings['excluded_post_ids'] ) : array();
 		$excluded_cats = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
 
@@ -1496,7 +1507,7 @@ class DearC_Display {
 			foreach ( $raw_ids as $cid ) {
 				$cid = absint( trim( $cid ) );
 				if ( $cid > 0 && $cid !== $current_post_id && ! in_array( $cid, $competitor_ids, true ) ) {
-					if ( dearc_is_suggestable_post( $cid ) && ! in_array( $cid, $excluded_pids, true ) && ! self::is_post_in_excluded_categories( $cid, $excluded_cats ) ) {
+					if ( mlpicks_is_suggestable_post( $cid ) && ! in_array( $cid, $excluded_pids, true ) && ! self::is_post_in_excluded_categories( $cid, $excluded_cats ) ) {
 						$competitor_ids[] = $cid;
 						if ( count( $competitor_ids ) >= $count ) {
 							break;
@@ -1509,12 +1520,12 @@ class DearC_Display {
 		// 2. Otherwise find top related competitors using hand-picked + precomputed matches.
 		if ( count( $competitor_ids ) < $count ) {
 			// Hand-picked first.
-			$hand_picked = get_post_meta( $current_post_id, '_dearc_hand_picked', true );
+			$hand_picked = get_post_meta( $current_post_id, '_mlpicks_hand_picked', true );
 			if ( is_array( $hand_picked ) && ! empty( $hand_picked ) ) {
 				foreach ( $hand_picked as $h_id ) {
 					$h_id = (int) $h_id;
 					if ( $h_id > 0 && $h_id !== $current_post_id && ! in_array( $h_id, $competitor_ids, true ) && ! in_array( $h_id, $excluded_pids, true ) ) {
-						if ( dearc_is_suggestable_post( $h_id ) && ! self::is_post_in_excluded_categories( $h_id, $excluded_cats ) ) {
+						if ( mlpicks_is_suggestable_post( $h_id ) && ! self::is_post_in_excluded_categories( $h_id, $excluded_cats ) ) {
 							$competitor_ids[] = $h_id;
 							if ( count( $competitor_ids ) >= $count ) {
 								break;
@@ -1525,10 +1536,10 @@ class DearC_Display {
 			}
 
 			// 2. Automated ML determination of top comparable competitors.
-			if ( count( $competitor_ids ) < $count && class_exists( 'DearC_ML' ) && method_exists( 'DearC_ML', 'get_comparison_candidates' ) ) {
+			if ( count( $competitor_ids ) < $count && class_exists( 'MLPicks_ML' ) && method_exists( 'MLPicks_ML', 'get_comparison_candidates' ) ) {
 				$needed      = $count - count( $competitor_ids );
 				$exclude_all = array_unique( array_merge( array( $current_post_id ), $competitor_ids, $excluded_pids ) );
-				$ml_comps    = DearC_ML::get_comparison_candidates(
+				$ml_comps    = MLPicks_ML::get_comparison_candidates(
 					$current_post_id,
 					$needed,
 					array(
@@ -1541,7 +1552,7 @@ class DearC_Display {
 				if ( ! empty( $ml_comps ) ) {
 					foreach ( $ml_comps as $cand_id ) {
 						$cand_id = (int) $cand_id;
-						if ( ! in_array( $cand_id, $competitor_ids, true ) && dearc_is_suggestable_post( $cand_id ) && ! self::is_post_in_excluded_categories( $cand_id, $excluded_cats ) ) {
+						if ( ! in_array( $cand_id, $competitor_ids, true ) && mlpicks_is_suggestable_post( $cand_id ) && ! self::is_post_in_excluded_categories( $cand_id, $excluded_cats ) ) {
 							$competitor_ids[] = $cand_id;
 							if ( count( $competitor_ids ) >= $count ) {
 								break;
@@ -1554,7 +1565,7 @@ class DearC_Display {
 			// Precomputed matches from DB (fallback only if NO competitor found at all).
 			if ( empty( $competitor_ids ) ) {
 				global $wpdb;
-				$table        = $wpdb->prefix . 'dearc_related';
+				$table        = $wpdb->prefix . 'mlpicks_related';
 				$exclude_all  = array_unique( array_merge( array( $current_post_id ), $competitor_ids, $excluded_pids ) );
 				$placeholders = implode( ',', array_fill( 0, count( $exclude_all ), '%d' ) );
 				$needed       = $count - count( $competitor_ids );
@@ -1583,7 +1594,7 @@ class DearC_Display {
 				if ( ! empty( $auto_candidates ) ) {
 					foreach ( $auto_candidates as $cand_id ) {
 						$cand_id = (int) $cand_id;
-						if ( ! in_array( $cand_id, $competitor_ids, true ) && dearc_is_suggestable_post( $cand_id ) && ! self::is_post_in_excluded_categories( $cand_id, $excluded_cats ) ) {
+						if ( ! in_array( $cand_id, $competitor_ids, true ) && mlpicks_is_suggestable_post( $cand_id ) && ! self::is_post_in_excluded_categories( $cand_id, $excluded_cats ) ) {
 							$competitor_ids[] = $cand_id;
 							if ( count( $competitor_ids ) >= $count ) {
 								break;
@@ -1598,7 +1609,7 @@ class DearC_Display {
 				$needed      = $count - count( $competitor_ids );
 				$exclude_all = array_unique( array_merge( array( $current_post_id ), $competitor_ids, $excluded_pids ) );
 				$fallback_q  = array(
-					'post_type'      => dearc_get_enabled_post_types(),
+					'post_type'      => mlpicks_get_enabled_post_types(),
 					'post_status'    => 'publish',
 					'posts_per_page' => $needed * 2,
 					'post__not_in'   => $exclude_all,
@@ -1619,7 +1630,7 @@ class DearC_Display {
 				$fb_posts = get_posts( $fallback_q );
 				foreach ( $fb_posts as $fb_post ) {
 					$fb_id = (int) $fb_post->ID;
-					if ( ! in_array( $fb_id, $competitor_ids, true ) && dearc_is_suggestable_post( $fb_id ) ) {
+					if ( ! in_array( $fb_id, $competitor_ids, true ) && mlpicks_is_suggestable_post( $fb_id ) ) {
 						$competitor_ids[] = $fb_id;
 						if ( count( $competitor_ids ) >= $count ) {
 							break;
@@ -1634,8 +1645,8 @@ class DearC_Display {
 		}
 
 		// Enqueue display assets.
-		wp_enqueue_style( 'dearcontentica' );
-		wp_enqueue_script( 'dearcontentica' );
+		wp_enqueue_style( 'mlpicks' );
+		wp_enqueue_script( 'mlpicks' );
 
 		// Prime caches.
 		$all_ids = array_merge( array( $current_post_id ), $competitor_ids );
@@ -1649,26 +1660,26 @@ class DearC_Display {
 			update_post_thumbnail_cache( $dummy_query );
 		}
 
-		$endpoint        = rest_url( 'dearcontentica/v1/click' );
+		$endpoint        = rest_url( 'mlpicks/v1/click' );
 		$impression_attr = '';
 		if ( ! empty( $settings['track_impressions'] ) ) {
-			$impression_attr = ' data-impression-endpoint="' . esc_url( rest_url( 'dearcontentica/v1/impression' ) ) . '"';
+			$impression_attr = ' data-impression-endpoint="' . esc_url( rest_url( 'mlpicks/v1/impression' ) ) . '"';
 		}
 
 		$heading_id = 'dearc-comp-heading-' . $current_post_id . '-' . substr( md5( (string) wp_json_encode( $competitor_ids ) ), 0, 6 );
 
-		$output  = '<section class="dearc-related-container dearc-comparison-container" data-post-id="' . esc_attr( $current_post_id ) . '" data-endpoint="' . esc_url( $endpoint ) . '"' . $impression_attr . ' aria-label="' . esc_attr( $heading ) . '">';
-		$output .= '<h3 id="' . esc_attr( $heading_id ) . '" class="dearc-heading">' . esc_html( $heading ) . '</h3>';
-		$output .= '<div class="dearc-comparison-cards">';
+		$output  = '<section class="mlpicks-related-container dearc-related-container mlpicks-comparison-container dearc-comparison-container" data-post-id="' . esc_attr( $current_post_id ) . '" data-endpoint="' . esc_url( $endpoint ) . '"' . $impression_attr . ' aria-label="' . esc_attr( $heading ) . '">';
+		$output .= '<h3 id="' . esc_attr( $heading_id ) . '" class="mlpicks-heading dearc-heading">' . esc_html( $heading ) . '</h3>';
+		$output .= '<div class="mlpicks-comparison-cards dearc-comparison-cards">';
 
 		foreach ( $competitor_ids as $comp_id ) {
-			$output .= '<div class="dearc-comparison-card">';
+			$output .= '<div class="mlpicks-comparison-card dearc-comparison-card">';
 
 			// Current item (Left).
 			$output .= self::render_comparison_side( $current_post_id, false, $meta_key, $show_date );
 
 			// VS Divider (Center).
-			$output .= '<div class="dearc-comparison-vs" aria-hidden="true"><span>' . esc_html__( 'vs', 'dearcontentica' ) . '</span></div>';
+			$output .= '<div class="mlpicks-comparison-vs dearc-comparison-vs" aria-hidden="true"><span>' . esc_html__( 'vs', 'mlpicks' ) . '</span></div>';
 
 			// Competitor item (Right, with click tracking data attribute).
 			$output .= self::render_comparison_side( $comp_id, true, $meta_key, $show_date );
@@ -1697,18 +1708,18 @@ class DearC_Display {
 
 		$track_attr = $track_related ? ' data-related-id="' . esc_attr( $post_id ) . '"' : '';
 
-		$output = '<a href="' . esc_url( $permalink ) . '" class="dearc-card-link dearc-comparison-side"' . $track_attr . '>';
+		$output = '<a href="' . esc_url( $permalink ) . '" class="mlpicks-card-link dearc-card-link mlpicks-comparison-side dearc-comparison-side"' . $track_attr . '>';
 
 		// Thumbnail.
-		$thumb = self::get_post_card_thumbnail( $post_id, 'dearc-comparison-thumb', 'medium' );
+		$thumb = self::get_post_card_thumbnail( $post_id, 'mlpicks-comparison-thumb dearc-comparison-thumb', 'medium' );
 		if ( '' !== $thumb ) {
-			$output .= '<span class="dearc-comparison-thumb-wrap">' . $thumb . '</span>';
+			$output .= '<span class="mlpicks-comparison-thumb-wrap dearc-comparison-thumb-wrap">' . $thumb . '</span>';
 		} else {
-			$output .= '<span class="dearc-comparison-thumb-wrap dearc-comparison-placeholder-wrap"><span class="dearc-comparison-placeholder-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></span></span>';
+			$output .= '<span class="mlpicks-comparison-thumb-wrap dearc-comparison-thumb-wrap mlpicks-comparison-placeholder-wrap dearc-comparison-placeholder-wrap"><span class="mlpicks-comparison-placeholder-icon dearc-comparison-placeholder-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></span></span>';
 		}
 
 		// Title.
-		$output .= '<span class="dearc-comparison-title">' . esc_html( $title ) . '</span>';
+		$output .= '<span class="mlpicks-comparison-title dearc-comparison-title">' . esc_html( $title ) . '</span>';
 
 		// Meta line (price / custom field / date).
 		$meta_val = '';
@@ -1732,7 +1743,7 @@ class DearC_Display {
 		}
 
 		if ( '' !== $meta_val ) {
-			$output .= '<span class="dearc-comparison-meta">' . esc_html( $meta_val ) . '</span>';
+			$output .= '<span class="mlpicks-comparison-meta dearc-comparison-meta">' . esc_html( $meta_val ) . '</span>';
 		}
 
 		$output .= '</a>';
@@ -1741,4 +1752,4 @@ class DearC_Display {
 }
 
 
-DearC_Display::init();
+MLPicks_Display::init();

@@ -2,23 +2,23 @@
 /**
  * Background computation, WP-Cron runners, and lifecycle handlers.
  *
- * @package DearContentica
+ * @package MLPicks
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 
-if ( ! function_exists( 'dearc_get_enabled_post_types' ) ) {
+if ( ! function_exists( 'mlpicks_get_enabled_post_types' ) ) {
 	/**
 	 * Returns enabled post types for related content matching.
 	 *
 	 * @return string[] Array of post type slugs.
 	 */
-	function dearc_get_enabled_post_types(): array {
-		$settings   = function_exists( 'dearc_get_settings' ) ? dearc_get_settings() : array();
+	function mlpicks_get_enabled_post_types(): array {
+		$settings   = function_exists( 'mlpicks_get_settings' ) ? mlpicks_get_settings() : array();
 		$configured = ! empty( $settings['enabled_post_types'] ) ? $settings['enabled_post_types'] : array( 'post' );
-		$post_types = apply_filters( 'dearc_post_types', $configured );
+		$post_types = apply_filters( 'mlpicks_post_types', $configured );
 		return is_array( $post_types ) ? array_values( array_unique( array_map( 'sanitize_key', $post_types ) ) ) : array( 'post' );
 	}
 }
@@ -31,7 +31,7 @@ if ( ! function_exists( 'dearc_get_enabled_post_types' ) ) {
  * @param WP_Post $post       Post object.
  * @return void
  */
-function dearc_handle_post_status_transition( string $new_status, string $old_status, $post ): void {
+function mlpicks_handle_post_status_transition( string $new_status, string $old_status, $post ): void {
 	if ( ! ( $post instanceof WP_Post ) ) {
 		return;
 	}
@@ -44,43 +44,43 @@ function dearc_handle_post_status_transition( string $new_status, string $old_st
 	}
 
 	// Verify post type is enabled.
-	if ( ! in_array( $post->post_type, dearc_get_enabled_post_types(), true ) ) {
+	if ( ! in_array( $post->post_type, mlpicks_get_enabled_post_types(), true ) ) {
 		return;
 	}
 
 	if ( 'publish' === $new_status ) {
 		// Published or updated: schedule background calculation if not already scheduled.
-		if ( ! wp_next_scheduled( 'dearc_compute_related', array( $post_id ) ) ) {
-			wp_schedule_single_event( time(), 'dearc_compute_related', array( $post_id ) );
+		if ( ! wp_next_scheduled( 'mlpicks_compute_related', array( $post_id ) ) ) {
+			wp_schedule_single_event( time(), 'mlpicks_compute_related', array( $post_id ) );
 		}
-		if ( ! wp_next_scheduled( 'dearc_compute_vector', array( $post_id ) ) ) {
-			wp_schedule_single_event( time(), 'dearc_compute_vector', array( $post_id ) );
+		if ( ! wp_next_scheduled( 'mlpicks_compute_vector', array( $post_id ) ) ) {
+			wp_schedule_single_event( time(), 'mlpicks_compute_vector', array( $post_id ) );
 		}
-		dearc_invalidate_discovery_cache();
+		mlpicks_invalidate_discovery_cache();
 	} elseif ( 'publish' === $old_status && 'publish' !== $new_status ) {
 		// Unpublished or moved to draft/trash: clear cron and remove saved relationships, vector, and transitions.
-		wp_clear_scheduled_hook( 'dearc_compute_related', array( $post_id ) );
-		wp_clear_scheduled_hook( 'dearc_compute_vector', array( $post_id ) );
-		dearc_delete_post_related_rows( $post_id );
-		if ( function_exists( 'dearc_delete_post_vector' ) ) {
-			dearc_delete_post_vector( $post_id );
+		wp_clear_scheduled_hook( 'mlpicks_compute_related', array( $post_id ) );
+		wp_clear_scheduled_hook( 'mlpicks_compute_vector', array( $post_id ) );
+		mlpicks_delete_post_related_rows( $post_id );
+		if ( function_exists( 'mlpicks_delete_post_vector' ) ) {
+			mlpicks_delete_post_vector( $post_id );
 		}
-		if ( function_exists( 'dearc_delete_post_transitions' ) ) {
-			dearc_delete_post_transitions( $post_id );
+		if ( function_exists( 'mlpicks_delete_post_transitions' ) ) {
+			mlpicks_delete_post_transitions( $post_id );
 		}
-		dearc_invalidate_discovery_cache();
+		mlpicks_invalidate_discovery_cache();
 	}
 }
-add_action( 'transition_post_status', 'dearc_handle_post_status_transition', 10, 3 );
+add_action( 'transition_post_status', 'mlpicks_handle_post_status_transition', 10, 3 );
 
 /**
  * Invalidate article discovery cached transient output.
  *
  * @return void
  */
-function dearc_invalidate_discovery_cache(): void {
-	$current_salt = (int) get_option( 'dearc_discovery_cache_salt', 1 );
-	update_option( 'dearc_discovery_cache_salt', $current_salt + 1, false );
+function mlpicks_invalidate_discovery_cache(): void {
+	$current_salt = (int) get_option( 'mlpicks_discovery_cache_salt', 1 );
+	update_option( 'mlpicks_discovery_cache_salt', $current_salt + 1, false );
 }
 
 /**
@@ -89,19 +89,19 @@ function dearc_invalidate_discovery_cache(): void {
  * @param int $post_id Post ID.
  * @return void
  */
-function dearc_handle_post_deleted( int $post_id ): void {
-	wp_clear_scheduled_hook( 'dearc_compute_related', array( $post_id ) );
-	wp_clear_scheduled_hook( 'dearc_compute_vector', array( $post_id ) );
-	dearc_delete_post_related_rows( $post_id );
-	if ( function_exists( 'dearc_delete_post_vector' ) ) {
-		dearc_delete_post_vector( $post_id );
+function mlpicks_handle_post_deleted( int $post_id ): void {
+	wp_clear_scheduled_hook( 'mlpicks_compute_related', array( $post_id ) );
+	wp_clear_scheduled_hook( 'mlpicks_compute_vector', array( $post_id ) );
+	mlpicks_delete_post_related_rows( $post_id );
+	if ( function_exists( 'mlpicks_delete_post_vector' ) ) {
+		mlpicks_delete_post_vector( $post_id );
 	}
-	if ( function_exists( 'dearc_delete_post_transitions' ) ) {
-		dearc_delete_post_transitions( $post_id );
+	if ( function_exists( 'mlpicks_delete_post_transitions' ) ) {
+		mlpicks_delete_post_transitions( $post_id );
 	}
-	dearc_invalidate_discovery_cache();
+	mlpicks_invalidate_discovery_cache();
 }
-add_action( 'deleted_post', 'dearc_handle_post_deleted' );
+add_action( 'deleted_post', 'mlpicks_handle_post_deleted' );
 
 /**
  * Cleanup relationships when a post is trashed.
@@ -109,16 +109,16 @@ add_action( 'deleted_post', 'dearc_handle_post_deleted' );
  * @param int $post_id Post ID.
  * @return void
  */
-function dearc_handle_post_trashed( int $post_id ): void {
-	wp_clear_scheduled_hook( 'dearc_compute_related', array( $post_id ) );
-	wp_clear_scheduled_hook( 'dearc_compute_vector', array( $post_id ) );
-	dearc_delete_post_related_rows( $post_id );
-	if ( function_exists( 'dearc_delete_post_vector' ) ) {
-		dearc_delete_post_vector( $post_id );
+function mlpicks_handle_post_trashed( int $post_id ): void {
+	wp_clear_scheduled_hook( 'mlpicks_compute_related', array( $post_id ) );
+	wp_clear_scheduled_hook( 'mlpicks_compute_vector', array( $post_id ) );
+	mlpicks_delete_post_related_rows( $post_id );
+	if ( function_exists( 'mlpicks_delete_post_vector' ) ) {
+		mlpicks_delete_post_vector( $post_id );
 	}
-	dearc_invalidate_discovery_cache();
+	mlpicks_invalidate_discovery_cache();
 }
-add_action( 'trash_post', 'dearc_handle_post_trashed' );
+add_action( 'trash_post', 'mlpicks_handle_post_trashed' );
 
 /**
  * Delete database rows where the given post is post_id or related_post_id.
@@ -126,13 +126,13 @@ add_action( 'trash_post', 'dearc_handle_post_trashed' );
  * @param int $post_id Post ID.
  * @return void
  */
-function dearc_delete_post_related_rows( int $post_id ): void {
+function mlpicks_delete_post_related_rows( int $post_id ): void {
 	if ( $post_id <= 0 ) {
 		return;
 	}
 
 	global $wpdb;
-	$table_name = $wpdb->prefix . 'dearc_related';
+	$table_name = $wpdb->prefix . 'mlpicks_related';
 
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table operations.
 	$wpdb->query(
@@ -150,25 +150,25 @@ function dearc_delete_post_related_rows( int $post_id ): void {
  * @param int $post_id Post ID.
  * @return void
  */
-function dearc_cron_compute_related( int $post_id ): void {
+function mlpicks_cron_compute_related( int $post_id ): void {
 	if ( $post_id <= 0 ) {
 		return;
 	}
 
 	$post = get_post( $post_id );
 	if ( ! $post || 'publish' !== $post->post_status || ! empty( $post->post_password ) ) {
-		dearc_delete_post_related_rows( $post_id );
+		mlpicks_delete_post_related_rows( $post_id );
 		return;
 	}
 
-	if ( ! in_array( $post->post_type, dearc_get_enabled_post_types(), true ) ) {
-		dearc_delete_post_related_rows( $post_id );
+	if ( ! in_array( $post->post_type, mlpicks_get_enabled_post_types(), true ) ) {
+		mlpicks_delete_post_related_rows( $post_id );
 		return;
 	}
 
-	dearc_compute_and_save_matches( $post_id );
+	mlpicks_compute_and_save_matches( $post_id );
 }
-add_action( 'dearc_compute_related', 'dearc_cron_compute_related' );
+add_action( 'mlpicks_compute_related', 'mlpicks_cron_compute_related' );
 
 /**
  * Run matcher for a post and replace its rows in the database.
@@ -176,17 +176,17 @@ add_action( 'dearc_compute_related', 'dearc_cron_compute_related' );
  * @param int $post_id Post ID.
  * @return void
  */
-function dearc_compute_and_save_matches( int $post_id ): void {
+function mlpicks_compute_and_save_matches( int $post_id ): void {
 	if ( $post_id <= 0 ) {
 		return;
 	}
 
 	global $wpdb;
 
-	$matcher = new DearC_Matcher();
+	$matcher = new MLPicks_Matcher();
 	$related = $matcher->get_related( $post_id, 10 );
 
-	$table_name = $wpdb->prefix . 'dearc_related';
+	$table_name = $wpdb->prefix . 'mlpicks_related';
 
 	// 1. Delete old rows where this post is the source post_id.
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table operations.
@@ -223,12 +223,12 @@ function dearc_compute_and_save_matches( int $post_id ): void {
  * @param bool $force_restart Whether to reset progress and restart from the beginning.
  * @return void
  */
-function dearc_start_backfill( bool $force_restart = false ): void {
-	$state = get_option( 'dearc_backfill_state', array() );
+function mlpicks_start_backfill( bool $force_restart = false ): void {
+	$state = get_option( 'mlpicks_backfill_state', array() );
 
 	if ( ! $force_restart && ! empty( $state['status'] ) && 'running' === $state['status'] ) {
-		if ( ! wp_next_scheduled( 'dearc_process_backfill_batch' ) ) {
-			wp_schedule_single_event( time(), 'dearc_process_backfill_batch' );
+		if ( ! wp_next_scheduled( 'mlpicks_process_backfill_batch' ) ) {
+			wp_schedule_single_event( time(), 'mlpicks_process_backfill_batch' );
 		}
 		return;
 	}
@@ -239,10 +239,10 @@ function dearc_start_backfill( bool $force_restart = false ): void {
 		'processed'    => 0,
 		'updated_at'   => current_time( 'mysql', true ),
 	);
-	update_option( 'dearc_backfill_state', $initial_state, false );
+	update_option( 'mlpicks_backfill_state', $initial_state, false );
 
-	if ( ! wp_next_scheduled( 'dearc_process_backfill_batch' ) ) {
-		wp_schedule_single_event( time(), 'dearc_process_backfill_batch' );
+	if ( ! wp_next_scheduled( 'mlpicks_process_backfill_batch' ) ) {
+		wp_schedule_single_event( time(), 'mlpicks_process_backfill_batch' );
 	}
 }
 
@@ -252,18 +252,18 @@ function dearc_start_backfill( bool $force_restart = false ): void {
  *
  * @return void
  */
-function dearc_cron_process_backfill_batch(): void {
-	$state = get_option( 'dearc_backfill_state', array() );
+function mlpicks_cron_process_backfill_batch(): void {
+	$state = get_option( 'mlpicks_backfill_state', array() );
 	if ( empty( $state['status'] ) || 'running' !== $state['status'] ) {
 		return;
 	}
 
 	$last_post_id  = (int) ( $state['last_post_id'] ?? 0 );
-	$enabled_types = dearc_get_enabled_post_types();
+	$enabled_types = mlpicks_get_enabled_post_types();
 	if ( empty( $enabled_types ) ) {
 		$state['status']     = 'completed';
 		$state['updated_at'] = current_time( 'mysql', true );
-		update_option( 'dearc_backfill_state', $state, false );
+		update_option( 'mlpicks_backfill_state', $state, false );
 		return;
 	}
 
@@ -292,30 +292,30 @@ function dearc_cron_process_backfill_batch(): void {
 		// Completed all published posts.
 		$state['status']     = 'completed';
 		$state['updated_at'] = current_time( 'mysql', true );
-		update_option( 'dearc_backfill_state', $state, false );
+		update_option( 'mlpicks_backfill_state', $state, false );
 		return;
 	}
 
 	foreach ( $post_ids as $pid ) {
 		$pid = (int) $pid;
-		dearc_compute_and_save_matches( $pid );
+		mlpicks_compute_and_save_matches( $pid );
 		$state['last_post_id'] = $pid;
 		$state['processed']    = ( (int) ( $state['processed'] ?? 0 ) ) + 1;
 	}
 
 	$state['updated_at'] = current_time( 'mysql', true );
-	update_option( 'dearc_backfill_state', $state, false );
+	update_option( 'mlpicks_backfill_state', $state, false );
 
 	if ( count( $post_ids ) < 20 ) {
 		// Reached the end.
 		$state['status'] = 'completed';
-		update_option( 'dearc_backfill_state', $state, false );
+		update_option( 'mlpicks_backfill_state', $state, false );
 	} else {
 		// Schedule next batch.
-		wp_schedule_single_event( time(), 'dearc_process_backfill_batch' );
+		wp_schedule_single_event( time(), 'mlpicks_process_backfill_batch' );
 	}
 }
-add_action( 'dearc_process_backfill_batch', 'dearc_cron_process_backfill_batch' );
+add_action( 'mlpicks_process_backfill_batch', 'mlpicks_cron_process_backfill_batch' );
 
 /**
  * WP-Cron handler for calculating content vector for a single post.
@@ -323,29 +323,29 @@ add_action( 'dearc_process_backfill_batch', 'dearc_cron_process_backfill_batch' 
  * @param int $post_id Post ID.
  * @return void
  */
-function dearc_cron_compute_vector( int $post_id ): void {
+function mlpicks_cron_compute_vector( int $post_id ): void {
 	if ( $post_id <= 0 ) {
 		return;
 	}
 
-	if ( function_exists( 'dearc_compute_and_save_vector' ) ) {
-		dearc_compute_and_save_vector( $post_id );
+	if ( function_exists( 'mlpicks_compute_and_save_vector' ) ) {
+		mlpicks_compute_and_save_vector( $post_id );
 	}
 }
-add_action( 'dearc_compute_vector', 'dearc_cron_compute_vector' );
+add_action( 'mlpicks_compute_vector', 'mlpicks_cron_compute_vector' );
 
 /**
  * WP-Cron handler for background ML model training.
  *
  * @return array<string, mixed> Training summary.
  */
-function dearc_cron_train_ml_model(): array {
-	if ( ! class_exists( 'DearC_ML' ) ) {
-		require_once plugin_dir_path( __FILE__ ) . 'class-dearc-ml.php';
+function mlpicks_cron_train_ml_model(): array {
+	if ( ! class_exists( 'MLPicks_ML' ) ) {
+		require_once plugin_dir_path( __FILE__ ) . 'class-mlpicks-ml.php';
 	}
-	return DearC_ML::train_model();
+	return MLPicks_ML::train_model();
 }
-add_action( 'dearc_train_ml_model', 'dearc_cron_train_ml_model' );
+add_action( 'mlpicks_train_ml_model', 'mlpicks_cron_train_ml_model' );
 
 /**
  * Start or resume the batch vector backfill process.
@@ -353,18 +353,18 @@ add_action( 'dearc_train_ml_model', 'dearc_cron_train_ml_model' );
  * @param bool $force_restart Whether to reset progress and restart from the beginning.
  * @return void
  */
-function dearc_start_vector_backfill( bool $force_restart = false ): void {
-	$state = get_option( 'dearc_vector_backfill_state', array() );
+function mlpicks_start_vector_backfill( bool $force_restart = false ): void {
+	$state = get_option( 'mlpicks_vector_backfill_state', array() );
 
 	if ( ! $force_restart && ! empty( $state['status'] ) && 'running' === $state['status'] ) {
-		if ( ! wp_next_scheduled( 'dearc_process_vector_backfill_batch' ) ) {
-			wp_schedule_single_event( time(), 'dearc_process_vector_backfill_batch' );
+		if ( ! wp_next_scheduled( 'mlpicks_process_vector_backfill_batch' ) ) {
+			wp_schedule_single_event( time(), 'mlpicks_process_vector_backfill_batch' );
 		}
 		return;
 	}
 
-	if ( function_exists( 'dearc_refresh_global_idf' ) ) {
-		dearc_refresh_global_idf();
+	if ( function_exists( 'mlpicks_refresh_global_idf' ) ) {
+		mlpicks_refresh_global_idf();
 	}
 
 	$initial_state = array(
@@ -373,10 +373,10 @@ function dearc_start_vector_backfill( bool $force_restart = false ): void {
 		'processed'    => 0,
 		'updated_at'   => current_time( 'mysql', true ),
 	);
-	update_option( 'dearc_vector_backfill_state', $initial_state, false );
+	update_option( 'mlpicks_vector_backfill_state', $initial_state, false );
 
-	if ( ! wp_next_scheduled( 'dearc_process_vector_backfill_batch' ) ) {
-		wp_schedule_single_event( time(), 'dearc_process_vector_backfill_batch' );
+	if ( ! wp_next_scheduled( 'mlpicks_process_vector_backfill_batch' ) ) {
+		wp_schedule_single_event( time(), 'mlpicks_process_vector_backfill_batch' );
 	}
 }
 
@@ -386,18 +386,18 @@ function dearc_start_vector_backfill( bool $force_restart = false ): void {
  *
  * @return void
  */
-function dearc_cron_process_vector_backfill_batch(): void {
-	$state = get_option( 'dearc_vector_backfill_state', array() );
+function mlpicks_cron_process_vector_backfill_batch(): void {
+	$state = get_option( 'mlpicks_vector_backfill_state', array() );
 	if ( empty( $state['status'] ) || 'running' !== $state['status'] ) {
 		return;
 	}
 
 	$last_post_id  = (int) ( $state['last_post_id'] ?? 0 );
-	$enabled_types = function_exists( 'dearc_get_enabled_post_types' ) ? dearc_get_enabled_post_types() : array( 'post' );
+	$enabled_types = function_exists( 'mlpicks_get_enabled_post_types' ) ? mlpicks_get_enabled_post_types() : array( 'post' );
 	if ( empty( $enabled_types ) ) {
 		$state['status']     = 'completed';
 		$state['updated_at'] = current_time( 'mysql', true );
-		update_option( 'dearc_vector_backfill_state', $state, false );
+		update_option( 'mlpicks_vector_backfill_state', $state, false );
 		return;
 	}
 
@@ -425,43 +425,43 @@ function dearc_cron_process_vector_backfill_batch(): void {
 	if ( empty( $post_ids ) ) {
 		$state['status']     = 'completed';
 		$state['updated_at'] = current_time( 'mysql', true );
-		update_option( 'dearc_vector_backfill_state', $state, false );
+		update_option( 'mlpicks_vector_backfill_state', $state, false );
 		return;
 	}
 
 	foreach ( $post_ids as $pid ) {
 		$pid = (int) $pid;
-		if ( function_exists( 'dearc_compute_and_save_vector' ) ) {
-			dearc_compute_and_save_vector( $pid );
+		if ( function_exists( 'mlpicks_compute_and_save_vector' ) ) {
+			mlpicks_compute_and_save_vector( $pid );
 		}
 		$state['last_post_id'] = $pid;
 		$state['processed']    = ( (int) ( $state['processed'] ?? 0 ) ) + 1;
 	}
 
 	$state['updated_at'] = current_time( 'mysql', true );
-	update_option( 'dearc_vector_backfill_state', $state, false );
+	update_option( 'mlpicks_vector_backfill_state', $state, false );
 
 	if ( count( $post_ids ) < 20 ) {
 		$state['status'] = 'completed';
-		update_option( 'dearc_vector_backfill_state', $state, false );
+		update_option( 'mlpicks_vector_backfill_state', $state, false );
 	} else {
-		wp_schedule_single_event( time(), 'dearc_process_vector_backfill_batch' );
+		wp_schedule_single_event( time(), 'mlpicks_process_vector_backfill_batch' );
 	}
 }
-add_action( 'dearc_process_vector_backfill_batch', 'dearc_cron_process_vector_backfill_batch' );
+add_action( 'mlpicks_process_vector_backfill_batch', 'mlpicks_cron_process_vector_backfill_batch' );
 
 /**
  * Retrieve cached global IDF dictionary or recalculate if missing.
  *
  * @return array{total_docs: int, df: array<string, int>, updated_at: string} Global IDF dataset.
  */
-function dearc_get_global_idf(): array {
-	$cached = get_option( 'dearc_global_idf_cache', null );
+function mlpicks_get_global_idf(): array {
+	$cached = get_option( 'mlpicks_global_idf_cache', null );
 	if ( is_array( $cached ) && ! empty( $cached['total_docs'] ) && isset( $cached['df'] ) ) {
 		return $cached;
 	}
 
-	return dearc_refresh_global_idf();
+	return mlpicks_refresh_global_idf();
 }
 
 /**
@@ -469,9 +469,9 @@ function dearc_get_global_idf(): array {
  *
  * @return array{total_docs: int, df: array<string, int>, updated_at: string} Global IDF dataset.
  */
-function dearc_refresh_global_idf(): array {
+function mlpicks_refresh_global_idf(): array {
 	global $wpdb;
-	$enabled_types = function_exists( 'dearc_get_enabled_post_types' ) ? dearc_get_enabled_post_types() : array( 'post' );
+	$enabled_types = function_exists( 'mlpicks_get_enabled_post_types' ) ? mlpicks_get_enabled_post_types() : array( 'post' );
 	if ( empty( $enabled_types ) ) {
 		$enabled_types = array( 'post' );
 	}
@@ -497,7 +497,7 @@ function dearc_refresh_global_idf(): array {
 		$total_docs = 1;
 	}
 
-	$matcher = new DearC_Matcher();
+	$matcher = new MLPicks_Matcher();
 	$df      = array();
 
 	if ( is_array( $posts ) ) {
@@ -516,8 +516,8 @@ function dearc_refresh_global_idf(): array {
 		'updated_at' => current_time( 'mysql', true ),
 	);
 
-	update_option( 'dearc_global_idf_cache', $idf_data, false );
-	update_option( 'dearc_idf_last_post_count', $total_docs, false );
+	update_option( 'mlpicks_global_idf_cache', $idf_data, false );
+	update_option( 'mlpicks_idf_last_post_count', $total_docs, false );
 	return $idf_data;
 }
 
@@ -527,9 +527,9 @@ function dearc_refresh_global_idf(): array {
  *
  * @return bool True if stale and backfill scheduled, false otherwise.
  */
-function dearc_check_and_trigger_idf_refresh(): bool {
+function mlpicks_check_and_trigger_idf_refresh(): bool {
 	global $wpdb;
-	$enabled_types = function_exists( 'dearc_get_enabled_post_types' ) ? dearc_get_enabled_post_types() : array( 'post' );
+	$enabled_types = function_exists( 'mlpicks_get_enabled_post_types' ) ? mlpicks_get_enabled_post_types() : array( 'post' );
 	if ( empty( $enabled_types ) ) {
 		$enabled_types = array( 'post' );
 	}
@@ -547,18 +547,18 @@ function dearc_check_and_trigger_idf_refresh(): bool {
 
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
 	$current_count = (int) $wpdb->get_var( $sql );
-	$last_count    = (int) get_option( 'dearc_idf_last_post_count', 0 );
+	$last_count    = (int) get_option( 'mlpicks_idf_last_post_count', 0 );
 
 	if ( $last_count <= 0 ) {
-		update_option( 'dearc_idf_last_post_count', $current_count, false );
+		update_option( 'mlpicks_idf_last_post_count', $current_count, false );
 		return false;
 	}
 
 	$drift = abs( $current_count - $last_count ) / (float) max( 1, $last_count );
 	if ( $drift >= 0.25 ) {
 		// Drift exceeds 25%. Update baseline count and trigger resumable background backfill with force_restart = true.
-		update_option( 'dearc_idf_last_post_count', $current_count, false );
-		dearc_start_vector_backfill( true );
+		update_option( 'mlpicks_idf_last_post_count', $current_count, false );
+		mlpicks_start_vector_backfill( true );
 		return true;
 	}
 
@@ -573,15 +573,15 @@ function dearc_check_and_trigger_idf_refresh(): bool {
  * @param WP_Post $post       Post object.
  * @return void
  */
-function dearc_on_post_status_transition_check_idf( string $new_status, string $old_status, WP_Post $post ): void {
+function mlpicks_on_post_status_transition_check_idf( string $new_status, string $old_status, WP_Post $post ): void {
 	if ( 'publish' === $new_status || 'publish' === $old_status ) {
-		$enabled_types = function_exists( 'dearc_get_enabled_post_types' ) ? dearc_get_enabled_post_types() : array( 'post' );
+		$enabled_types = function_exists( 'mlpicks_get_enabled_post_types' ) ? mlpicks_get_enabled_post_types() : array( 'post' );
 		if ( in_array( $post->post_type, $enabled_types, true ) ) {
-			dearc_check_and_trigger_idf_refresh();
+			mlpicks_check_and_trigger_idf_refresh();
 		}
 	}
 }
-add_action( 'transition_post_status', 'dearc_on_post_status_transition_check_idf', 20, 3 );
+add_action( 'transition_post_status', 'mlpicks_on_post_status_transition_check_idf', 20, 3 );
 
 /**
  * Compute and store a compact TF-IDF vector for a single post.
@@ -589,33 +589,33 @@ add_action( 'transition_post_status', 'dearc_on_post_status_transition_check_idf
  * @param int $post_id Post ID.
  * @return bool True if vector was saved, false if deleted or skipped.
  */
-function dearc_compute_and_save_vector( int $post_id ): bool {
+function mlpicks_compute_and_save_vector( int $post_id ): bool {
 	if ( $post_id <= 0 ) {
 		return false;
 	}
 
 	$post = get_post( $post_id );
-	if ( ! $post || ! function_exists( 'dearc_is_suggestable_post' ) || ! dearc_is_suggestable_post( $post ) ) {
-		dearc_delete_post_vector( $post_id );
+	if ( ! $post || ! function_exists( 'mlpicks_is_suggestable_post' ) || ! mlpicks_is_suggestable_post( $post ) ) {
+		mlpicks_delete_post_vector( $post_id );
 		return false;
 	}
 
 	// Check excluded categories and excluded post IDs from settings.
-	$settings      = function_exists( 'dearc_get_settings' ) ? dearc_get_settings() : array();
+	$settings      = function_exists( 'mlpicks_get_settings' ) ? mlpicks_get_settings() : array();
 	$excluded_pids = ! empty( $settings['excluded_post_ids'] ) ? array_map( 'intval', $settings['excluded_post_ids'] ) : array();
 	$excluded_cats = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
 
 	if ( in_array( $post_id, $excluded_pids, true ) ) {
-		dearc_delete_post_vector( $post_id );
+		mlpicks_delete_post_vector( $post_id );
 		return false;
 	}
 
 	if ( ! empty( $excluded_cats ) && has_category( $excluded_cats, $post_id ) ) {
-		dearc_delete_post_vector( $post_id );
+		mlpicks_delete_post_vector( $post_id );
 		return false;
 	}
 
-	$matcher = new DearC_Matcher();
+	$matcher = new MLPicks_Matcher();
 	$record  = (object) array(
 		'post_title'   => $post->post_title,
 		'post_excerpt' => $post->post_excerpt,
@@ -633,7 +633,7 @@ function dearc_compute_and_save_vector( int $post_id ): bool {
 	 * @param int[] $ignored_terms Array of term IDs to ignore.
 	 * @param int   $post_id       Source post ID.
 	 */
-	$ignored_terms = (array) apply_filters( 'dearc_matcher_ignored_terms', $ignored_terms, $post_id );
+	$ignored_terms = (array) apply_filters( 'mlpicks_matcher_ignored_terms', $ignored_terms, $post_id );
 	$ignored_set   = array_flip( array_map( 'intval', $ignored_terms ) );
 
 	$taxonomies = get_object_taxonomies( $post->post_type, 'names' );
@@ -682,13 +682,13 @@ function dearc_compute_and_save_vector( int $post_id ): bool {
 	}
 
 	if ( empty( $tokens ) ) {
-		dearc_delete_post_vector( $post_id );
+		mlpicks_delete_post_vector( $post_id );
 		return false;
 	}
 
 	$tf = array_count_values( $tokens );
 
-	$idf_dict   = dearc_get_global_idf();
+	$idf_dict   = mlpicks_get_global_idf();
 	$total_docs = max( 1, (int) ( $idf_dict['total_docs'] ?? 1 ) );
 	$df_map     = $idf_dict['df'] ?? array();
 
@@ -711,7 +711,7 @@ function dearc_compute_and_save_vector( int $post_id ): bool {
 	}
 
 	if ( empty( $weights ) ) {
-		dearc_delete_post_vector( $post_id );
+		mlpicks_delete_post_vector( $post_id );
 		return false;
 	}
 
@@ -728,7 +728,7 @@ function dearc_compute_and_save_vector( int $post_id ): bool {
 	$updated_at = current_time( 'mysql', true );
 
 	global $wpdb;
-	$table = $wpdb->prefix . 'dearc_vectors';
+	$table = $wpdb->prefix . 'mlpicks_vectors';
 
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 	$wpdb->replace(
@@ -742,8 +742,8 @@ function dearc_compute_and_save_vector( int $post_id ): bool {
 		array( '%d', '%s', '%f', '%s' )
 	);
 
-	if ( function_exists( 'dearc_get_post_vector' ) ) {
-		dearc_get_post_vector( $post_id, true );
+	if ( function_exists( 'mlpicks_get_post_vector' ) ) {
+		mlpicks_get_post_vector( $post_id, true );
 	}
 
 	return true;
@@ -755,18 +755,18 @@ function dearc_compute_and_save_vector( int $post_id ): bool {
  * @param int $post_id Post ID.
  * @return void
  */
-function dearc_delete_post_vector( int $post_id ): void {
+function mlpicks_delete_post_vector( int $post_id ): void {
 	if ( $post_id <= 0 ) {
 		return;
 	}
 
 	global $wpdb;
-	$table = $wpdb->prefix . 'dearc_vectors';
+	$table = $wpdb->prefix . 'mlpicks_vectors';
 
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 	$wpdb->delete( $table, array( 'post_id' => $post_id ), array( '%d' ) );
 
-	if ( function_exists( 'dearc_get_post_vector' ) ) {
-		dearc_get_post_vector( $post_id, true );
+	if ( function_exists( 'mlpicks_get_post_vector' ) ) {
+		mlpicks_get_post_vector( $post_id, true );
 	}
 }

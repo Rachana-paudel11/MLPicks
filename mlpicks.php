@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name:       DearContentica
+ * Plugin Name:       MLPicks
  * Description:       Related content manager for WordPress.
  * Version:           1.0.0
  * Requires at least: 6.2
@@ -8,28 +8,28 @@
  * Author:            DearHive
  * License:           GPL v2 or later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
- * Text Domain:       dearcontentica
+ * Text Domain:       mlpicks
  * Domain Path:       /languages
  *
- * @package           DearContentica
+ * @package           MLPicks
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
-if ( ! defined( 'DEARC_VERSION' ) ) {
-	define( 'DEARC_VERSION', '1.0.0' );
+if ( ! defined( 'MLPICKS_VERSION' ) ) {
+	define( 'MLPICKS_VERSION', '1.0.0' );
 }
 
 // Load classes and background processing.
-require_once plugin_dir_path( __FILE__ ) . 'includes/class-dearc-settings.php';
-require_once plugin_dir_path( __FILE__ ) . 'includes/class-dearc-clicks.php';
-require_once plugin_dir_path( __FILE__ ) . 'includes/class-dearc-matcher.php';
-require_once plugin_dir_path( __FILE__ ) . 'includes/class-dearc-background.php';
-require_once plugin_dir_path( __FILE__ ) . 'includes/class-dearc-display.php';
-require_once plugin_dir_path( __FILE__ ) . 'includes/class-dearc-meta-box.php';
-require_once plugin_dir_path( __FILE__ ) . 'includes/class-dearc-report.php';
-require_once plugin_dir_path( __FILE__ ) . 'includes/class-dearc-ml.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-mlpicks-settings.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-mlpicks-clicks.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-mlpicks-matcher.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-mlpicks-background.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-mlpicks-display.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-mlpicks-meta-box.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-mlpicks-report.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-mlpicks-ml.php';
 
 /**
  * Public template function to get related posts HTML.
@@ -38,8 +38,8 @@ require_once plugin_dir_path( __FILE__ ) . 'includes/class-dearc-ml.php';
  * @param array<string, mixed> $args    Optional. Display overrides ('count', 'heading', 'fallback').
  * @return string Escaped HTML markup.
  */
-function dearc_get_related_html( int $post_id, array $args = array() ): string {
-	return DearC_Display::get_related_html( $post_id, $args );
+function mlpicks_get_related_html( int $post_id, array $args = array() ): string {
+	return MLPicks_Display::get_related_html( $post_id, $args );
 }
 
 /**
@@ -49,8 +49,8 @@ function dearc_get_related_html( int $post_id, array $args = array() ): string {
  * @param array<string, mixed> $args    Optional. Display overrides ('count', 'heading', 'fallback').
  * @return string Escaped HTML markup.
  */
-function dearc_get_related_articles_html( int $post_id, array $args = array() ): string {
-	return DearC_Display::get_related_html( $post_id, $args );
+function mlpicks_get_related_articles_html( int $post_id, array $args = array() ): string {
+	return MLPicks_Display::get_related_html( $post_id, $args );
 }
 
 /**
@@ -59,8 +59,8 @@ function dearc_get_related_articles_html( int $post_id, array $args = array() ):
  * @param array<string, mixed> $args Display arguments.
  * @return string Escaped HTML markup or empty string.
  */
-function dearc_get_recent_articles_html( array $args = array() ): string {
-	return DearC_Display::render_recent_articles( $args );
+function mlpicks_get_recent_articles_html( array $args = array() ): string {
+	return MLPicks_Display::render_recent_articles( $args );
 }
 
 /**
@@ -69,8 +69,8 @@ function dearc_get_recent_articles_html( array $args = array() ): string {
  * @param array<string, mixed> $args Display arguments.
  * @return string Escaped HTML markup or empty string.
  */
-function dearc_get_most_read_html( array $args = array() ): string {
-	return DearC_Display::render_most_read( $args );
+function mlpicks_get_most_read_html( array $args = array() ): string {
+	return MLPicks_Display::render_most_read( $args );
 }
 
 /**
@@ -79,8 +79,8 @@ function dearc_get_most_read_html( array $args = array() ): string {
  * @param array<string, mixed> $args Display arguments.
  * @return string Escaped HTML markup.
  */
-function dearc_get_recommendations_html( array $args = array() ): string {
-	return DearC_Display::render_recommendations( $args );
+function mlpicks_get_recommendations_html( array $args = array() ): string {
+	return MLPicks_Display::render_recommendations( $args );
 }
 
 /**
@@ -90,7 +90,7 @@ function dearc_get_recommendations_html( array $args = array() ): string {
  * @param bool $force_refresh Optional. Whether to bypass runtime cache. Default false.
  * @return array{terms: array<string, float>, norm: float}|null Vector array or null if not found.
  */
-function dearc_get_post_vector( int $post_id, bool $force_refresh = false ): ?array {
+function mlpicks_get_post_vector( int $post_id, bool $force_refresh = false ): ?array {
 	if ( $post_id <= 0 ) {
 		return null;
 	}
@@ -106,7 +106,7 @@ function dearc_get_post_vector( int $post_id, bool $force_refresh = false ): ?ar
 	}
 
 	global $wpdb;
-	$table = $wpdb->prefix . 'dearc_vectors';
+	$table = $wpdb->prefix . 'mlpicks_vectors';
 
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	$row = $wpdb->get_row(
@@ -142,7 +142,7 @@ function dearc_get_post_vector( int $post_id, bool $force_refresh = false ): ?ar
  * @param array<string, mixed> $vec_b Second vector with keys 'terms' (array<string, float>) and 'norm' (float).
  * @return float Cosine similarity score in [0.0, 1.0], rounded to 4 decimals.
  */
-function dearc_vector_cosine_similarity( array $vec_a, array $vec_b ): float {
+function mlpicks_vector_cosine_similarity( array $vec_a, array $vec_b ): float {
 	$norm_a  = (float) ( $vec_a['norm'] ?? 0.0 );
 	$norm_b  = (float) ( $vec_b['norm'] ?? 0.0 );
 	$terms_a = isset( $vec_a['terms'] ) && is_array( $vec_a['terms'] ) ? $vec_a['terms'] : array();
@@ -182,32 +182,97 @@ function dearc_vector_cosine_similarity( array $vec_a, array $vec_b ): float {
  * @param array<string, string> $links Existing action links.
  * @return array<string, string> Modified action links.
  */
-function dearc_add_plugin_action_links( array $links ): array {
-	$settings_url  = admin_url( 'admin.php?page=dearcontentica' );
+function mlpicks_add_plugin_action_links( array $links ): array {
+	$settings_url  = admin_url( 'admin.php?page=mlpicks' );
 	$settings_link = sprintf(
 		'<a href="%s">%s</a>',
 		esc_url( $settings_url ),
-		esc_html__( 'Settings', 'dearcontentica' )
+		esc_html__( 'Settings', 'mlpicks' )
 	);
 	array_unshift( $links, $settings_link );
 	return $links;
 }
-add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), 'dearc_add_plugin_action_links' );
+add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), 'mlpicks_add_plugin_action_links' );
 
 /**
  * Creates or updates the plugin database tables on activation.
  *
  * @return void
  */
-function dearc_activate() {
-	dearc_install_tables();
-	update_option( 'dearc_db_version', DEARC_DB_VERSION );
+function mlpicks_activate() {
+	mlpicks_install_tables();
+	update_option( 'mlpicks_db_version', MLPICKS_DB_VERSION );
 
 	// Queue one-time backfill of existing published posts.
-	dearc_start_backfill();
-	if ( function_exists( 'dearc_start_vector_backfill' ) ) {
-		dearc_start_vector_backfill();
+	mlpicks_start_backfill();
+	if ( function_exists( 'mlpicks_start_vector_backfill' ) ) {
+		mlpicks_start_vector_backfill();
 	}
 }
 
-register_activation_hook( __FILE__, 'dearc_activate' );
+register_activation_hook( __FILE__, 'mlpicks_activate' );
+
+/**
+ * Backwards-compatible template function aliases.
+ */
+if ( ! function_exists( 'dearc_get_related_html' ) ) {
+	/**
+	 * Legacy template function alias.
+	 *
+	 * @param int                  $post_id Source post ID.
+	 * @param array<string, mixed> $args    Optional. Display overrides.
+	 * @return string Escaped HTML markup.
+	 */
+	function dearc_get_related_html( int $post_id, array $args = array() ): string {
+		return mlpicks_get_related_html( $post_id, $args );
+	}
+}
+
+if ( ! function_exists( 'dearc_get_related_articles_html' ) ) {
+	/**
+	 * Legacy template function alias.
+	 *
+	 * @param int                  $post_id Source post ID.
+	 * @param array<string, mixed> $args    Optional. Display overrides.
+	 * @return string Escaped HTML markup.
+	 */
+	function dearc_get_related_articles_html( int $post_id, array $args = array() ): string {
+		return mlpicks_get_related_html( $post_id, $args );
+	}
+}
+
+if ( ! function_exists( 'dearc_get_recent_articles_html' ) ) {
+	/**
+	 * Legacy template function alias.
+	 *
+	 * @param array<string, mixed> $args Display arguments.
+	 * @return string Escaped HTML markup or empty string.
+	 */
+	function dearc_get_recent_articles_html( array $args = array() ): string {
+		return mlpicks_get_recent_articles_html( $args );
+	}
+}
+
+if ( ! function_exists( 'dearc_get_most_read_html' ) ) {
+	/**
+	 * Legacy template function alias.
+	 *
+	 * @param array<string, mixed> $args Display arguments.
+	 * @return string Escaped HTML markup or empty string.
+	 */
+	function dearc_get_most_read_html( array $args = array() ): string {
+		return mlpicks_get_most_read_html( $args );
+	}
+}
+
+if ( ! function_exists( 'dearc_get_recommendations_html' ) ) {
+	/**
+	 * Legacy template function alias.
+	 *
+	 * @param array<string, mixed> $args Display arguments.
+	 * @return string Escaped HTML markup.
+	 */
+	function dearc_get_recommendations_html( array $args = array() ): string {
+		return mlpicks_get_recommendations_html( $args );
+	}
+}

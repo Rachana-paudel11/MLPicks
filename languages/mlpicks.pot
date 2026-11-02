@@ -1,8 +1,8 @@
-# Copyright (C) 2026 DearContentica Team
+# Copyright (C) 2026 MLPicks Team
 # This file is distributed under the GPL v2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: DearContentica 1.0.0\n"
+"Project-Id-Version: MLPicks 1.0.0\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-10-29 07:41+0000\n"
 "MIME-Version: 1.0\n"
@@ -11,7 +11,7 @@ msgstr ""
 "PO-Revision-Date: 2026-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
-"X-Domain: dearcontentica\n"
+"X-Domain: mlpicks\n"
 
 #: dearcontentica.php:187 includes/class-dearc-settings.php:321 includes/class-dearc-report.php:181
 msgid "Settings"

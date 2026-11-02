@@ -2,7 +2,7 @@
 /**
  * Related content matcher class.
  *
- * @package DearContentica
+ * @package MLPicks
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -10,12 +10,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Class DearC_Matcher
+ * Class MLPicks_Matcher
  *
  * Computes related content for posts using shared taxonomy terms,
  * Unicode/CJK text similarity, and age freshness decay.
  */
-class DearC_Matcher {
+class MLPicks_Matcher {
 
 	/**
 	 * Find related posts for a given post ID.
@@ -45,7 +45,7 @@ class DearC_Matcher {
 		 * @param array  $post_types Array of post types.
 		 * @param int    $post_id    Source post ID.
 		 */
-		$candidate_post_types = apply_filters( 'dearc_matcher_candidate_post_types', array( $post_type ), $post_id );
+		$candidate_post_types = apply_filters( 'mlpicks_matcher_candidate_post_types', array( $post_type ), $post_id );
 
 		// 1. Collect candidate post IDs.
 		$candidate_ids = $this->get_candidate_ids( $post_id, $candidate_post_types );
@@ -71,7 +71,7 @@ class DearC_Matcher {
 		 * @param int[] $ignored_terms Array of term IDs to ignore.
 		 * @param int   $post_id       Source post ID.
 		 */
-		$ignored_terms     = (array) apply_filters( 'dearc_matcher_ignored_terms', $ignored_terms, $post_id );
+		$ignored_terms     = (array) apply_filters( 'mlpicks_matcher_ignored_terms', $ignored_terms, $post_id );
 		$ignored_terms_set = array_flip( array_map( 'intval', $ignored_terms ) );
 
 		$taxonomies   = get_object_taxonomies( $post_type, 'names' );
@@ -155,8 +155,8 @@ class DearC_Matcher {
 		/**
 		 * Filter weights and thresholds for scoring components.
 		 */
-		$text_weight      = (float) apply_filters( 'dearc_matcher_text_weight', 2.0, $post_id );
-		$freshness_weight = (float) apply_filters( 'dearc_matcher_freshness_weight', 0.15, $post_id );
+		$text_weight      = (float) apply_filters( 'mlpicks_matcher_text_weight', 2.0, $post_id );
+		$freshness_weight = (float) apply_filters( 'mlpicks_matcher_freshness_weight', 0.15, $post_id );
 		$freshness_weight = min( 0.15, max( 0.0, $freshness_weight ) );
 
 		/**
@@ -165,7 +165,7 @@ class DearC_Matcher {
 		 * @param float $taxonomy_cap Maximum taxonomy score contribution. Default 2.0.
 		 * @param int   $post_id      Source post ID.
 		 */
-		$taxonomy_cap = (float) apply_filters( 'dearc_matcher_taxonomy_cap', 2.0, $post_id );
+		$taxonomy_cap = (float) apply_filters( 'mlpicks_matcher_taxonomy_cap', 2.0, $post_id );
 
 		/**
 		 * Filter the minimum relevance threshold (taxonomy + text score before freshness).
@@ -175,7 +175,7 @@ class DearC_Matcher {
 		 * @param float $min_relevance Minimum relevance score. Default 0.05.
 		 * @param int   $post_id       Source post ID.
 		 */
-		$min_relevance = (float) apply_filters( 'dearc_matcher_min_relevance', 0.05, $post_id );
+		$min_relevance = (float) apply_filters( 'mlpicks_matcher_min_relevance', 0.05, $post_id );
 
 		/**
 		 * Filter whether to allow suggestions with duplicate titles.
@@ -183,7 +183,7 @@ class DearC_Matcher {
 		 * @param bool $allow   Whether to allow duplicate titles. Default false.
 		 * @param int  $post_id Source post ID.
 		 */
-		$allow_duplicate_titles = (bool) apply_filters( 'dearc_matcher_allow_duplicate_titles', false, $post_id );
+		$allow_duplicate_titles = (bool) apply_filters( 'mlpicks_matcher_allow_duplicate_titles', false, $post_id );
 		$source_norm_title      = trim( mb_strtolower( (string) ( $source_record->post_title ?? '' ), 'UTF-8' ) );
 
 		$scores = array();
@@ -193,7 +193,7 @@ class DearC_Matcher {
 				continue;
 			}
 
-			if ( ! dearc_is_suggestable_post( (int) $cid ) ) {
+			if ( ! mlpicks_is_suggestable_post( (int) $cid ) ) {
 				continue;
 			}
 
@@ -294,7 +294,7 @@ class DearC_Matcher {
 		$source_terms  = wp_get_object_terms( $post_id, $taxonomies, array( 'fields' => 'all' ) );
 
 		// Load exclusions from settings.
-		$settings      = function_exists( 'dearc_get_settings' ) ? dearc_get_settings() : array();
+		$settings      = function_exists( 'mlpicks_get_settings' ) ? mlpicks_get_settings() : array();
 		$excluded_pids = ! empty( $settings['excluded_post_ids'] ) ? array_map( 'intval', $settings['excluded_post_ids'] ) : array();
 		$excluded_cats = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
 
@@ -401,7 +401,7 @@ class DearC_Matcher {
 		$unique_candidate_ids = array_unique( $candidate_ids );
 		$suggestable_ids      = array();
 		foreach ( $unique_candidate_ids as $cid ) {
-			if ( dearc_is_suggestable_post( (int) $cid ) ) {
+			if ( mlpicks_is_suggestable_post( (int) $cid ) ) {
 				$suggestable_ids[] = (int) $cid;
 			}
 		}

@@ -1,8 +1,8 @@
 /**
- * DearContentica - Personalized Recommendations Hydration
+ * MLPicks - Personalized Recommendations Hydration
  * Checks consent, reads local history, queries /recommendations, and hydrates cards with zero CLS.
  *
- * @package DearContentica
+ * @package MLPicks
  */
 
 (function () {
@@ -14,8 +14,8 @@
 	 * @return {boolean} True if personalization consent is permitted.
 	 */
 	function hasConsent() {
-		if (typeof window.dearc_has_consent === 'function') {
-			return Boolean( window.dearc_has_consent() );
+		if (typeof window.mlpicks_has_consent === 'function') {
+			return Boolean( window.mlpicks_has_consent() );
 		}
 		if (typeof window.wp_has_consent === 'function') {
 			return Boolean( window.wp_has_consent( 'preferences' ) );
@@ -62,7 +62,7 @@
 		var history = [];
 		if (hasConsent()) {
 			try {
-				var raw = localStorage.getItem( 'dearc_history' );
+				var raw = localStorage.getItem( 'mlpicks_history' );
 				if (raw) {
 					var parsed = JSON.parse( raw );
 					if (Array.isArray( parsed )) {
@@ -104,7 +104,7 @@
 					if ( ! data || ! data.items || ! Array.isArray( data.items ) || data.items.length === 0) {
 						return;
 					}
-					var grid = container.querySelector( '.dearc-recommendations-grid' );
+					var grid = container.querySelector( '.mlpicks-recommendations-grid, .dearc-recommendations-grid' );
 					if ( ! grid) {
 						return;
 					}
@@ -112,16 +112,16 @@
 					var html = '';
 					for (var i = 0; i < data.items.length; i++) {
 						var item      = data.items[i];
-						var cardClass = item.thumb_url ? 'dearc-card-has-thumb' : 'dearc-card-no-thumb';
-						html         += '<li class="dearc-card dearc-card-personalized ' + cardClass + '" data-discovery-type="personalized">';
-						html         += '<a href="' + encodeURI( item.url ) + '" class="dearc-card-link">';
+						var cardClass = item.thumb_url ? 'mlpicks-card-has-thumb dearc-card-has-thumb' : 'mlpicks-card-no-thumb dearc-card-no-thumb';
+						html         += '<li class="mlpicks-card dearc-card mlpicks-card-personalized dearc-card-personalized ' + cardClass + '" data-discovery-type="personalized">';
+						html         += '<a href="' + encodeURI( item.url ) + '" class="mlpicks-card-link dearc-card-link">';
 						if (item.thumb_url) {
-							html += '<span class="dearc-thumb-wrap"><img src="' + encodeURI( item.thumb_url ) + '" class="dearc-thumb wp-post-image" alt="" loading="lazy" /></span>';
+							html += '<span class="mlpicks-thumb-wrap dearc-thumb-wrap"><img src="' + encodeURI( item.thumb_url ) + '" class="mlpicks-thumb dearc-thumb wp-post-image" alt="" loading="lazy" /></span>';
 						}
-						html += '<span class="dearc-card-body">';
-						html += '<span class="dearc-card-title">' + escapeHtml( item.title ) + '</span>';
+						html += '<span class="mlpicks-card-body dearc-card-body">';
+						html += '<span class="mlpicks-card-title dearc-card-title">' + escapeHtml( item.title ) + '</span>';
 						if (item.excerpt && !item.thumb_url) {
-							html += '<span class="dearc-card-excerpt">' + escapeHtml( item.excerpt ) + '</span>';
+							html += '<span class="mlpicks-card-excerpt dearc-card-excerpt">' + escapeHtml( item.excerpt ) + '</span>';
 						}
 						html += '</span>';
 						html += '</a></li>';
@@ -136,7 +136,7 @@
 	 * Find and hydrate all recommendation containers on the page.
 	 */
 	function init() {
-		var containers = document.querySelectorAll( '.dearc-recommendations-container' );
+		var containers = document.querySelectorAll( '.mlpicks-recommendations-container, .dearc-recommendations-container' );
 		for (var i = 0; i < containers.length; i++) {
 			hydrateContainer( containers[i] );
 		}

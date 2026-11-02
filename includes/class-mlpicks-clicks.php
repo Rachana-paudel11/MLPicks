@@ -2,15 +2,15 @@
 /**
  * Click tracking table, version migrations, and privacy-friendly REST route.
  *
- * @package DearContentica
+ * @package MLPicks
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 
-if ( ! defined( 'DEARC_DB_VERSION' ) ) {
-	define( 'DEARC_DB_VERSION', '1.3.2' );
+if ( ! defined( 'MLPICKS_DB_VERSION' ) ) {
+	define( 'MLPICKS_DB_VERSION', '1.3.2' );
 }
 
 /**
@@ -18,15 +18,33 @@ if ( ! defined( 'DEARC_DB_VERSION' ) ) {
  *
  * @return void
  */
-function dearc_install_tables(): void {
+function mlpicks_install_tables(): void {
 	global $wpdb;
 
-	$table_related     = $wpdb->prefix . 'dearc_related';
-	$table_clicks      = $wpdb->prefix . 'dearc_clicks';
-	$table_views       = $wpdb->prefix . 'dearc_views';
-	$table_vectors     = $wpdb->prefix . 'dearc_vectors';
-	$table_transitions = $wpdb->prefix . 'dearc_transitions';
+	$table_related     = $wpdb->prefix . 'mlpicks_related';
+	$table_clicks      = $wpdb->prefix . 'mlpicks_clicks';
+	$table_views       = $wpdb->prefix . 'mlpicks_views';
+	$table_vectors     = $wpdb->prefix . 'mlpicks_vectors';
+	$table_transitions = $wpdb->prefix . 'mlpicks_transitions';
 	$charset_collate   = $wpdb->get_charset_collate();
+
+	// Migrate legacy dearc_* tables to mlpicks_* if upgrading from an older release.
+	$legacy_tables = array(
+		'dearc_related'     => 'mlpicks_related',
+		'dearc_clicks'      => 'mlpicks_clicks',
+		'dearc_views'       => 'mlpicks_views',
+		'dearc_vectors'     => 'mlpicks_vectors',
+		'dearc_transitions' => 'mlpicks_transitions',
+	);
+	foreach ( $legacy_tables as $old_name => $new_name ) {
+		$old_table = $wpdb->prefix . $old_name;
+		$new_table = $wpdb->prefix . $new_name;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $old_table ) ) === $old_table &&
+			$wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $new_table ) ) !== $new_table ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->query( "RENAME TABLE `{$old_table}` TO `{$new_table}`" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
+	}
 
 	// dbDelta requires exact formatting:
 	// - Each field on its own line.
@@ -81,16 +99,16 @@ function dearc_install_tables(): void {
  *
  * @return void
  */
-function dearc_check_db_version(): void {
-	$installed_version = get_option( 'dearc_db_version', '1.0.0' );
-	if ( version_compare( (string) $installed_version, DEARC_DB_VERSION, '<' ) ) {
-		dearc_install_tables();
+function mlpicks_check_db_version(): void {
+	$installed_version = get_option( 'mlpicks_db_version', '1.0.0' );
+	if ( version_compare( (string) $installed_version, MLPICKS_DB_VERSION, '<' ) ) {
+		mlpicks_install_tables();
 
 		global $wpdb;
 
 		if ( version_compare( (string) $installed_version, '1.1.1', '<' ) ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Migration: drop MySQL automatic timestamp triggers on updated_at.
-			$alter_result = $wpdb->query( "ALTER TABLE {$wpdb->prefix}dearc_related MODIFY updated_at datetime NOT NULL" );
+			$alter_result = $wpdb->query( "ALTER TABLE {$wpdb->prefix}mlpicks_related MODIFY updated_at datetime NOT NULL" );
 			if ( false === $alter_result ) {
 				return;
 			}
@@ -99,10 +117,10 @@ function dearc_check_db_version(): void {
 		if ( version_compare( (string) $installed_version, '1.2.0', '<' ) ) {
 			// Check if dbDelta added impressions column; if missing, add it via explicit ALTER.
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-			$has_col = $wpdb->get_results( "SHOW COLUMNS FROM {$wpdb->prefix}dearc_clicks LIKE 'impressions'" );
+			$has_col = $wpdb->get_results( "SHOW COLUMNS FROM {$wpdb->prefix}mlpicks_clicks LIKE 'impressions'" );
 			if ( empty( $has_col ) ) {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-				$alter_imp = $wpdb->query( "ALTER TABLE {$wpdb->prefix}dearc_clicks ADD COLUMN impressions int(10) unsigned NOT NULL DEFAULT 0 AFTER clicks" );
+				$alter_imp = $wpdb->query( "ALTER TABLE {$wpdb->prefix}mlpicks_clicks ADD COLUMN impressions int(10) unsigned NOT NULL DEFAULT 0 AFTER clicks" );
 				if ( false === $alter_imp ) {
 					return;
 				}
@@ -110,28 +128,28 @@ function dearc_check_db_version(): void {
 		}
 
 		if ( version_compare( (string) $installed_version, '1.3.1', '<' ) ) {
-			if ( function_exists( 'dearc_start_vector_backfill' ) ) {
-				dearc_start_vector_backfill();
+			if ( function_exists( 'mlpicks_start_vector_backfill' ) ) {
+				mlpicks_start_vector_backfill();
 			}
 		}
 
-		update_option( 'dearc_db_version', DEARC_DB_VERSION );
+		update_option( 'mlpicks_db_version', MLPICKS_DB_VERSION );
 	}
 }
-add_action( 'plugins_loaded', 'dearc_check_db_version' );
+add_action( 'plugins_loaded', 'mlpicks_check_db_version' );
 
 /**
  * Register REST API route for anonymous click counting.
  *
  * @return void
  */
-function dearc_register_click_route(): void {
+function mlpicks_register_click_route(): void {
 	register_rest_route(
-		'dearcontentica/v1',
+		'mlpicks/v1',
 		'/click',
 		array(
 			'methods'             => WP_REST_Server::CREATABLE,
-			'callback'            => 'dearc_handle_click_tracking',
+			'callback'            => 'mlpicks_handle_click_tracking',
 			'permission_callback' => '__return_true',
 			'args'                => array(
 				'post_id'         => array(
@@ -149,11 +167,11 @@ function dearc_register_click_route(): void {
 	);
 
 	register_rest_route(
-		'dearcontentica/v1',
+		'mlpicks/v1',
 		'/impression',
 		array(
 			'methods'             => WP_REST_Server::CREATABLE,
-			'callback'            => 'dearc_handle_impression_tracking',
+			'callback'            => 'mlpicks_handle_impression_tracking',
 			'permission_callback' => '__return_true',
 			'args'                => array(
 				'post_id'     => array(
@@ -170,11 +188,11 @@ function dearc_register_click_route(): void {
 	);
 
 	register_rest_route(
-		'dearcontentica/v1',
+		'mlpicks/v1',
 		'/view',
 		array(
 			'methods'             => WP_REST_Server::CREATABLE,
-			'callback'            => 'dearc_handle_view_tracking',
+			'callback'            => 'mlpicks_handle_view_tracking',
 			'permission_callback' => '__return_true',
 			'args'                => array(
 				'post_id'      => array(
@@ -192,11 +210,11 @@ function dearc_register_click_route(): void {
 	);
 
 	register_rest_route(
-		'dearcontentica/v1',
+		'mlpicks/v1',
 		'/recommendations',
 		array(
 			'methods'             => WP_REST_Server::CREATABLE,
-			'callback'            => 'dearc_handle_recommendations_route',
+			'callback'            => 'mlpicks_handle_recommendations_route',
 			'permission_callback' => '__return_true',
 			'args'                => array(
 				'history' => array(
@@ -217,7 +235,7 @@ function dearc_register_click_route(): void {
 		)
 	);
 }
-add_action( 'rest_api_init', 'dearc_register_click_route' );
+add_action( 'rest_api_init', 'mlpicks_register_click_route' );
 
 /**
  * Handle recommendations REST API route.
@@ -226,7 +244,7 @@ add_action( 'rest_api_init', 'dearc_register_click_route' );
  * @param WP_REST_Request $request Request object.
  * @return WP_REST_Response Response object.
  */
-function dearc_handle_recommendations_route( WP_REST_Request $request ): WP_REST_Response {
+function mlpicks_handle_recommendations_route( WP_REST_Request $request ): WP_REST_Response {
 	$json = $request->get_json_params();
 
 	$count       = 4;
@@ -268,7 +286,7 @@ function dearc_handle_recommendations_route( WP_REST_Request $request ): WP_REST
 				$pid = absint( $item );
 			}
 
-			if ( $pid > 0 && dearc_is_suggestable_post( $pid ) ) {
+			if ( $pid > 0 && mlpicks_is_suggestable_post( $pid ) ) {
 				$history[] = array(
 					'id'   => $pid,
 					'time' => $time,
@@ -282,11 +300,11 @@ function dearc_handle_recommendations_route( WP_REST_Request $request ): WP_REST
 
 	$exclude_ids = $exclude > 0 ? array( $exclude ) : array();
 
-	if ( ! class_exists( 'DearC_ML' ) ) {
-		require_once plugin_dir_path( __FILE__ ) . 'class-dearc-ml.php';
+	if ( ! class_exists( 'MLPicks_ML' ) ) {
+		require_once plugin_dir_path( __FILE__ ) . 'class-mlpicks-ml.php';
 	}
 
-	$results = DearC_ML::get_recommendations( $history, $count, $exclude_ids );
+	$results = MLPicks_ML::get_recommendations( $history, $count, $exclude_ids );
 
 	return new WP_REST_Response(
 		array(
@@ -305,7 +323,7 @@ function dearc_handle_recommendations_route( WP_REST_Request $request ): WP_REST
  * @param WP_REST_Request $request Request object.
  * @return WP_REST_Response Response object.
  */
-function dearc_handle_click_tracking( WP_REST_Request $request ): WP_REST_Response {
+function mlpicks_handle_click_tracking( WP_REST_Request $request ): WP_REST_Response {
 	$post_id         = absint( $request->get_param( 'post_id' ) );
 	$related_post_id = absint( $request->get_param( 'related_post_id' ) );
 
@@ -342,7 +360,7 @@ function dearc_handle_click_tracking( WP_REST_Request $request ): WP_REST_Respon
 
 	// 1. Simple site-wide rate limiting: anonymous 1-minute bucket counter.
 	$minute_bucket = (int) floor( time() / 60 );
-	$rate_key      = 'dearc_rl_' . $minute_bucket;
+	$rate_key      = 'mlpicks_rl_' . $minute_bucket;
 	$current_rate  = (int) get_transient( $rate_key );
 	if ( $current_rate > 1000 ) {
 		return new WP_REST_Response( array( 'error' => 'rate_limited' ), 429 );
@@ -357,13 +375,13 @@ function dearc_handle_click_tracking( WP_REST_Request $request ): WP_REST_Respon
 		return new WP_REST_Response( array( 'error' => 'invalid_source_post' ), 400 );
 	}
 
-	if ( ! $related_post || ! dearc_is_suggestable_post( $related_post ) ) {
+	if ( ! $related_post || ! mlpicks_is_suggestable_post( $related_post ) ) {
 		return new WP_REST_Response( array( 'error' => 'invalid_related_post' ), 400 );
 	}
 
 	// 3. Verify that the pair is actually a current suggestion.
 	global $wpdb;
-	$table_related = $wpdb->prefix . 'dearc_related';
+	$table_related = $wpdb->prefix . 'mlpicks_related';
 
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Querying custom table.
 	$is_valid_suggestion = (bool) $wpdb->get_var(
@@ -376,7 +394,7 @@ function dearc_handle_click_tracking( WP_REST_Request $request ): WP_REST_Respon
 
 	if ( ! $is_valid_suggestion ) {
 		// Check hand-picked overrides.
-		$hand_picked = get_post_meta( $post_id, '_dearc_hand_picked', true );
+		$hand_picked = get_post_meta( $post_id, '_mlpicks_hand_picked', true );
 		if ( is_array( $hand_picked ) && in_array( $related_post_id, array_map( 'intval', $hand_picked ), true ) ) {
 			$is_valid_suggestion = true;
 		}
@@ -387,7 +405,7 @@ function dearc_handle_click_tracking( WP_REST_Request $request ): WP_REST_Respon
 	}
 
 	// 4. Increment today's counter atomically (only touches clicks).
-	$table_clicks = $wpdb->prefix . 'dearc_clicks';
+	$table_clicks = $wpdb->prefix . 'mlpicks_clicks';
 	$today        = current_time( 'Y-m-d', true );
 
 	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name cannot be prepared with %s.
@@ -414,18 +432,18 @@ function dearc_handle_click_tracking( WP_REST_Request $request ): WP_REST_Respon
  * @param WP_REST_Request $request Request object.
  * @return WP_REST_Response Response object.
  */
-function dearc_handle_impression_tracking( WP_REST_Request $request ): WP_REST_Response {
+function mlpicks_handle_impression_tracking( WP_REST_Request $request ): WP_REST_Response {
 	// 0. Setting check: if disabled, return 200 without reading or writing to database.
-	$settings = dearc_get_settings();
+	$settings = mlpicks_get_settings();
 	if ( empty( $settings['track_impressions'] ) ) {
 		return new WP_REST_Response( array( 'status' => 'disabled' ), 200 );
 	}
 
 	// 1. Separate rate limiting: default 1,200 per minute, filterable, independent from click limit.
 	$minute_bucket = (int) floor( time() / 60 );
-	$rate_key      = 'dearc_imp_rl_' . $minute_bucket;
+	$rate_key      = 'mlpicks_imp_rl_' . $minute_bucket;
 	$current_rate  = (int) get_transient( $rate_key );
-	$rate_limit    = (int) apply_filters( 'dearc_impression_rate_limit', 1200 );
+	$rate_limit    = (int) apply_filters( 'mlpicks_impression_rate_limit', 1200 );
 	if ( $current_rate >= $rate_limit ) {
 		return new WP_REST_Response( array( 'error' => 'rate_limited' ), 429 );
 	}
@@ -495,7 +513,7 @@ function dearc_handle_impression_tracking( WP_REST_Request $request ): WP_REST_R
 
 	// 3. Verify that every related_id is a CURRENT saved suggestion for it (silently ignore invalid IDs).
 	global $wpdb;
-	$table_related = $wpdb->prefix . 'dearc_related';
+	$table_related = $wpdb->prefix . 'mlpicks_related';
 
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table lookup.
 	$saved_ids            = $wpdb->get_col(
@@ -508,18 +526,18 @@ function dearc_handle_impression_tracking( WP_REST_Request $request ): WP_REST_R
 	if ( is_array( $saved_ids ) ) {
 		foreach ( $saved_ids as $sid ) {
 			$sid = absint( $sid );
-			if ( $sid > 0 && dearc_is_suggestable_post( $sid ) ) {
+			if ( $sid > 0 && mlpicks_is_suggestable_post( $sid ) ) {
 				$valid_suggestion_ids[] = $sid;
 			}
 		}
 	}
 
 	// Include hand-picked suggestions.
-	$hand_picked = get_post_meta( $post_id, '_dearc_hand_picked', true );
+	$hand_picked = get_post_meta( $post_id, '_mlpicks_hand_picked', true );
 	if ( is_array( $hand_picked ) ) {
 		foreach ( $hand_picked as $h_id ) {
 			$h_id = absint( $h_id );
-			if ( $h_id > 0 && dearc_is_suggestable_post( $h_id ) && ! in_array( $h_id, $valid_suggestion_ids, true ) ) {
+			if ( $h_id > 0 && mlpicks_is_suggestable_post( $h_id ) && ! in_array( $h_id, $valid_suggestion_ids, true ) ) {
 				$valid_suggestion_ids[] = $h_id;
 			}
 		}
@@ -529,7 +547,7 @@ function dearc_handle_impression_tracking( WP_REST_Request $request ): WP_REST_R
 	foreach ( $clean_ids as $cid ) {
 		if ( in_array( $cid, $valid_suggestion_ids, true ) ) {
 			$r_post = get_post( $cid );
-			if ( $r_post && dearc_is_suggestable_post( $r_post ) ) {
+			if ( $r_post && mlpicks_is_suggestable_post( $r_post ) ) {
 				$valid_ids[] = $cid;
 			}
 		}
@@ -540,7 +558,7 @@ function dearc_handle_impression_tracking( WP_REST_Request $request ): WP_REST_R
 	}
 
 	// 4. Multi-row atomic INSERT ... ON DUPLICATE KEY UPDATE impressions = impressions + 1 (never touches clicks).
-	$table_clicks = $wpdb->prefix . 'dearc_clicks';
+	$table_clicks = $wpdb->prefix . 'mlpicks_clicks';
 	$today        = current_time( 'Y-m-d', true );
 
 	$placeholders = array();
@@ -576,7 +594,7 @@ function dearc_handle_impression_tracking( WP_REST_Request $request ): WP_REST_R
  * @param WP_REST_Request $request Request object.
  * @return WP_REST_Response Response object.
  */
-function dearc_handle_view_tracking( WP_REST_Request $request ): WP_REST_Response {
+function mlpicks_handle_view_tracking( WP_REST_Request $request ): WP_REST_Response {
 	$post_id      = absint( $request->get_param( 'post_id' ) );
 	$from_post_id = absint( $request->get_param( 'from_post_id' ) );
 
@@ -609,7 +627,7 @@ function dearc_handle_view_tracking( WP_REST_Request $request ): WP_REST_Respons
 	}
 
 	// Must be an eligible, suggestable post (published, public, enabled type, non-empty title).
-	if ( ! dearc_is_suggestable_post( $post_id ) ) {
+	if ( ! mlpicks_is_suggestable_post( $post_id ) ) {
 		return new WP_REST_Response(
 			array(
 				'code'    => 'ineligible_post',
@@ -640,7 +658,7 @@ function dearc_handle_view_tracking( WP_REST_Request $request ): WP_REST_Respons
 	}
 
 	// Check if configured to ignore logged-in editors.
-	$settings       = dearc_get_settings();
+	$settings       = mlpicks_get_settings();
 	$ignore_editors = ! isset( $settings['ignore_editor_views'] ) || ! empty( $settings['ignore_editor_views'] );
 	if ( $ignore_editors && current_user_can( 'edit_posts' ) ) {
 		return new WP_REST_Response(
@@ -655,9 +673,9 @@ function dearc_handle_view_tracking( WP_REST_Request $request ): WP_REST_Respons
 	$minute_bucket = (int) ( time() / 60 );
 
 	// 1. Site-wide minute bucket rate limit to throttle distributed floods across many posts.
-	$sitewide_transient = 'dearc_vw_all_' . $minute_bucket;
+	$sitewide_transient = 'mlpicks_vw_all_' . $minute_bucket;
 	$current_sitewide   = (int) get_transient( $sitewide_transient );
-	$max_sitewide_views = (int) apply_filters( 'dearc_view_sitewide_rate_limit', 600 );
+	$max_sitewide_views = (int) apply_filters( 'mlpicks_view_sitewide_rate_limit', 600 );
 
 	if ( $max_sitewide_views > 0 && $current_sitewide >= $max_sitewide_views ) {
 		return new WP_REST_Response(
@@ -670,9 +688,9 @@ function dearc_handle_view_tracking( WP_REST_Request $request ): WP_REST_Respons
 	}
 
 	// 2. Filterable per-post minute bucket rate limit to throttle single-post floods.
-	$rate_limit_transient = 'dearc_vw_' . $post_id . '_' . $minute_bucket;
+	$rate_limit_transient = 'mlpicks_vw_' . $post_id . '_' . $minute_bucket;
 	$current_rate         = (int) get_transient( $rate_limit_transient );
-	$max_views_per_minute = (int) apply_filters( 'dearc_view_rate_limit', 120, $post_id );
+	$max_views_per_minute = (int) apply_filters( 'mlpicks_view_rate_limit', 120, $post_id );
 
 	if ( $max_views_per_minute > 0 && $current_rate >= $max_views_per_minute ) {
 		return new WP_REST_Response(
@@ -688,7 +706,7 @@ function dearc_handle_view_tracking( WP_REST_Request $request ): WP_REST_Respons
 
 	// Record view atomically. Zero PII: only post_id, current date, and incremented view count.
 	global $wpdb;
-	$table_views = $wpdb->prefix . 'dearc_views';
+	$table_views = $wpdb->prefix . 'mlpicks_views';
 	$today       = current_time( 'Y-m-d', true );
 
 	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name cannot be prepared with %s.
@@ -704,7 +722,7 @@ function dearc_handle_view_tracking( WP_REST_Request $request ): WP_REST_Respons
 
 	$transition_recorded = false;
 	if ( $from_post_id > 0 && $from_post_id !== $post_id ) {
-		$transition_recorded = dearc_record_transition( $from_post_id, $post_id, 1.0 );
+		$transition_recorded = mlpicks_record_transition( $from_post_id, $post_id, 1.0 );
 	}
 
 	$response_data = array(
@@ -723,9 +741,9 @@ function dearc_handle_view_tracking( WP_REST_Request $request ): WP_REST_Respons
  *
  * @return bool True on successful roll-up commit, false on failure/rollback.
  */
-function dearc_run_views_rollup(): bool {
+function mlpicks_run_views_rollup(): bool {
 	global $wpdb;
-	$table_views = $wpdb->prefix . 'dearc_views';
+	$table_views = $wpdb->prefix . 'mlpicks_views';
 	$cutoff_date = gmdate( 'Y-m-d', strtotime( '-90 days' ) );
 
 	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name cannot be prepared with %s.
@@ -766,47 +784,47 @@ function dearc_run_views_rollup(): bool {
 	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	return true;
 }
-add_action( 'dearc_nightly_views_rollup', 'dearc_run_views_rollup' );
+add_action( 'mlpicks_nightly_views_rollup', 'mlpicks_run_views_rollup' );
 
 /**
  * Schedule nightly views roll-up cron event if not already scheduled.
  *
  * @return void
  */
-function dearc_schedule_views_rollup(): void {
-	if ( ! wp_next_scheduled( 'dearc_nightly_views_rollup' ) ) {
-		wp_schedule_event( time(), 'daily', 'dearc_nightly_views_rollup' );
+function mlpicks_schedule_views_rollup(): void {
+	if ( ! wp_next_scheduled( 'mlpicks_nightly_views_rollup' ) ) {
+		wp_schedule_event( time(), 'daily', 'mlpicks_nightly_views_rollup' );
 	}
 }
-add_action( 'init', 'dearc_schedule_views_rollup' );
+add_action( 'init', 'mlpicks_schedule_views_rollup' );
 
 /**
  * Enqueue front-end view tracking beacon script on eligible singular post views.
  *
  * @return void
  */
-function dearc_enqueue_view_beacon(): void {
-	if ( ! is_singular( dearc_get_enabled_post_types() ) || is_preview() || is_search() || is_404() || is_admin() ) {
+function mlpicks_enqueue_view_beacon(): void {
+	if ( ! is_singular( mlpicks_get_enabled_post_types() ) || is_preview() || is_search() || is_404() || is_admin() ) {
 		return;
 	}
 
 	$post_id = get_queried_object_id();
-	if ( ! $post_id || ! dearc_is_suggestable_post( $post_id ) ) {
+	if ( ! $post_id || ! mlpicks_is_suggestable_post( $post_id ) ) {
 		return;
 	}
 
-	$endpoint = rest_url( 'dearcontentica/v1/view' );
+	$endpoint = rest_url( 'mlpicks/v1/view' );
 	$script   = sprintf(
-		'(function(){try{var p=%d,u=%s;if(!p||!u)return;var c=true;if(typeof window.dearc_has_consent==="function"){c=Boolean(window.dearc_has_consent());}else if(typeof window.wp_has_consent==="function"){c=Boolean(window.wp_has_consent("preferences"));}else if(window.Cookiebot&&window.Cookiebot.consent&&!window.Cookiebot.consent.preferences){c=false;}else if(typeof window.cmplz_has_consent==="function"&&!window.cmplz_has_consent("preferences")){c=false;}var prev=0;if(c&&window.localStorage){prev=parseInt(localStorage.getItem("dearc_last_post"),10)||0;localStorage.setItem("dearc_last_post",p);var h=[];try{h=JSON.parse(localStorage.getItem("dearc_history"))||[];}catch(e){}if(!Array.isArray(h)){h=[];}h=h.filter(function(i){return i&&i.id!==p;});h.unshift({id:p,time:Math.floor(Date.now()/1000)});if(h.length>10){h=h.slice(0,10);}localStorage.setItem("dearc_history",JSON.stringify(h));}if(window.localStorage){var d=new Date().toISOString().slice(0,10);var k="dearc_v_"+p+"_"+d;if(localStorage.getItem(k))return;localStorage.setItem(k,"1");}var payload={post_id:p};if(c&&prev&&prev>0&&prev!==p){payload.from_post_id=prev;}var b=JSON.stringify(payload);if(navigator.sendBeacon&&window.Blob){navigator.sendBeacon(u,new Blob([b],{type:"application/json"}));}else if(window.fetch){fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:b,keepalive:true}).catch(function(){});}}catch(e){}})();',
+		'(function(){try{var p=%d,u=%s;if(!p||!u)return;var c=true;if(typeof window.mlpicks_has_consent==="function"){c=Boolean(window.mlpicks_has_consent());}else if(typeof window.wp_has_consent==="function"){c=Boolean(window.wp_has_consent("preferences"));}else if(window.Cookiebot&&window.Cookiebot.consent&&!window.Cookiebot.consent.preferences){c=false;}else if(typeof window.cmplz_has_consent==="function"&&!window.cmplz_has_consent("preferences")){c=false;}var prev=0;if(c&&window.localStorage){prev=parseInt(localStorage.getItem("mlpicks_last_post"),10)||0;localStorage.setItem("mlpicks_last_post",p);var h=[];try{h=JSON.parse(localStorage.getItem("mlpicks_history"))||[];}catch(e){}if(!Array.isArray(h)){h=[];}h=h.filter(function(i){return i&&i.id!==p;});h.unshift({id:p,time:Math.floor(Date.now()/1000)});if(h.length>10){h=h.slice(0,10);}localStorage.setItem("mlpicks_history",JSON.stringify(h));}if(window.localStorage){var d=new Date().toISOString().slice(0,10);var k="mlpicks_v_"+p+"_"+d;if(localStorage.getItem(k))return;localStorage.setItem(k,"1");}var payload={post_id:p};if(c&&prev&&prev>0&&prev!==p){payload.from_post_id=prev;}var b=JSON.stringify(payload);if(navigator.sendBeacon&&window.Blob){navigator.sendBeacon(u,new Blob([b],{type:"application/json"}));}else if(window.fetch){fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:b,keepalive:true}).catch(function(){});}}catch(e){}})();',
 		(int) $post_id,
 		wp_json_encode( esc_url_raw( $endpoint ) )
 	);
 
-	wp_register_script( 'dearc-view-beacon', false, array(), '1.3.2', true );
-	wp_enqueue_script( 'dearc-view-beacon' );
-	wp_add_inline_script( 'dearc-view-beacon', $script );
+	wp_register_script( 'mlpicks-view-beacon', false, array(), '1.3.2', true );
+	wp_enqueue_script( 'mlpicks-view-beacon' );
+	wp_add_inline_script( 'mlpicks-view-beacon', $script );
 }
-add_action( 'wp_enqueue_scripts', 'dearc_enqueue_view_beacon' );
+add_action( 'wp_enqueue_scripts', 'mlpicks_enqueue_view_beacon' );
 
 /**
  * Record or increment an anonymous transition count between two posts.
@@ -816,7 +834,7 @@ add_action( 'wp_enqueue_scripts', 'dearc_enqueue_view_beacon' );
  * @param float $weight       Optional. Transition weight to add (default 1.0).
  * @return bool True if successfully recorded, false on invalid IDs or failure.
  */
-function dearc_record_transition( int $from_post_id, int $to_post_id, float $weight = 1.0 ): bool {
+function mlpicks_record_transition( int $from_post_id, int $to_post_id, float $weight = 1.0 ): bool {
 	if ( $from_post_id <= 0 || $to_post_id <= 0 || $from_post_id === $to_post_id || $weight <= 0.0 ) {
 		return false;
 	}
@@ -825,12 +843,12 @@ function dearc_record_transition( int $from_post_id, int $to_post_id, float $wei
 	$to_post_id   = absint( $to_post_id );
 	$weight       = (float) $weight;
 
-	if ( ! dearc_is_suggestable_post( $from_post_id ) || ! dearc_is_suggestable_post( $to_post_id ) ) {
+	if ( ! mlpicks_is_suggestable_post( $from_post_id ) || ! mlpicks_is_suggestable_post( $to_post_id ) ) {
 		return false;
 	}
 
 	global $wpdb;
-	$table_transitions = $wpdb->prefix . 'dearc_transitions';
+	$table_transitions = $wpdb->prefix . 'mlpicks_transitions';
 	$now               = current_time( 'mysql', true );
 
 	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name.
@@ -859,14 +877,14 @@ function dearc_record_transition( int $from_post_id, int $to_post_id, float $wei
  * @param int $from_post_id Source post ID.
  * @return array<int, float> Map of to_post_id => weight sorted descending by weight.
  */
-function dearc_get_post_transitions( int $from_post_id ): array {
+function mlpicks_get_post_transitions( int $from_post_id ): array {
 	$from_post_id = absint( $from_post_id );
 	if ( $from_post_id <= 0 ) {
 		return array();
 	}
 
 	global $wpdb;
-	$table_transitions = $wpdb->prefix . 'dearc_transitions';
+	$table_transitions = $wpdb->prefix . 'mlpicks_transitions';
 
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	$results = $wpdb->get_results(
@@ -897,8 +915,8 @@ function dearc_get_post_transitions( int $from_post_id ): array {
  * @param float $alpha        Optional. Smoothing pseudo-count (default 0.5).
  * @return float Smoothed transition probability score in [0.0, 1.0].
  */
-function dearc_get_transition_probability( int $from_post_id, int $to_post_id, float $alpha = 0.5 ): float {
-	$transitions = dearc_get_post_transitions( $from_post_id );
+function mlpicks_get_transition_probability( int $from_post_id, int $to_post_id, float $alpha = 0.5 ): float {
+	$transitions = mlpicks_get_post_transitions( $from_post_id );
 	if ( empty( $transitions ) ) {
 		return 0.0;
 	}
@@ -923,14 +941,14 @@ function dearc_get_transition_probability( int $from_post_id, int $to_post_id, f
  * @param int $post_id Post ID.
  * @return int Number of deleted transition rows.
  */
-function dearc_delete_post_transitions( int $post_id ): int {
+function mlpicks_delete_post_transitions( int $post_id ): int {
 	$post_id = absint( $post_id );
 	if ( $post_id <= 0 ) {
 		return 0;
 	}
 
 	global $wpdb;
-	$table_transitions = $wpdb->prefix . 'dearc_transitions';
+	$table_transitions = $wpdb->prefix . 'mlpicks_transitions';
 
 	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name.
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -953,7 +971,7 @@ function dearc_delete_post_transitions( int $post_id ): int {
  * 1. Never selects the source post (C != from_post_id).
  * 2. Never selects the positive post (C != positive_post_id).
  * 3. Never selects any post that has an existing observed transition from from_post_id.
- * 4. Never selects any post failing dearc_is_suggestable_post().
+ * 4. Never selects any post failing mlpicks_is_suggestable_post().
  * 5. Never selects any post in excluded_categories or excluded_post_ids.
  * 6. Never returns duplicate IDs.
  *
@@ -963,13 +981,13 @@ function dearc_delete_post_transitions( int $post_id ): int {
  * @param int[] $additional_excluded Additional post IDs to exclude.
  * @return int[] Array of eligible negative sample post IDs.
  */
-function dearc_get_negative_samples( int $from_post_id, int $positive_post_id, int $sample_count = 4, array $additional_excluded = array() ): array {
+function mlpicks_get_negative_samples( int $from_post_id, int $positive_post_id, int $sample_count = 4, array $additional_excluded = array() ): array {
 	$from_post_id     = absint( $from_post_id );
 	$positive_post_id = absint( $positive_post_id );
 	$sample_count     = max( 1, absint( $sample_count ) );
 
 	global $wpdb;
-	$table_transitions = $wpdb->prefix . 'dearc_transitions';
+	$table_transitions = $wpdb->prefix . 'mlpicks_transitions';
 
 	// 1. Gather all post IDs that must be excluded.
 	$excluded_ids = array();
@@ -989,7 +1007,7 @@ function dearc_get_negative_samples( int $from_post_id, int $positive_post_id, i
 		}
 	}
 
-	$settings = dearc_get_settings();
+	$settings = mlpicks_get_settings();
 	if ( ! empty( $settings['excluded_post_ids'] ) && is_array( $settings['excluded_post_ids'] ) ) {
 		foreach ( $settings['excluded_post_ids'] as $ex_id ) {
 			$ex_id = absint( $ex_id );
@@ -1025,7 +1043,7 @@ function dearc_get_negative_samples( int $from_post_id, int $positive_post_id, i
 		: array();
 
 	// 2. Fetch candidate IDs from enabled post types.
-	$post_types = dearc_get_enabled_post_types();
+	$post_types = mlpicks_get_enabled_post_types();
 	if ( empty( $post_types ) ) {
 		return array();
 	}
@@ -1061,7 +1079,7 @@ function dearc_get_negative_samples( int $from_post_id, int $positive_post_id, i
 	foreach ( $candidate_rows as $candidate_id ) {
 		$candidate_id = (int) $candidate_id;
 
-		if ( ! dearc_is_suggestable_post( $candidate_id ) ) {
+		if ( ! mlpicks_is_suggestable_post( $candidate_id ) ) {
 			continue;
 		}
 
@@ -1098,5 +1116,5 @@ function dearc_get_negative_samples( int $from_post_id, int $positive_post_id, i
 		}
 	}
 
-	return (array) apply_filters( 'dearc_negative_samples', $samples, $from_post_id, $positive_post_id, $sample_count );
+	return (array) apply_filters( 'mlpicks_negative_samples', $samples, $from_post_id, $positive_post_id, $sample_count );
 }

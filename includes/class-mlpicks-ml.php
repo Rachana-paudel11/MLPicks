@@ -2,7 +2,7 @@
 /**
  * Machine Learning Engine: Feature Extraction, Logistic Regression, SGD Training, and Profile Centroid.
  *
- * @package DearContentica
+ * @package MLPicks
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -10,9 +10,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Class DearC_ML
+ * Class MLPicks_ML
  */
-class DearC_ML {
+class MLPicks_ML {
 
 	/**
 	 * Default initial model weights.
@@ -113,7 +113,7 @@ class DearC_ML {
 				continue;
 			}
 
-			$vec = dearc_get_post_vector( $post_id );
+			$vec = mlpicks_get_post_vector( $post_id );
 			if ( empty( $vec ) || empty( $vec['terms'] ) ) {
 				continue;
 			}
@@ -172,9 +172,9 @@ class DearC_ML {
 		}
 
 		if ( ! empty( $centroid['norm'] ) && $centroid['norm'] > 0.0 ) {
-			$cand_vec = dearc_get_post_vector( $candidate_id );
+			$cand_vec = mlpicks_get_post_vector( $candidate_id );
 			if ( ! empty( $cand_vec ) ) {
-				$x1 = (float) dearc_vector_cosine_similarity( $cand_vec, $centroid );
+				$x1 = (float) mlpicks_vector_cosine_similarity( $cand_vec, $centroid );
 			}
 		}
 
@@ -183,7 +183,7 @@ class DearC_ML {
 		if ( ! empty( $history ) ) {
 			$last_post_id = absint( $history[0]['id'] ?? 0 );
 			if ( $last_post_id > 0 && $last_post_id !== $candidate_id ) {
-				$x2 = (float) dearc_get_transition_probability( $last_post_id, $candidate_id );
+				$x2 = (float) mlpicks_get_transition_probability( $last_post_id, $candidate_id );
 			}
 		}
 
@@ -252,7 +252,7 @@ class DearC_ML {
 	 */
 	public static function get_post_popularity_score( int $post_id, ?array $views_cache = null ): float {
 		global $wpdb;
-		$table_views = $wpdb->prefix . 'dearc_views';
+		$table_views = $wpdb->prefix . 'mlpicks_views';
 		$cutoff      = gmdate( 'Y-m-d', strtotime( '-30 days' ) );
 
 		if ( null === $views_cache ) {
@@ -309,7 +309,7 @@ class DearC_ML {
 	 * @return array<string, float> Model weights.
 	 */
 	public static function get_model_weights(): array {
-		$saved = get_option( 'dearc_ml_model', null );
+		$saved = get_option( 'mlpicks_ml_model', null );
 		if ( is_array( $saved ) && isset( $saved['w0'], $saved['w1'], $saved['w2'], $saved['w3'] ) ) {
 			return array(
 				'w0' => (float) $saved['w0'],
@@ -340,7 +340,7 @@ class DearC_ML {
 			'w5' => (float) ( $weights['w5'] ?? self::DEFAULT_WEIGHTS['w5'] ),
 		);
 
-		update_option( 'dearc_ml_model', $sanitized, false );
+		update_option( 'mlpicks_ml_model', $sanitized, false );
 
 		$meta_data = array_merge(
 			array(
@@ -348,7 +348,7 @@ class DearC_ML {
 			),
 			$meta
 		);
-		update_option( 'dearc_ml_model_meta', $meta_data, false );
+		update_option( 'mlpicks_ml_model_meta', $meta_data, false );
 
 		return true;
 	}
@@ -359,7 +359,7 @@ class DearC_ML {
 	 * @return array<string, float> Model weights.
 	 */
 	public static function get_comparison_model_weights(): array {
-		$saved = get_option( 'dearc_ml_comparison_model', null );
+		$saved = get_option( 'mlpicks_ml_comparison_model', null );
 		if ( is_array( $saved ) && isset( $saved['w0'], $saved['w1'], $saved['w2'], $saved['w3'], $saved['w4'], $saved['w5'] ) ) {
 			return array(
 				'w0' => (float) $saved['w0'],
@@ -390,7 +390,7 @@ class DearC_ML {
 			'w5' => (float) ( $weights['w5'] ?? self::DEFAULT_COMPARISON_WEIGHTS['w5'] ),
 		);
 
-		update_option( 'dearc_ml_comparison_model', $sanitized, false );
+		update_option( 'mlpicks_ml_comparison_model', $sanitized, false );
 
 		$meta_data = array_merge(
 			array(
@@ -398,7 +398,7 @@ class DearC_ML {
 			),
 			$meta
 		);
-		update_option( 'dearc_ml_comparison_model_meta', $meta_data, false );
+		update_option( 'mlpicks_ml_comparison_model_meta', $meta_data, false );
 
 		return true;
 	}
@@ -472,7 +472,7 @@ class DearC_ML {
 	 */
 	public static function train_model( int $epochs = 5, float $learning_rate = 0.05, float $lambda = 0.01, int $batch_size = 50 ): array {
 		global $wpdb;
-		$table_transitions = $wpdb->prefix . 'dearc_transitions';
+		$table_transitions = $wpdb->prefix . 'mlpicks_transitions';
 
 		// 1. Fetch observed positive transition pairs.
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
@@ -502,7 +502,7 @@ class DearC_ML {
 			$from_id = (int) $tr['from_post_id'];
 			$to_id   = (int) $tr['to_post_id'];
 
-			if ( ! dearc_is_suggestable_post( $from_id ) || ! dearc_is_suggestable_post( $to_id ) ) {
+			if ( ! mlpicks_is_suggestable_post( $from_id ) || ! mlpicks_is_suggestable_post( $to_id ) ) {
 				continue;
 			}
 
@@ -514,7 +514,7 @@ class DearC_ML {
 			);
 
 			// Negative examples: unobserved (A -> C).
-			$negative_ids = dearc_get_negative_samples( $from_id, $to_id, 3 );
+			$negative_ids = mlpicks_get_negative_samples( $from_id, $to_id, 3 );
 			foreach ( $negative_ids as $neg_id ) {
 				$neg_features = self::extract_features( $neg_id, array( array( 'id' => $from_id ) ) );
 				$dataset[]    = array(
@@ -751,20 +751,20 @@ class DearC_ML {
 
 		// 1. Most-read posts in the same category as the current post.
 		if ( ! empty( $current_cats ) ) {
-			$cat_read = DearC_Display::get_most_read_post_ids( 30, $count, $current_cats, $exclude_ids );
+			$cat_read = MLPicks_Display::get_most_read_post_ids( 30, $count, $current_cats, $exclude_ids );
 			$picked   = array_merge( $picked, $cat_read );
 		}
 
 		// 2. Published posts in the same category (preserves topical relevance on sites with few recorded views).
 		if ( count( $picked ) < $count && ! empty( $current_cats ) ) {
 			$needed        = $count - count( $picked );
-			$settings      = dearc_get_settings();
+			$settings      = mlpicks_get_settings();
 			$excluded_cats = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
 			$valid_cats    = array_diff( $current_cats, $excluded_cats );
 			if ( ! empty( $valid_cats ) ) {
 				$recent = get_posts(
 					array(
-						'post_type'        => dearc_get_enabled_post_types(),
+						'post_type'        => mlpicks_get_enabled_post_types(),
 						'post_status'      => 'publish',
 						'posts_per_page'   => $needed,
 						'category__in'     => $valid_cats,
@@ -775,7 +775,7 @@ class DearC_ML {
 					)
 				);
 				foreach ( $recent as $rp ) {
-					if ( dearc_is_suggestable_post( $rp->ID ) ) {
+					if ( mlpicks_is_suggestable_post( $rp->ID ) ) {
 						$picked[] = (int) $rp->ID;
 					}
 				}
@@ -785,7 +785,7 @@ class DearC_ML {
 		// 3. Fallback to site-wide most-read only if category has no other posts.
 		if ( empty( $picked ) ) {
 			$default_cat = (int) get_option( 'default_category' );
-			$site_read   = DearC_Display::get_most_read_post_ids( 30, $count, array(), $exclude_ids );
+			$site_read   = MLPicks_Display::get_most_read_post_ids( 30, $count, array(), $exclude_ids );
 			$picked      = array_merge( $picked, $site_read );
 		}
 
@@ -802,8 +802,8 @@ class DearC_ML {
 	 */
 	public static function get_candidate_pool( array $history, array $excluded_ids, int $limit = 100 ): array {
 		global $wpdb;
-		$table_related = $wpdb->prefix . 'dearc_related';
-		$table_trans   = $wpdb->prefix . 'dearc_transitions';
+		$table_related = $wpdb->prefix . 'mlpicks_related';
+		$table_trans   = $wpdb->prefix . 'mlpicks_transitions';
 
 		$candidate_ids = array();
 		$history_ids   = wp_list_pluck( $history, 'id' );
@@ -857,7 +857,7 @@ class DearC_ML {
 			if ( isset( $excluded_set[ $cid ] ) ) {
 				continue;
 			}
-			if ( ! dearc_is_suggestable_post( $cid ) ) {
+			if ( ! mlpicks_is_suggestable_post( $cid ) ) {
 				continue;
 			}
 			$filtered[] = $cid;
@@ -885,8 +885,8 @@ class DearC_ML {
 		$title     = get_the_title( $post_id );
 		$permalink = get_permalink( $post_id );
 		$thumb_url = '';
-		if ( class_exists( 'DearC_Display' ) && method_exists( 'DearC_Display', 'get_post_thumbnail_url' ) ) {
-			$thumb_url = DearC_Display::get_post_thumbnail_url( $post_id, 'medium' );
+		if ( class_exists( 'MLPicks_Display' ) && method_exists( 'MLPicks_Display', 'get_post_thumbnail_url' ) ) {
+			$thumb_url = MLPicks_Display::get_post_thumbnail_url( $post_id, 'medium' );
 		} elseif ( has_post_thumbnail( $post_id ) ) {
 			$img = wp_get_attachment_image_src( get_post_thumbnail_id( $post_id ), 'medium' );
 			if ( ! empty( $img[0] ) ) {
@@ -1021,7 +1021,7 @@ class DearC_ML {
 
 		// 2. Feature c2: Mutual Reciprocity Score (A <-> B).
 		global $wpdb;
-		$table_rel = $wpdb->prefix . 'dearc_related';
+		$table_rel = $wpdb->prefix . 'mlpicks_related';
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$score_ab = (float) $wpdb->get_var(
 			$wpdb->prepare(
@@ -1044,9 +1044,9 @@ class DearC_ML {
 		} elseif ( $score_ab > 0.0 ) {
 			$c2 = (float) ( 0.4 * min( 1.0, $score_ab ) );
 		} else {
-			$v_s = dearc_get_post_vector( $source_id );
-			$v_c = dearc_get_post_vector( $candidate_id );
-			$c2  = ( ! empty( $v_s ) && ! empty( $v_c ) ) ? (float) ( 0.5 * dearc_vector_cosine_similarity( $v_s, $v_c ) ) : 0.0;
+			$v_s = mlpicks_get_post_vector( $source_id );
+			$v_c = mlpicks_get_post_vector( $candidate_id );
+			$c2  = ( ! empty( $v_s ) && ! empty( $v_c ) ) ? (float) ( 0.5 * mlpicks_vector_cosine_similarity( $v_s, $v_c ) ) : 0.0;
 		}
 
 		// 3. Feature c3: Document & Heading Structure Parity.
@@ -1151,8 +1151,8 @@ class DearC_ML {
 		$exclude_ids   = ! empty( $args['exclude_ids'] ) && is_array( $args['exclude_ids'] ) ? array_map( 'intval', $args['exclude_ids'] ) : array();
 		$excluded_cats = ! empty( $args['excluded_cats'] ) && is_array( $args['excluded_cats'] ) ? array_map( 'intval', $args['excluded_cats'] ) : array();
 
-		$cache_salt    = (int) get_option( 'dearc_discovery_cache_salt', 1 );
-		$transient_key = 'dearc_cmp_' . $source_id . '_' . $count . '_' . md5( $meta_key . '_' . implode( ',', $exclude_ids ) . '_' . $cache_salt );
+		$cache_salt    = (int) get_option( 'mlpicks_discovery_cache_salt', 1 );
+		$transient_key = 'mlpicks_cmp_' . $source_id . '_' . $count . '_' . md5( $meta_key . '_' . implode( ',', $exclude_ids ) . '_' . $cache_salt );
 
 		$cached = get_transient( $transient_key );
 		if ( is_array( $cached ) ) {
@@ -1160,7 +1160,7 @@ class DearC_ML {
 		}
 
 		global $wpdb;
-		$table_rel   = $wpdb->prefix . 'dearc_related';
+		$table_rel   = $wpdb->prefix . 'mlpicks_related';
 		$exclude_all = array_unique( array_merge( array( $source_id ), $exclude_ids ) );
 
 		// 1. Gather candidate pool from precomputed related matches.
@@ -1223,10 +1223,10 @@ class DearC_ML {
 			if ( in_array( $cid, $exclude_all, true ) ) {
 				continue;
 			}
-			if ( ! dearc_is_suggestable_post( $cid ) ) {
+			if ( ! mlpicks_is_suggestable_post( $cid ) ) {
 				continue;
 			}
-			if ( ! empty( $excluded_cats ) && class_exists( 'DearC_Display' ) && DearC_Display::is_post_in_excluded_categories( $cid, $excluded_cats ) ) {
+			if ( ! empty( $excluded_cats ) && class_exists( 'MLPicks_Display' ) && MLPicks_Display::is_post_in_excluded_categories( $cid, $excluded_cats ) ) {
 				continue;
 			}
 			$valid_cands[] = $cid;
@@ -1237,8 +1237,8 @@ class DearC_ML {
 		}
 
 		// 4. Score each candidate using Logistic Regression on comparison features.
-		$min_comp_score = (float) apply_filters( 'dearc_min_comparison_score', 0.975, $source_id );
-		$min_entity_sym = (float) apply_filters( 'dearc_min_comparison_title_symmetry', 0.30, $source_id );
+		$min_comp_score = (float) apply_filters( 'mlpicks_min_comparison_score', 0.975, $source_id );
+		$min_entity_sym = (float) apply_filters( 'mlpicks_min_comparison_title_symmetry', 0.30, $source_id );
 
 		$scored = array();
 		foreach ( $valid_cands as $cand_id ) {

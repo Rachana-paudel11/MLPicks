@@ -1,4 +1,4 @@
-=== DearContentica ===
+=== MLPicks ===
 Contributors: DearHive
 Tags: related posts, related content, read next, internal links, recommendations
 Requires at least: 6.2
@@ -12,9 +12,9 @@ Keep readers engaged with fast, smart, and privacy-friendly related post recomme
 
 == Description ==
 
-**DearContentica** helps you keep visitors on your website longer by showing smart, beautiful "Read Next" recommendation cards below your articles.
+**MLPicks** helps you keep visitors on your website longer by showing smart, beautiful "Read Next" recommendation cards below your articles.
 
-Most related-posts plugins slow down your website because they search through your database every single time a visitor opens a page. **DearContentica is different:** it matches your articles quietly in the background. When a reader opens an article, the suggestions are already ready and load instantly.
+Most related-posts plugins slow down your website because they search through your database every single time a visitor opens a page. **MLPicks is different:** it matches your articles quietly in the background. When a reader opens an article, the suggestions are already ready and load instantly.
 
 = Key Features =
 
@@ -31,22 +31,22 @@ Most related-posts plugins slow down your website because they search through yo
 
 Getting started takes less than two minutes:
 
-1. In your WordPress admin, go to **Plugins > Add New**, search for **DearContentica**, and click **Install Now**. (Or upload the plugin folder directly to `/wp-content/plugins/`).
+1. In your WordPress admin, go to **Plugins > Add New**, search for **MLPicks**, and click **Install Now**. (Or upload the plugin folder directly to `/wp-content/plugins/`).
 2. Click **Activate**.
-3. DearContentica will immediately begin organizing your existing articles quietly in the background.
-4. Go to **DearContentica > Settings** to customize how many cards to show, change the title (e.g., "Read next" or "You might also like"), or exclude specific categories.
+3. MLPicks will immediately begin organizing your existing articles quietly in the background.
+4. Go to **MLPicks > Settings** to customize how many cards to show, change the title (e.g., "Read next" or "You might also like"), or exclude specific categories.
 5. Visit any post on your site to see your new recommendation cards live!
 
 == Frequently Asked Questions ==
 
-= Does DearContentica slow down my website? =
-No. DearContentica is specifically engineered for speed. It never runs heavy database searches while a reader is loading your page. All matching happens quietly in the background via WordPress background tasks.
+= Does MLPicks slow down my website? =
+No. MLPicks is specifically engineered for speed. It never runs heavy database searches while a reader is loading your page. All matching happens quietly in the background via WordPress background tasks.
 
 = Does it work with caching plugins (WP Rocket, LiteSpeed, W3 Total Cache, Cloudflare)? =
-Yes, 100%. DearContentica works perfectly with all WordPress caching plugins and CDNs. Because the card HTML is clean and static, it can be cached indefinitely without breaking.
+Yes, 100%. MLPicks works perfectly with all WordPress caching plugins and CDNs. Because the card HTML is clean and static, it can be cached indefinitely without breaking.
 
-= How does DearContentica pick related articles? =
-DearContentica analyzes three things in the background:
+= How does MLPicks pick related articles? =
+MLPicks analyzes three things in the background:
 1. **Shared Topics:** Matches specific categories and tags between articles.
 2. **Content Overlap:** Reads key terms from titles and article text to find topic relevance.
 3. **Freshness:** Gives a gentle bonus to newer articles when topics match.
@@ -54,41 +54,41 @@ DearContentica analyzes three things in the background:
 It automatically filters out weak matches so readers only see genuine recommendations.
 
 = What if an article has no related posts? =
-You can choose what happens under **DearContentica > Settings**:
+You can choose what happens under **MLPicks > Settings**:
 * **Show only real matches (Recommended):** Displays only true topic matches. If none exist, it cleanly hides the box so readers never see random, off-topic content.
 * **Fill empty spots with latest posts:** Automatically fills any remaining spots with your site's newest published articles.
 
 = Can I hand-pick suggestions for specific posts? =
-Yes! When editing any post, scroll to the **DearContentica - Hand-Picked Suggestions** box in the editor. You can search or select specific posts that you always want recommended on that article.
+Yes! When editing any post, scroll to the **MLPicks - Hand-Picked Suggestions** box in the editor. You can search or select specific posts that you always want recommended on that article.
 
 = How do I place recommendations manually with shortcodes? =
 You can copy and paste any of these shortcodes into your content, block editor, or widgets:
 
-* `[dearcontentica]` - Shows related articles based on the current post.
-* `[dearcontentica_recommendations]` - Shows personalized recommendations based on the reader's interests.
-* `[dearcontentica_most_read]` - Shows your most-read or trending articles (e.g. `period="7"` for the past week).
-* `[dearcontentica_recent_articles]` - Shows your newest published articles.
-* `[dearcontentica_comparison]` - Shows side-by-side comparison cards (e.g. "iPhone 15 vs Galaxy S24").
+* `[mlpicks]` - Shows related articles based on the current post.
+* `[mlpicks_recommendations]` - Shows personalized recommendations based on the reader's interests.
+* `[mlpicks_most_read]` - Shows your most-read or trending articles (e.g. `period="7"` for the past week).
+* `[mlpicks_recent_articles]` - Shows your newest published articles.
+* `[mlpicks_comparison]` - Shows side-by-side comparison cards (e.g. "iPhone 15 vs Galaxy S24").
 
-All shortcodes and their options can be copied with one click in **DearContentica > Settings > Shortcodes Guide**.
+All shortcodes and their options can be copied with one click in **MLPicks > Settings > Shortcode**.
 
 = What happens if a post does not have a featured image? =
-No problem! DearContentica automatically checks if there is an image inside the article and uses it as the thumbnail. If the article has no images at all, it displays a clean, elegant text teaser card without any broken image icons or blank gaps.
+No problem! MLPicks automatically checks if there is an image inside the article and uses it as the thumbnail. If the article has no images at all, it displays a clean, elegant text teaser card without any broken image icons or blank gaps.
 
-= What kind of data does DearContentica track? =
-DearContentica only tracks **anonymous daily numbers**:
+= What kind of data does MLPicks track? =
+MLPicks only tracks **anonymous daily numbers**:
 * How many times suggestion cards were viewed (Impressions).
 * How many times suggestion cards were clicked (Clicks).
 
 It **never** collects IP addresses, cookies, user accounts, or browsing history. Everything is stored directly inside your own WordPress database and never leaves your server.
 
 = How do I hide the recommendation box on a single post? =
-When editing a post, check the box labeled **"Hide the Read next box on this post"** in the DearContentica sidebar box.
+When editing a post, check the box labeled **"Hide the Read next box on this post"** in the MLPicks sidebar box.
 
 == Screenshots ==
 
 1. Front-end "Read next" recommendation card grid below an article.
-2. Clean, organized Settings panel with the Shortcodes Guide.
+2. Clean, organized Settings panel with the Shortcode guide.
 3. Hand-picked suggestion selector in the post editor.
 4. Visual Click & Suggestion Report showing your top-clicked stories and average CTR.
 
@@ -100,7 +100,7 @@ When editing a post, check the box labeled **"Hide the Read next box on this pos
 * Smart topic matching combining categories, tags, text similarity, and freshness decay.
 * Local personalized recommendation engine based on reader interests.
 * Side-by-side comparison (VS) cards with automatic competitor matching.
-* Full shortcode suite: `[dearcontentica]`, `[dearcontentica_recommendations]`, `[dearcontentica_most_read]`, `[dearcontentica_recent_articles]`, and `[dearcontentica_comparison]`.
+* Full shortcode suite: `[mlpicks]`, `[mlpicks_recommendations]`, `[mlpicks_most_read]`, `[mlpicks_recent_articles]`, and `[mlpicks_comparison]`.
 * 100% privacy-safe daily click, view, and viewport impression tracking.
 * Comprehensive Click & Suggestion Report with helpful explanatory tooltips.
 * Hand-picked suggestion overrides and per-post visibility controls in the editor.
