@@ -77,22 +77,26 @@ function dearc_render_report_page(): void {
 	$cutoff_30d    = gmdate( 'Y-m-d', strtotime( '-30 days' ) );
 
 	// 1. Overall Metrics: All-Time and 30-Day Window.
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-	$total_clicks = (int) $wpdb->get_var( "SELECT COALESCE(SUM(clicks), 0) FROM {$table_clicks}" );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	$total_clicks = (int) $wpdb->get_var(
+		$wpdb->prepare( 'SELECT COALESCE(SUM(clicks), 0) FROM %i', $table_clicks )
+	);
 
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-	$total_impressions = (int) $wpdb->get_var( "SELECT COALESCE(SUM(impressions), 0) FROM {$table_clicks}" );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	$total_impressions = (int) $wpdb->get_var(
+		$wpdb->prepare( 'SELECT COALESCE(SUM(impressions), 0) FROM %i', $table_clicks )
+	);
 
-	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name cannot be prepared with %s.
 	$sql_30d_clicks      = $wpdb->prepare(
-		"SELECT COALESCE(SUM(clicks), 0) FROM {$table_clicks} WHERE day >= %s",
+		'SELECT COALESCE(SUM(clicks), 0) FROM %i WHERE day >= %s',
+		$table_clicks,
 		$cutoff_30d
 	);
 	$sql_30d_impressions = $wpdb->prepare(
-		"SELECT COALESCE(SUM(impressions), 0) FROM {$table_clicks} WHERE day >= %s",
+		'SELECT COALESCE(SUM(impressions), 0) FROM %i WHERE day >= %s',
+		$table_clicks,
 		$cutoff_30d
 	);
-	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
 	$clicks_30d = (int) $wpdb->get_var( $sql_30d_clicks );
@@ -100,33 +104,31 @@ function dearc_render_report_page(): void {
 	$impressions_30d = (int) $wpdb->get_var( $sql_30d_impressions );
 
 	// 2. Top 20 Clicked Pairs for Last 30 Days (Clicks, Impressions, and CTR).
-	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name cannot be prepared with %s.
 	$sql_top_pairs = $wpdb->prepare(
-		"SELECT post_id, related_post_id, SUM(clicks) AS pair_clicks, SUM(impressions) AS pair_impressions 
-		FROM {$table_clicks} 
+		'SELECT post_id, related_post_id, SUM(clicks) AS pair_clicks, SUM(impressions) AS pair_impressions 
+		FROM %i 
 		WHERE day >= %s 
 		GROUP BY post_id, related_post_id 
 		ORDER BY pair_clicks DESC, pair_impressions DESC 
-		LIMIT 20",
+		LIMIT 20',
+		$table_clicks,
 		$cutoff_30d
 	);
-	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
 	$top_pairs = $wpdb->get_results( $sql_top_pairs );
 
 	// 3. Top 10 Most Shown, Never Clicked (Weak Suggestions) for Last 30 Days.
-	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name cannot be prepared with %s.
 	$sql_weak_pairs = $wpdb->prepare(
-		"SELECT post_id, related_post_id, SUM(impressions) AS pair_impressions, SUM(clicks) AS pair_clicks 
-		FROM {$table_clicks} 
+		'SELECT post_id, related_post_id, SUM(impressions) AS pair_impressions, SUM(clicks) AS pair_clicks 
+		FROM %i 
 		WHERE day >= %s 
 		GROUP BY post_id, related_post_id 
 		HAVING pair_clicks = 0 AND pair_impressions > 0 
 		ORDER BY pair_impressions DESC 
-		LIMIT 10",
+		LIMIT 10',
+		$table_clicks,
 		$cutoff_30d
 	);
-	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
 	$weak_pairs = $wpdb->get_results( $sql_weak_pairs );
 
@@ -138,29 +140,30 @@ function dearc_render_report_page(): void {
 
 	$type_placeholders = implode( ',', array_fill( 0, count( $enabled_types ), '%s' ) );
 
+	$count_params = array_merge( array( $table_related ), $enabled_types );
 	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-	// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $enabled_types unpacked dynamically.
+	// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $count_params unpacked dynamically.
 	$sql_count_unmatched = $wpdb->prepare(
 		"SELECT COUNT(DISTINCT p.ID) 
 		FROM {$wpdb->posts} p 
-		LEFT JOIN {$table_related} r ON r.related_post_id = p.ID 
+		LEFT JOIN %i r ON r.related_post_id = p.ID 
 		WHERE p.post_status = 'publish' 
 		AND p.post_password = '' 
 		AND p.post_type IN ($type_placeholders) 
 		AND r.related_post_id IS NULL",
-		...$enabled_types
+		...$count_params
 	);
 	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
 	$total_unmatched = (int) $wpdb->get_var( $sql_count_unmatched );
 
-	$unmatched_params = array_merge( $enabled_types, array( $per_page, $offset ) );
+	$unmatched_params = array_merge( array( $table_related ), $enabled_types, array( $per_page, $offset ) );
 	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 	// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $unmatched_params unpacked dynamically.
 	$sql_unmatched_posts = $wpdb->prepare(
 		"SELECT p.ID, p.post_title, p.post_date, p.post_type 
 		FROM {$wpdb->posts} p 
-		LEFT JOIN {$table_related} r ON r.related_post_id = p.ID 
+		LEFT JOIN %i r ON r.related_post_id = p.ID 
 		WHERE p.post_status = 'publish' 
 		AND p.post_password = '' 
 		AND p.post_type IN ($type_placeholders) 
@@ -176,76 +179,6 @@ function dearc_render_report_page(): void {
 	$total_pages     = (int) ceil( $total_unmatched / $per_page );
 	?>
 	<div class="wrap">
-		<style>
-			.dearc-tooltip-wrap {
-				position: relative;
-				display: inline-flex;
-				align-items: center;
-				cursor: help;
-				vertical-align: middle;
-			}
-			.dearc-tooltip-wrap .dashicons {
-				color: #8c8f94;
-				font-size: 16px;
-				width: 16px;
-				height: 16px;
-				line-height: 1;
-				margin-left: 5px;
-				transition: color 0.15s ease;
-			}
-			.dearc-tooltip-wrap:hover .dashicons,
-			.dearc-tooltip-wrap:focus .dashicons {
-				color: #2271b1;
-			}
-			.dearc-tooltip-wrap .dearc-tooltip-text {
-				visibility: hidden;
-				opacity: 0;
-				position: absolute;
-				z-index: 99999;
-				bottom: calc(100% + 8px);
-				left: 50%;
-				transform: translateX(-50%);
-				width: 250px;
-				background-color: #1d2327;
-				color: #fff;
-				text-align: left;
-				border-radius: 4px;
-				padding: 8px 12px;
-				font-size: 12px;
-				line-height: 1.4;
-				box-shadow: 0 3px 10px rgba(0,0,0,0.25);
-				transition: opacity 0.15s ease, visibility 0.15s ease;
-				pointer-events: none;
-				white-space: normal;
-				font-weight: normal;
-				text-transform: none;
-			}
-			.dearc-tooltip-wrap.dearc-tooltip-right .dearc-tooltip-text {
-				left: auto;
-				right: 0;
-				transform: none;
-			}
-			.dearc-tooltip-wrap.dearc-tooltip-right .dearc-tooltip-text::after {
-				left: auto;
-				right: 10px;
-				margin-left: 0;
-			}
-			.dearc-tooltip-wrap .dearc-tooltip-text::after {
-				content: '';
-				position: absolute;
-				top: 100%;
-				left: 50%;
-				margin-left: -5px;
-				border-width: 5px;
-				border-style: solid;
-				border-color: #1d2327 transparent transparent transparent;
-			}
-			.dearc-tooltip-wrap:hover .dearc-tooltip-text,
-			.dearc-tooltip-wrap:focus-within .dearc-tooltip-text {
-				visibility: visible;
-				opacity: 1;
-			}
-		</style>
 		<h1>
 			<?php echo esc_html__( 'DearContentica Click & Suggestion Report', 'dearcontentica' ); ?>
 			<a href="<?php echo esc_url( admin_url( 'admin.php?page=dearcontentica' ) ); ?>" class="page-title-action"><?php echo esc_html__( 'Settings', 'dearcontentica' ); ?></a>

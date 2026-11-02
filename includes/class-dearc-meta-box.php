@@ -106,43 +106,6 @@ function dearc_render_hand_picked_meta_box( $post ): void {
 			</span>
 		</div>
 	</div>
-	<style>
-		.dearc-meta-shortcode-box .dearc-tooltip-wrap .dearc-tooltip-text {
-			visibility: hidden;
-			opacity: 0;
-			position: absolute;
-			z-index: 99999;
-			bottom: calc(100% + 6px);
-			right: 0;
-			width: 210px;
-			background-color: #1d2327;
-			color: #fff;
-			text-align: left;
-			border-radius: 4px;
-			padding: 8px 10px;
-			font-size: 11px;
-			line-height: 1.4;
-			box-shadow: 0 3px 10px rgba(0,0,0,0.25);
-			transition: opacity 0.15s ease, visibility 0.15s ease;
-			pointer-events: none;
-			white-space: normal;
-			font-weight: normal;
-		}
-		.dearc-meta-shortcode-box .dearc-tooltip-wrap .dearc-tooltip-text::after {
-			content: '';
-			position: absolute;
-			top: 100%;
-			right: 8px;
-			border-width: 5px;
-			border-style: solid;
-			border-color: #1d2327 transparent transparent transparent;
-		}
-		.dearc-meta-shortcode-box .dearc-tooltip-wrap:hover .dearc-tooltip-text,
-		.dearc-meta-shortcode-box .dearc-tooltip-wrap:focus-within .dearc-tooltip-text {
-			visibility: visible;
-			opacity: 1;
-		}
-	</style>
 	<?php
 
 	for ( $i = 0; $i < 6; $i++ ) {

@@ -3,7 +3,7 @@
  * Plugin Name:       DearContentica
  * Description:       Related content manager for WordPress.
  * Version:           1.0.0
- * Requires at least: 5.8
+ * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            DearHive
  * License:           GPL v2 or later
@@ -16,6 +16,9 @@
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
+}
+if ( ! defined( 'DEARC_VERSION' ) ) {
+	define( 'DEARC_VERSION', '1.0.0' );
 }
 
 // Load classes and background processing.
