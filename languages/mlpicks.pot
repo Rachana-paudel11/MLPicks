@@ -13,475 +13,475 @@ msgstr ""
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "X-Domain: mlpicks\n"
 
-#: dearcontentica.php:187 includes/class-dearc-settings.php:321 includes/class-dearc-report.php:181
+#: mlpicks.php:187 includes/class-mlpicks-settings.php:321 includes/class-mlpicks-report.php:181
 msgid "Settings"
 msgstr ""
 
-#: includes/class-dearc-settings.php:25 includes/class-dearc-settings.php:44 includes/class-dearc-settings.php:121 includes/class-dearc-settings.php:264 includes/class-dearc-display.php:190
+#: includes/class-mlpicks-settings.php:25 includes/class-mlpicks-settings.php:44 includes/class-mlpicks-settings.php:121 includes/class-mlpicks-settings.php:264 includes/class-mlpicks-display.php:190
 msgid "Read next"
 msgstr ""
 
-#: includes/class-dearc-settings.php:138
+#: includes/class-mlpicks-settings.php:138
 msgid "Heading text"
 msgstr ""
 
-#: includes/class-dearc-settings.php:146
+#: includes/class-mlpicks-settings.php:146
 msgid "Number of suggestions"
 msgstr ""
 
-#: includes/class-dearc-settings.php:154 includes/class-dearc-settings.php:1198
+#: includes/class-mlpicks-settings.php:154 includes/class-mlpicks-settings.php:1198
 msgid "If not enough related posts"
 msgstr ""
 
-#: includes/class-dearc-settings.php:162
+#: includes/class-mlpicks-settings.php:162
 msgid "Automatic placement"
 msgstr ""
 
-#: includes/class-dearc-settings.php:170
+#: includes/class-mlpicks-settings.php:170
 msgid "Enabled post types"
 msgstr ""
 
-#: includes/class-dearc-settings.php:186
+#: includes/class-mlpicks-settings.php:186
 msgid "Categories to exclude"
 msgstr ""
 
-#: includes/class-dearc-settings.php:194
+#: includes/class-mlpicks-settings.php:194
 msgid "Post IDs to exclude"
 msgstr ""
 
-#: includes/class-dearc-settings.php:202
+#: includes/class-mlpicks-settings.php:202
 msgid "Track impressions"
 msgstr ""
 
-#: includes/class-dearc-settings.php:210
+#: includes/class-mlpicks-settings.php:210
 msgid "Ignore editor views"
 msgstr ""
 
-#: includes/class-dearc-settings.php:309 includes/class-dearc-settings.php:310
-msgid "DearContentica"
+#: includes/class-mlpicks-settings.php:309 includes/class-mlpicks-settings.php:310
+msgid "MLPicks"
 msgstr ""
 
-#: includes/class-dearc-settings.php:320 includes/class-dearc-settings.php:720
-msgid "DearContentica Settings"
+#: includes/class-mlpicks-settings.php:320 includes/class-mlpicks-settings.php:720
+msgid "MLPicks Settings"
 msgstr ""
 
-#: includes/class-dearc-settings.php:329
-msgid "DearContentica Report"
+#: includes/class-mlpicks-settings.php:329
+msgid "MLPicks Report"
 msgstr ""
 
-#: includes/class-dearc-settings.php:330
+#: includes/class-mlpicks-settings.php:330
 msgid "Report"
 msgstr ""
 
-#: includes/class-dearc-settings.php:413 includes/class-dearc-report.php:70
+#: includes/class-mlpicks-settings.php:413 includes/class-mlpicks-report.php:70
 msgid "Unauthorized access."
 msgstr ""
 
-#: includes/class-dearc-settings.php:721
+#: includes/class-mlpicks-settings.php:721
 msgid "View Click Report"
 msgstr ""
 
-#: includes/class-dearc-settings.php:733
+#: includes/class-mlpicks-settings.php:733
 msgid "Another related-posts plugin is active (%s). Showing two boxes can confuse readers and slow pages."
 msgstr ""
 
-#: includes/class-dearc-settings.php:744
+#: includes/class-mlpicks-settings.php:744
 msgid "Settings Tabs"
 msgstr ""
 
-#: includes/class-dearc-settings.php:747
+#: includes/class-mlpicks-settings.php:747
 msgid "Display & Placement"
 msgstr ""
 
-#: includes/class-dearc-settings.php:751
+#: includes/class-mlpicks-settings.php:751
 msgid "Exclusions & Privacy"
 msgstr ""
 
-#: includes/class-dearc-settings.php:755
+#: includes/class-mlpicks-settings.php:755
 msgid "Shortcodes Guide"
 msgstr ""
 
-#: includes/class-dearc-settings.php:762
+#: includes/class-mlpicks-settings.php:762
 msgid "Configure the recommendation box appearance, suggestion limits, fallback behavior, and eligible post types."
 msgstr ""
 
-#: includes/class-dearc-settings.php:771
+#: includes/class-mlpicks-settings.php:771
 msgid "Define which content should never be suggested and configure privacy-safe impression and view tracking."
 msgstr ""
 
-#: includes/class-dearc-settings.php:779
+#: includes/class-mlpicks-settings.php:779
 msgid "Warning: The selected excluded categories cover %1$d of %2$d (%3$d%%) published posts. This may severely limit suggestion quality and candidate availability."
 msgstr ""
 
-#: includes/class-dearc-settings.php:794
+#: includes/class-mlpicks-settings.php:794
 msgid "Use these shortcodes to manually place recommendations anywhere inside post content, page templates, or widget blocks."
 msgstr ""
 
-#: includes/class-dearc-settings.php:867
+#: includes/class-mlpicks-settings.php:867
 msgid "Maximum number of related posts to display (1 to 12, default: 4). The box will never show more than this count."
 msgstr ""
 
-#: includes/class-dearc-settings.php:890
+#: includes/class-mlpicks-settings.php:890
 msgid "Post types eligible for related content matching and auto-placement."
 msgstr ""
 
-#: includes/class-dearc-settings.php:904
+#: includes/class-mlpicks-settings.php:904
 msgid "Automatically append the Read next box at the end of post content."
 msgstr ""
 
-#: includes/class-dearc-settings.php:920
+#: includes/class-mlpicks-settings.php:920
 msgid "Related Articles"
 msgstr ""
 
-#: includes/class-dearc-settings.php:924 includes/class-dearc-settings.php:982 includes/class-dearc-settings.php:1042 includes/class-dearc-settings.php:1114 includes/class-dearc-meta-box.php:104
+#: includes/class-mlpicks-settings.php:924 includes/class-mlpicks-settings.php:982 includes/class-mlpicks-settings.php:1042 includes/class-mlpicks-settings.php:1114 includes/class-mlpicks-meta-box.php:104
 msgid "Help information"
 msgstr ""
 
-#: includes/class-dearc-settings.php:925
+#: includes/class-mlpicks-settings.php:925
 msgid "Places the related articles box at an exact position inside post content or page templates instead of automatically at the bottom."
 msgstr ""
 
-#: includes/class-dearc-settings.php:930 includes/class-dearc-settings.php:936 includes/class-dearc-settings.php:988 includes/class-dearc-settings.php:1048 includes/class-dearc-settings.php:1054 includes/class-dearc-settings.php:1120 includes/class-dearc-settings.php:1126 includes/class-dearc-meta-box.php:99
+#: includes/class-mlpicks-settings.php:930 includes/class-mlpicks-settings.php:936 includes/class-mlpicks-settings.php:988 includes/class-mlpicks-settings.php:1048 includes/class-mlpicks-settings.php:1054 includes/class-mlpicks-settings.php:1120 includes/class-mlpicks-settings.php:1126 includes/class-mlpicks-meta-box.php:99
 msgid "Click to select"
 msgstr ""
 
-#: includes/class-dearc-settings.php:932 includes/class-dearc-settings.php:938 includes/class-dearc-settings.php:990 includes/class-dearc-settings.php:1050 includes/class-dearc-settings.php:1056 includes/class-dearc-settings.php:1122 includes/class-dearc-settings.php:1128
+#: includes/class-mlpicks-settings.php:932 includes/class-mlpicks-settings.php:938 includes/class-mlpicks-settings.php:990 includes/class-mlpicks-settings.php:1050 includes/class-mlpicks-settings.php:1056 includes/class-mlpicks-settings.php:1122 includes/class-mlpicks-settings.php:1128
 msgid "Copy Shortcode"
 msgstr ""
 
-#: includes/class-dearc-settings.php:945 includes/class-dearc-settings.php:997 includes/class-dearc-settings.php:1063 includes/class-dearc-settings.php:1135
+#: includes/class-mlpicks-settings.php:945 includes/class-mlpicks-settings.php:997 includes/class-mlpicks-settings.php:1063 includes/class-mlpicks-settings.php:1135
 msgid "Supported attributes:"
 msgstr ""
 
-#: includes/class-dearc-settings.php:948 includes/class-dearc-settings.php:1000 includes/class-dearc-settings.php:1074 includes/class-dearc-settings.php:1138
+#: includes/class-mlpicks-settings.php:948 includes/class-mlpicks-settings.php:1000 includes/class-mlpicks-settings.php:1074 includes/class-mlpicks-settings.php:1138
 msgid "count attribute info"
 msgstr ""
 
-#: includes/class-dearc-settings.php:953
+#: includes/class-mlpicks-settings.php:953
 msgid "Number of suggestions to display (1 to 12). Overrides the global setting."
 msgstr ""
 
-#: includes/class-dearc-settings.php:956 includes/class-dearc-settings.php:1016 includes/class-dearc-settings.php:1090 includes/class-dearc-settings.php:1146
+#: includes/class-mlpicks-settings.php:956 includes/class-mlpicks-settings.php:1016 includes/class-mlpicks-settings.php:1090 includes/class-mlpicks-settings.php:1146
 msgid "heading attribute info"
 msgstr ""
 
-#: includes/class-dearc-settings.php:961
+#: includes/class-mlpicks-settings.php:961
 msgid "Custom heading text above the recommendation cards."
 msgstr ""
 
-#: includes/class-dearc-settings.php:964
+#: includes/class-mlpicks-settings.php:964
 msgid "fallback attribute info"
 msgstr ""
 
-#: includes/class-dearc-settings.php:969
+#: includes/class-mlpicks-settings.php:969
 msgid "Fallback behavior if not enough matches found: \"hide\" (default) or \"latest\"."
 msgstr ""
 
-#: includes/class-dearc-settings.php:979
+#: includes/class-mlpicks-settings.php:979
 msgid "Recent Articles"
 msgstr ""
 
-#: includes/class-dearc-settings.php:983
+#: includes/class-mlpicks-settings.php:983
 msgid "Displays newest published articles from the same category or site-wide. Discovery cards do not record analytics impressions."
 msgstr ""
 
-#: includes/class-dearc-settings.php:1005 includes/class-dearc-settings.php:1079
+#: includes/class-mlpicks-settings.php:1005 includes/class-mlpicks-settings.php:1079
 msgid "Number of articles to display (1 to 12, default 4)."
 msgstr ""
 
-#: includes/class-dearc-settings.php:1008 includes/class-dearc-settings.php:1082
+#: includes/class-mlpicks-settings.php:1008 includes/class-mlpicks-settings.php:1082
 msgid "category attribute info"
 msgstr ""
 
-#: includes/class-dearc-settings.php:1013 includes/class-dearc-settings.php:1087
+#: includes/class-mlpicks-settings.php:1013 includes/class-mlpicks-settings.php:1087
 msgid "Optional comma-separated category slugs or term IDs to filter by."
 msgstr ""
 
-#: includes/class-dearc-settings.php:1021
+#: includes/class-mlpicks-settings.php:1021
 msgid "Custom heading text (default: \"Recent articles\")."
 msgstr ""
 
-#: includes/class-dearc-settings.php:1024 includes/class-dearc-settings.php:1098 includes/class-dearc-settings.php:1154
+#: includes/class-mlpicks-settings.php:1024 includes/class-mlpicks-settings.php:1098 includes/class-mlpicks-settings.php:1154
 msgid "exclude_current attribute info"
 msgstr ""
 
-#: includes/class-dearc-settings.php:1029 includes/class-dearc-settings.php:1103 includes/class-dearc-settings.php:1159
+#: includes/class-mlpicks-settings.php:1029 includes/class-mlpicks-settings.php:1103 includes/class-mlpicks-settings.php:1159
 msgid "Exclude the current post on singular views (\"yes\" or \"no\", default \"yes\")."
 msgstr ""
 
-#: includes/class-dearc-settings.php:1039
+#: includes/class-mlpicks-settings.php:1039
 msgid "Most Read & Trending"
 msgstr ""
 
-#: includes/class-dearc-settings.php:1043
+#: includes/class-mlpicks-settings.php:1043
 msgid "Displays top articles ranked by visitor view counts. Use period=\"2\" for 48-hour trending stories or period=\"30\" for monthly top articles."
 msgstr ""
 
-#: includes/class-dearc-settings.php:1066
+#: includes/class-mlpicks-settings.php:1066
 msgid "period attribute info"
 msgstr ""
 
-#: includes/class-dearc-settings.php:1071
+#: includes/class-mlpicks-settings.php:1071
 msgid "Time window: \"2\" (trending 48h), \"7\" (week), \"30\" (month, default), \"all\" (all-time), or whole days (1 to 365)."
 msgstr ""
 
-#: includes/class-dearc-settings.php:1095
+#: includes/class-mlpicks-settings.php:1095
 msgid "Custom heading text (default: \"Most read\")."
 msgstr ""
 
-#: includes/class-dearc-settings.php:1111
+#: includes/class-mlpicks-settings.php:1111
 msgid "Personalized Recommendations"
 msgstr ""
 
-#: includes/class-dearc-settings.php:1115
+#: includes/class-mlpicks-settings.php:1115
 msgid "Dynamically personalizes article recommendations using pure-PHP machine learning, content similarity, and the visitor's reading journey with zero layout shift."
 msgstr ""
 
-#: includes/class-dearc-settings.php:1143
+#: includes/class-mlpicks-settings.php:1143
 msgid "Number of recommendations to display (1 to 12, default 4)."
 msgstr ""
 
-#: includes/class-dearc-settings.php:1151
+#: includes/class-mlpicks-settings.php:1151
 msgid "Custom heading text (default: \"Recommended for you\")."
 msgstr ""
 
-#: includes/class-dearc-settings.php:1181 includes/class-dearc-meta-box.php:100
+#: includes/class-mlpicks-settings.php:1181 includes/class-mlpicks-meta-box.php:100
 msgid "Copied!"
 msgstr ""
 
-#: includes/class-dearc-settings.php:1201
+#: includes/class-mlpicks-settings.php:1201
 msgid "Show only real matches (Recommended)"
 msgstr ""
 
-#: includes/class-dearc-settings.php:1202
+#: includes/class-mlpicks-settings.php:1202
 msgid "Shows whatever close matches exist, and hides the box if none are found. Never shows unrelated posts."
 msgstr ""
 
-#: includes/class-dearc-settings.php:1206
+#: includes/class-mlpicks-settings.php:1206
 msgid "Fill empty spots with latest posts"
 msgstr ""
 
-#: includes/class-dearc-settings.php:1207
+#: includes/class-mlpicks-settings.php:1207
 msgid "Shows close matches first, then tops up remaining cards with newest posts under a \"Latest posts\" heading. Filler posts do not record analytics."
 msgstr ""
 
-#: includes/class-dearc-settings.php:1222
+#: includes/class-mlpicks-settings.php:1222
 msgid "Heading displayed above the cards (default: \"Read next\")."
 msgstr ""
 
-#: includes/class-dearc-settings.php:1236
+#: includes/class-mlpicks-settings.php:1236
 msgid "No categories found."
 msgstr ""
 
-#: includes/class-dearc-settings.php:1251
+#: includes/class-mlpicks-settings.php:1251
 msgid "Posts in these categories will not appear as suggestions or fallbacks."
 msgstr ""
 
-#: includes/class-dearc-settings.php:1265
+#: includes/class-mlpicks-settings.php:1265
 msgid "Comma-separated post IDs to exclude from suggestions and fallback."
 msgstr ""
 
-#: includes/class-dearc-settings.php:1279
+#: includes/class-mlpicks-settings.php:1279
 msgid "Record anonymous daily suggestion views when the suggestions box enters the viewport."
 msgstr ""
 
-#: includes/class-dearc-settings.php:1281
+#: includes/class-mlpicks-settings.php:1281
 msgid "Collects zero personal data. Disable to turn off impression beacons and queries completely."
 msgstr ""
 
-#: includes/class-dearc-settings.php:1295
+#: includes/class-mlpicks-settings.php:1295
 msgid "Do not count views from logged-in users who can edit posts."
 msgstr ""
 
-#: includes/class-dearc-settings.php:1297
+#: includes/class-mlpicks-settings.php:1297
 msgid "Prevents authors and editors from inflating view counts while drafting and previewing."
 msgstr ""
 
-#: includes/class-dearc-display.php:359
+#: includes/class-mlpicks-display.php:359
 msgid "Related content"
 msgstr ""
 
-#: includes/class-dearc-display.php:377
+#: includes/class-mlpicks-display.php:377
 msgid "Latest posts"
 msgstr ""
 
-#: includes/class-dearc-display.php:515
+#: includes/class-mlpicks-display.php:515
 msgid "Recent articles"
 msgstr ""
 
-#: includes/class-dearc-display.php:719 includes/class-dearc-display.php:747
+#: includes/class-mlpicks-display.php:719 includes/class-mlpicks-display.php:747
 msgid "Most read"
 msgstr ""
 
-#: includes/class-dearc-display.php:1172
+#: includes/class-mlpicks-display.php:1172
 msgid "Recommended for you"
 msgstr ""
 
-#: includes/class-dearc-meta-box.php:22
+#: includes/class-mlpicks-meta-box.php:22
 msgid "Hand-picked suggestions"
 msgstr ""
 
-#: includes/class-dearc-meta-box.php:55
+#: includes/class-mlpicks-meta-box.php:55
 msgid "Hide the Read next box on this post"
 msgstr ""
 
-#: includes/class-dearc-meta-box.php:58
-msgid "Suppresses both automatic placement and the [dearcontentica] shortcode on this post."
+#: includes/class-mlpicks-meta-box.php:58
+msgid "Suppresses both automatic placement and the [mlpicks] shortcode on this post."
 msgstr ""
 
-#: includes/class-dearc-meta-box.php:91
+#: includes/class-mlpicks-meta-box.php:91
 msgid "Select up to 6 published posts to prioritize before automatic suggestions."
 msgstr ""
 
-#: includes/class-dearc-meta-box.php:96
+#: includes/class-mlpicks-meta-box.php:96
 msgid "Shortcode placement"
 msgstr ""
 
-#: includes/class-dearc-meta-box.php:100 includes/class-dearc-meta-box.php:101
+#: includes/class-mlpicks-meta-box.php:100 includes/class-mlpicks-meta-box.php:101
 msgid "Copy"
 msgstr ""
 
-#: includes/class-dearc-meta-box.php:105
-msgid "Paste [dearcontentica] anywhere inside this post to position the suggestions box exactly where you want it."
+#: includes/class-mlpicks-meta-box.php:105
+msgid "Paste [mlpicks] anywhere inside this post to position the suggestions box exactly where you want it."
 msgstr ""
 
-#: includes/class-dearc-meta-box.php:155
+#: includes/class-mlpicks-meta-box.php:155
 msgid "Slot %d:"
 msgstr ""
 
-#: includes/class-dearc-meta-box.php:159
+#: includes/class-mlpicks-meta-box.php:159
 msgid "&mdash; None &mdash;"
 msgstr ""
 
-#: includes/class-dearc-report.php:26
-msgid "DearContentica records anonymous, aggregated daily click and impression counts when visitors view or navigate between related content suggestions. This data is stored entirely on your local WordPress database and is used solely to measure recommendation performance and click-through rates."
+#: includes/class-mlpicks-report.php:26
+msgid "MLPicks records anonymous, aggregated daily click and impression counts when visitors view or navigate between related content suggestions. This data is stored entirely on your local WordPress database and is used solely to measure recommendation performance and click-through rates."
 msgstr ""
 
-#: includes/class-dearc-report.php:27
-msgid "DearContentica does NOT collect, store, or transmit any personal data. It does not log IP addresses, user accounts, cookies, browser user agents, or HTTP referrers."
+#: includes/class-mlpicks-report.php:27
+msgid "MLPicks does NOT collect, store, or transmit any personal data. It does not log IP addresses, user accounts, cookies, browser user agents, or HTTP referrers."
 msgstr ""
 
-#: includes/class-dearc-report.php:44
+#: includes/class-mlpicks-report.php:44
 msgid "n/a"
 msgstr ""
 
-#: includes/class-dearc-report.php:180
-msgid "DearContentica Click & Suggestion Report"
+#: includes/class-mlpicks-report.php:180
+msgid "MLPicks Click & Suggestion Report"
 msgstr ""
 
-#: includes/class-dearc-report.php:187
+#: includes/class-mlpicks-report.php:187
 msgid "Total Clicks"
 msgstr ""
 
-#: includes/class-dearc-report.php:192 includes/class-dearc-report.php:202
+#: includes/class-mlpicks-report.php:192 includes/class-mlpicks-report.php:202
 msgid "Last 30 days: %s"
 msgstr ""
 
-#: includes/class-dearc-report.php:197
+#: includes/class-mlpicks-report.php:197
 msgid "Total Impressions"
 msgstr ""
 
-#: includes/class-dearc-report.php:207
+#: includes/class-mlpicks-report.php:207
 msgid "Average CTR (30 Days)"
 msgstr ""
 
-#: includes/class-dearc-report.php:214
+#: includes/class-mlpicks-report.php:214
 msgid "Across all suggestions"
 msgstr ""
 
-#: includes/class-dearc-report.php:217
+#: includes/class-mlpicks-report.php:217
 msgid "Never-Suggested Posts"
 msgstr ""
 
-#: includes/class-dearc-report.php:219
+#: includes/class-mlpicks-report.php:219
 msgid "Published but not matched"
 msgstr ""
 
-#: includes/class-dearc-report.php:224
+#: includes/class-mlpicks-report.php:224
 msgid "Top 20 Most Clicked Suggestions (Last 30 Days)"
 msgstr ""
 
-#: includes/class-dearc-report.php:225
+#: includes/class-mlpicks-report.php:225
 msgid "Highest performing suggestion relationships across your site over the past 30 days."
 msgstr ""
 
-#: includes/class-dearc-report.php:228
+#: includes/class-mlpicks-report.php:228
 msgid "No click events recorded in the last 30 days yet."
 msgstr ""
 
-#: includes/class-dearc-report.php:234 includes/class-dearc-report.php:303
+#: includes/class-mlpicks-report.php:234 includes/class-mlpicks-report.php:303
 msgid "Rank"
 msgstr ""
 
-#: includes/class-dearc-report.php:235 includes/class-dearc-report.php:304
+#: includes/class-mlpicks-report.php:235 includes/class-mlpicks-report.php:304
 msgid "Source Post"
 msgstr ""
 
-#: includes/class-dearc-report.php:236
+#: includes/class-mlpicks-report.php:236
 msgid "Suggested Post (Clicked)"
 msgstr ""
 
-#: includes/class-dearc-report.php:237 includes/class-dearc-report.php:306
+#: includes/class-mlpicks-report.php:237 includes/class-mlpicks-report.php:306
 msgid "Impressions"
 msgstr ""
 
-#: includes/class-dearc-report.php:238 includes/class-dearc-report.php:307
+#: includes/class-mlpicks-report.php:238 includes/class-mlpicks-report.php:307
 msgid "Clicks"
 msgstr ""
 
-#: includes/class-dearc-report.php:239 includes/class-dearc-report.php:308
+#: includes/class-mlpicks-report.php:239 includes/class-mlpicks-report.php:308
 msgid "CTR"
 msgstr ""
 
-#: includes/class-dearc-report.php:286
+#: includes/class-mlpicks-report.php:286
 msgid "Note: CTR is capped at 100% (or shown as n/a) where clicks exceed impressions due to page caching, ad-blockers, or clicks recorded prior to impression tracking."
 msgstr ""
 
-#: includes/class-dearc-report.php:294
+#: includes/class-mlpicks-report.php:294
 msgid "Most Shown, Never Clicked (Last 30 Days)"
 msgstr ""
 
-#: includes/class-dearc-report.php:295
+#: includes/class-mlpicks-report.php:295
 msgid "Top 10 suggestions with high impressions but zero clicks over the last 30 days. These may represent weak recommendation matches."
 msgstr ""
 
-#: includes/class-dearc-report.php:298
+#: includes/class-mlpicks-report.php:298
 msgid "No unclicked suggestion impressions recorded in the last 30 days."
 msgstr ""
 
-#: includes/class-dearc-report.php:305
+#: includes/class-mlpicks-report.php:305
 msgid "Suggested Post (Never Clicked)"
 msgstr ""
 
-#: includes/class-dearc-report.php:354
+#: includes/class-mlpicks-report.php:354
 msgid "Published Posts Never Suggested"
 msgstr ""
 
-#: includes/class-dearc-report.php:355
+#: includes/class-mlpicks-report.php:355
 msgid "Published posts in enabled post types that have not been matched as a suggestion for any other content."
 msgstr ""
 
-#: includes/class-dearc-report.php:358
+#: includes/class-mlpicks-report.php:358
 msgid "Great news! All published posts are currently suggested by at least one other post."
 msgstr ""
 
-#: includes/class-dearc-report.php:363
+#: includes/class-mlpicks-report.php:363
 msgid "ID"
 msgstr ""
 
-#: includes/class-dearc-report.php:364
+#: includes/class-mlpicks-report.php:364
 msgid "Title"
 msgstr ""
 
-#: includes/class-dearc-report.php:365
+#: includes/class-mlpicks-report.php:365
 msgid "Type"
 msgstr ""
 
-#: includes/class-dearc-report.php:366
+#: includes/class-mlpicks-report.php:366
 msgid "Published Date"
 msgstr ""
 
-#: includes/class-dearc-report.php:375
+#: includes/class-mlpicks-report.php:375
 msgid "(no title)"
 msgstr ""
 
