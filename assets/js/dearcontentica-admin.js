@@ -107,11 +107,11 @@
 			saved = localStorage.getItem( 'dearc_active_tab' );
 		} catch ( e ) {}
 
-		var initial = hash || saved || 'dearc-tab-shortcodes';
+		var initial = hash || saved || 'dearc-tab-display';
 		if ( document.getElementById( initial ) ) {
 			switchTab( initial );
 		} else {
-			switchTab( 'dearc-tab-shortcodes' );
+			switchTab( 'dearc-tab-display' );
 		}
 	} );
 } )();

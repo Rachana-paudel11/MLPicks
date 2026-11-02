@@ -555,13 +555,13 @@ function dearc_render_settings_page(): void {
 
 			<div class="dearc-tabs-header-row">
 				<nav class="nav-tab-wrapper dearc-tab-nav" aria-label="<?php esc_attr_e( 'Settings Tabs', 'dearcontentica' ); ?>">
-					<a href="#shortcodes" class="nav-tab nav-tab-active" data-tab="dearc-tab-shortcodes">
-						<span class="dashicons dashicons-shortcode"></span>
-						<?php echo esc_html__( 'Shortcodes Guide', 'dearcontentica' ); ?>
-					</a>
-					<a href="#display" class="nav-tab" data-tab="dearc-tab-display">
+					<a href="#display" class="nav-tab nav-tab-active" data-tab="dearc-tab-display">
 						<span class="dashicons dashicons-admin-appearance"></span>
 						<?php echo esc_html__( 'Display & Placement', 'dearcontentica' ); ?>
+					</a>
+					<a href="#shortcodes" class="nav-tab" data-tab="dearc-tab-shortcodes">
+						<span class="dashicons dashicons-shortcode"></span>
+						<?php echo esc_html__( 'Shortcode', 'dearcontentica' ); ?>
 					</a>
 					<a href="#exclusions" class="nav-tab" data-tab="dearc-tab-exclusions">
 						<span class="dashicons dashicons-shield"></span>
@@ -570,21 +570,21 @@ function dearc_render_settings_page(): void {
 				</nav>
 			</div>
 
-			<!-- Tab 1: Shortcodes Guide -->
-			<div id="dearc-tab-shortcodes" class="dearc-tab-panel is-active">
-				<p class="dearc-tab-intro">
-					<?php echo esc_html__( 'Use these shortcodes to manually place recommendations anywhere inside post content, page templates, or widget blocks.', 'dearcontentica' ); ?>
-				</p>
-				<?php dearc_render_shortcode_field(); ?>
-			</div>
-
-			<!-- Tab 2: Display & Placement -->
-			<div id="dearc-tab-display" class="dearc-tab-panel" style="display: none;">
+			<!-- Tab 1: Display & Placement -->
+			<div id="dearc-tab-display" class="dearc-tab-panel is-active">
 				<p class="dearc-tab-intro">
 					<?php echo esc_html__( 'Configure the recommendation box appearance, suggestion limits, fallback behavior, and eligible post types.', 'dearcontentica' ); ?>
 				</p>
 				<?php do_settings_sections( 'dearcontentica_display' ); ?>
 				<?php do_settings_sections( 'dearcontentica' ); ?>
+			</div>
+
+			<!-- Tab 2: Shortcode -->
+			<div id="dearc-tab-shortcodes" class="dearc-tab-panel" style="display: none;">
+				<p class="dearc-tab-intro">
+					<?php echo esc_html__( 'Use these shortcodes to manually place recommendations anywhere inside post content, page templates, or widget blocks.', 'dearcontentica' ); ?>
+				</p>
+				<?php dearc_render_shortcode_field(); ?>
 			</div>
 
 			<!-- Tab 3: Exclusions & Privacy -->
