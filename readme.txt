@@ -8,89 +8,196 @@ Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Keep readers engaged with fast, smart, and privacy-friendly related post recommendations that never slow down your site.
+Smart related posts and personalized recommendations powered by self-hosted machine learning. Zero cloud APIs, instant loading, and privacy-first.
 
 == Description ==
 
-**MLPicks** helps you keep visitors on your website longer by showing smart, beautiful "Read Next" recommendation cards below your articles.
+Keep your readers engaged and dramatically increase time on site with intelligent, personalized content recommendations powered by self-hosted machine learning.
 
-Most related-posts plugins slow down your website because they search through your database every single time a visitor opens a page. **MLPicks is different:** it matches your articles quietly in the background. When a reader opens an article, the suggestions are already ready and load instantly.
+**MLPicks** is an autonomous recommendation engine built natively for WordPress. Unlike traditional related posts plugins that blindly fetch posts from the same category or hammer your MySQL database with slow queries, MLPicks combines mathematical vector space modeling, reader behavior paths, and logistic regression to deliver genuinely relevant suggestions at sub-millisecond speeds.
+
+Everything runs 100% on your own server in pure PHP. There are no external cloud APIs, no recurring SaaS subscriptions, and no visitor data shared with third parties.
+
+= The Problem: Why Traditional Related Posts Plugins Fall Short =
+
+Most WordPress websites struggle with reader bounce rates. When a visitor finishes reading an article, they either leave or click another link. Traditional solutions fail because:
+
+1. **Severe Database Slowdowns:** Conventional plugins run complex SQL queries with `ORDER BY RAND()` or heavy `FULLTEXT` joins during every single page load. As your post archive grows, your server slows down, your Time to First Byte (TTFB) spikes, and your Google Core Web Vitals suffer.
+2. **Superficial "Matching":** Most plugins simply pull the latest 3 posts from the same category. If you have hundreds of tech articles, a reader finishing a tutorial on "Docker Container Security" might be shown an unrelated story on "Best Gaming Laptops" simply because both share the "Technology" tag.
+3. **Static, One-Size-Fits-All Logic:** Standard plugins cannot adapt. They treat a first-time visitor the exact same way as a loyal reader who has spent 30 minutes reading your specialized guides.
+4. **Cloud Bloat & Privacy Liabilities:** Modern "AI" recommendation widgets offload processing to external cloud services, requiring heavy third-party JavaScript tracking scripts, slowing down page rendering, and introducing major GDPR/CCPA privacy compliance risks.
+
+= The Solution: Self-Hosted Machine Learning =
+
+MLPicks solves these challenges by moving all analytical heavy lifting into background processes and applying statistical machine learning directly inside your WordPress installation:
+
+* **0ms Frontend Query Overhead:** Matches are precomputed asynchronously in the background. When a visitor requests a page, recommendations are read instantaneously from an optimized relational table with zero real-time computation.
+* **Multi-Factor Algorithmic Scoring:** Posts are evaluated across five mathematical features—textual TF-IDF cosine similarity, reader navigation paths, taxonomy rarity, popularity velocity, and exponential freshness decay.
+* **On-Device Personalization:** MLPicks builds a dynamic visitor reading profile in client-side storage without collecting personal identifiers. Recommendations adapt in real time as the reader explores your site.
+* **Total Data Privacy:** No cookies, no IP logging, and no external tracking pixels. Your visitor data never leaves your infrastructure.
+
+= Machine Learning Architecture: How the ML Engine Works =
+
+MLPicks is not a superficial wrapper around an external API. It features a genuine, self-hosted machine learning engine implemented in native PHP:
+
+**1. TF-IDF Vector Space & Semantic Term Rarity**
+MLPicks tokenizes your titles, excerpts, and content into mathematical term frequency-inverse document frequency (TF-IDF) vectors. It incorporates BM25-style rarity weighting so unique, informative topics carry higher mathematical weight than generic filler words.
+
+**2. 5-Feature Logistic Regression Scoring**
+Candidate posts are scored through a multivariate logistic regression model with the probability function $P(\text{click}) = \sigma(w_0 + \sum w_i x_i)$:
+* **$x_1$ - Content Similarity:** Cosine similarity between candidate post vectors and the active article or reader interest centroid.
+* **$x_2$ - Markov Transition Probability:** First-order Markov chain transitions calculated from aggregate, anonymous reader click paths ($P(\text{Post}_B \mid \text{Post}_A)$).
+* **$x_3$ - Popularity Velocity:** Log-normalized 30-day view velocity ($\ln(1 + \text{views}_{30\text{d}}) / \ln(1 + \text{max\_views}_{30\text{d}})$), surfacing trending content without letting older posts monopolize recommendations.
+* **$x_4$ - Taxonomy Affinity:** Jaccard overlap between taxonomy terms, weighted by inverse category frequency.
+* **$x_5$ - Freshness Decay:** Continuous exponential half-life decay ($\exp(-\lambda \cdot \Delta t)$ with a 30-day half-life), ensuring newer posts receive a gentle, natural boost.
+
+**3. Continuous Online Learning via Mini-Batch SGD**
+The model automatically refines itself. As visitors interact with recommendations, an asynchronous background task runs Mini-Batch Stochastic Gradient Descent (SGD) with L2 regularization ($\lambda = 0.001$, $\eta = 0.05$). The weights ($w_0 \dots w_5$) continuously optimize for higher engagement without manual tuning.
+
+**4. Specialized Side-by-Side Comparison Model**
+MLPicks includes dedicated model weights calibrated specifically for comparison content (e.g., "Product A vs Product B"), identifying natural alternative choices and presenting them in high-converting comparison cards.
 
 = Key Features =
 
-* **Lightning Fast Page Speed:** Recommendations are pre-calculated in the background. It never delays your page loading, making your site feel snappy and keeping Google Core Web Vitals green.
-* **Smart & Accurate Suggestions:** Uses your categories, tags, and article content to find articles that readers actually care about.
-* **Smart Personalized Taste Matching:** Recommends stories based on what each reader has been enjoying on your site, completely on your own server.
-* **Side-by-Side Comparison (VS) Cards:** Automatically displays related product or topic comparisons side-by-side with prices and specs.
-* **100% Privacy-Friendly & GDPR Ready:** Collects zero personal data. No IP addresses, no tracking cookies, and no data is ever sent to external cloud servers.
-* **Built-In Click & Impression Analytics:** See exactly which recommendations get the most clicks, which ones need improvement, and which articles have never been suggested yet.
-* **Simple Shortcodes:** Place related posts, recent articles, trending stories, or comparison cards anywhere with simple, one-click copyable shortcodes.
-* **Theme Friendly & Responsive:** Looks clean and professional out of the box on mobile, tablet, and desktop, naturally matching your WordPress theme's fonts and colors.
+* **Precomputed Background Matching:** All similarity scoring, vector generation, and matrix calculations execute quietly via WordPress background cron jobs. Your frontend remains blazing fast.
+* **Dynamic Grid & List Layouts:** Present suggestions in clean, modern card grids or sleek horizontal list rows that seamlessly match any theme's typography and color scheme.
+* **Client-Side Personalized Discovery:** With the `[mlpicks_recommendations]` shortcode, readers receive tailored suggestions calculated from their recent browsing session, without using server-side tracking cookies.
+* **Side-by-Side Comparison (VS) Cards:** Automatically link product reviews and comparative articles with the `[mlpicks_comparison]` shortcode, complete with thumbnail teasers and feature highlights.
+* **Intelligent Thumbnail Fallbacks:** Automatically detects in-content images if no featured image is set, or falls back to an elegant typography-focused card layout to prevent broken images.
+* **Editorial Control & Hand-Picked Overrides:** Pin specific high-priority articles directly from the post editor sidebar, or hide recommendation boxes on specific landing pages with one click.
+* **Built-in Analytics & Suggestion Health:** Monitor impressions, clicks, click-through rates (CTR), and identify unindexed or orphaned articles from the intuitive admin report.
+* **100% Cache & CDN Compatible:** Compatible with WP Rocket, LiteSpeed Cache, W3 Total Cache, Fastly, Cloudflare, and server-level object caches (Redis, Memcached).
+* **Multisite & Multi-Post-Type Ready:** Works seamlessly with custom post types and WordPress Multisite networks.
+
+= How It Works =
+
+1. **Indexing:** When activated, MLPicks catalogs your published articles in the background, tokenizing content and building the TF-IDF term matrix.
+2. **Matching:** The 5-feature ML algorithm calculates correlation scores between articles and stores top candidates in an indexed database table (`wp_mlpicks_related`).
+3. **Instant Display:** When a reader views an article, MLPicks fetches precomputed matches with an indexed, single-row query (sub-millisecond execution).
+4. **Learning:** As visitors view and click recommended articles, anonymous interaction counts update aggregate transition probabilities. The SGD optimizer periodically tunes model weights for superior recommendation accuracy.
+
+= Use Cases =
+
+* **Content Creators & Bloggers:** Keep readers engaged on your site longer, reducing bounce rates and boosting ad impressions.
+* **Affiliate & Review Sites:** Connect related product reviews and comparison guides automatically, driving higher buyer intent and affiliate conversions.
+* **News & Digital Magazines:** Deliver trending stories and topical follow-ups without straining your web server during breaking traffic spikes.
+* **Corporate & Niche Documentation:** Guide users effortlessly to relevant documentation, whitepapers, and troubleshooting articles.
+
+= Why Choose MLPicks Over Conventional Alternatives? =
+
+* **vs. Traditional Related Post Plugins:** Standard plugins execute real-time SQL queries that slow down page loads. MLPicks precomputes matches in the background for zero frontend impact.
+* **vs. Cloud-Based SaaS Recommendations:** Third-party AI tools charge expensive monthly subscription fees and send your visitor data offsite. MLPicks is 100% free, self-hosted, and privacy-first.
+* **vs. Generic Category Lists:** Category-based widgets show chronological posts regardless of relevance. MLPicks uses multi-factor machine learning to surface articles readers genuinely want to read.
+
+= Getting Started =
+
+1. Activate the plugin.
+2. Background indexing starts automatically—no complex setup required.
+3. Recommendations immediately appear below your posts.
+4. Customize your layout, card count, and headings under **MLPicks > Settings**.
 
 == Installation ==
 
-Getting started takes less than two minutes:
+= Automatic Installation =
+1. Log in to your WordPress administrator dashboard.
+2. Navigate to **Plugins > Add New**.
+3. Search for **MLPicks**.
+4. Click **Install Now**, then click **Activate**.
 
-1. In your WordPress admin, go to **Plugins > Add New**, search for **MLPicks**, and click **Install Now**. (Or upload the plugin folder directly to `/wp-content/plugins/`).
-2. Click **Activate**.
-3. MLPicks will immediately begin organizing your existing articles quietly in the background.
-4. Go to **MLPicks > Settings** to customize how many cards to show, change the title (e.g., "Read next" or "You might also like"), or exclude specific categories.
-5. Visit any post on your site to see your new recommendation cards live!
+= Manual Installation =
+1. Download the `mlpicks.zip` archive.
+2. Extract the folder and upload `mlpicks` to the `/wp-content/plugins/` directory of your WordPress installation.
+3. Activate the plugin through the **Plugins** menu in WordPress.
+
+= After Activation =
+* MLPicks immediately begins building the semantic vector index in the background using WordPress cron.
+* To customize appearance, navigate to **MLPicks > Settings** in your WordPress admin menu.
+* To view performance metrics, visit **MLPicks > Report**.
 
 == Frequently Asked Questions ==
 
-= Does MLPicks slow down my website? =
-No. MLPicks is specifically engineered for speed. It never runs heavy database searches while a reader is loading your page. All matching happens quietly in the background via WordPress background tasks.
+= Does MLPicks slow down my website or increase server load? =
+No. MLPicks is engineered specifically to eliminate the performance penalties common to related posts plugins. All mathematical modeling, vector comparisons, and learning routines run asynchronously during idle background cron intervals. Frontend display relies on an indexed database lookup that executes in under 1 millisecond.
 
-= Does it work with caching plugins (WP Rocket, LiteSpeed, W3 Total Cache, Cloudflare)? =
-Yes, 100%. MLPicks works perfectly with all WordPress caching plugins and CDNs. Because the card HTML is clean and static, it can be cached indefinitely without breaking.
+= How does MLPicks protect visitor privacy and comply with GDPR / CCPA? =
+MLPicks does not store IP addresses, does not use tracking cookies, does not collect personally identifiable information (PII), and never transmits data to third-party cloud servers. Personalized recommendations rely on anonymous client-side vector weights stored in the visitor's own browser storage. It is fully GDPR, CCPA, and ePrivacy compliant out of the box.
 
-= How does MLPicks pick related articles? =
-MLPicks analyzes three things in the background:
-1. **Shared Topics:** Matches specific categories and tags between articles.
-2. **Content Overlap:** Reads key terms from titles and article text to find topic relevance.
-3. **Freshness:** Gives a gentle bonus to newer articles when topics match.
+= Does MLPicks work with page caching and CDNs? =
+Yes. Standard related post boxes render clean, static HTML that is 100% compatible with page caching plugins (such as WP Rocket, LiteSpeed Cache, W3 Total Cache) and CDN edge caching (Cloudflare, Fastly). When using the client-side personalized recommendations shortcode, static placeholder cards are populated via lightweight JavaScript without busting your page cache.
 
-It automatically filters out weak matches so readers only see genuine recommendations.
+= What makes MLPicks different from plugins that just use post categories? =
+Category-based plugins perform simplistic queries that often display completely irrelevant articles that happen to share a broad taxonomy term. MLPicks evaluates content using TF-IDF term rarity, Markov visitor navigation probabilities, taxonomy Jaccard affinity, popularity velocity, and exponential freshness decay, combined through a trained logistic regression model.
 
-= What if an article has no related posts? =
-You can choose what happens under **MLPicks > Settings**:
-* **Show only real matches (Recommended):** Displays only true topic matches. If none exist, it cleanly hides the box so readers never see random, off-topic content.
-* **Fill empty spots with latest posts:** Automatically fills any remaining spots with your site's newest published articles.
+= How does the plugin handle new sites or articles with little traffic (Cold Start)? =
+For brand-new articles or sites with little traffic history, the algorithm leans heavily on textual TF-IDF cosine similarity, term rarity, and taxonomy affinity. As readers begin browsing, Markov transition probabilities and popularity velocity naturally calibrate to incorporate real user behavior.
 
-= Can I hand-pick suggestions for specific posts? =
-Yes! When editing any post, scroll to the **MLPicks - Hand-Picked Suggestions** box in the editor. You can search or select specific posts that you always want recommended on that article.
+= Can I manually choose which posts appear on specific articles? =
+Yes. On any post edit screen, use the **MLPicks - Hand-Picked Suggestions** metabox to search and pin specific articles. Hand-picked selections always take top priority, with any remaining card slots automatically filled by algorithmic recommendations.
 
-= How do I place recommendations manually with shortcodes? =
-You can copy and paste any of these shortcodes into your content, block editor, or widgets:
+= What happens if an article has no related content? =
+In **MLPicks > Settings**, you can choose between two fallback behaviors:
+* **Hide Box (Recommended):** If no articles pass the relevance threshold, the recommendation container is cleanly omitted so your page never displays off-topic filler.
+* **Latest Posts:** Automatically fills remaining card slots with your most recent published articles.
 
-* `[mlpicks]` - Shows related articles based on the current post.
-* `[mlpicks_recommendations]` - Shows personalized recommendations based on the reader's interests.
-* `[mlpicks_most_read]` - Shows your most-read or trending articles (e.g. `period="7"` for the past week).
-* `[mlpicks_recent_articles]` - Shows your newest published articles.
-* `[mlpicks_comparison]` - Shows side-by-side comparison cards (e.g. "iPhone 15 vs Galaxy S24").
+= Can I exclude specific posts or categories? =
+Yes. You can globally exclude specific categories or individual post IDs under **MLPicks > Settings**. You can also check "Hide the Read next box on this post" directly within the post editor.
 
-All shortcodes and their options can be copied with one click in **MLPicks > Settings > Shortcode**.
+= Does MLPicks require an OpenAI API key or external cloud subscription? =
+No. MLPicks runs entirely on your own WordPress server using optimized PHP algorithms. It requires no API keys, no external subscriptions, and incurs zero monthly operational costs.
 
-= What happens if a post does not have a featured image? =
-No problem! MLPicks automatically checks if there is an image inside the article and uses it as the thumbnail. If the article has no images at all, it displays a clean, elegant text teaser card without any broken image icons or blank gaps.
+== Shortcodes ==
 
-= What kind of data does MLPicks track? =
-MLPicks only tracks **anonymous daily numbers**:
-* How many times suggestion cards were viewed (Impressions).
-* How many times suggestion cards were clicked (Clicks).
+MLPicks includes a versatile set of shortcodes to place recommendations anywhere in your content, templates, or block layouts:
 
-It **never** collects IP addresses, cookies, user accounts, or browsing history. Everything is stored directly inside your own WordPress database and never leaves your server.
+= [mlpicks] =
+Renders algorithmic related articles based on the current post.
+* `count` (int): Number of cards to display (default: `4`, range: 1–12).
+* `heading` (string): Custom section title (e.g., `heading="Further Reading"`).
+* `layout` (string): Card presentation style: `grid` (default) or `list`.
+* `show_date` (string): Display publication dates: `yes` or `no` (default: `no`).
+* `fallback` (string): Fallback behavior when few matches exist: `hide` or `latest`.
 
-= How do I hide the recommendation box on a single post? =
-When editing a post, check the box labeled **"Hide the Read next box on this post"** in the MLPicks sidebar box.
+*Example:* `[mlpicks count="3" layout="grid" heading="Recommended Stories"]`
+
+= [mlpicks_recommendations] =
+Displays personalized recommendations tailored to the individual visitor's reading history.
+* `count` (int): Number of cards to display (default: `4`).
+* `heading` (string): Custom section title (default: `Recommended for you`).
+* `layout` (string): `grid` or `list`.
+
+*Example:* `[mlpicks_recommendations count="4" layout="grid"]`
+
+= [mlpicks_most_read] =
+Displays your site's most popular articles based on aggregate interaction metrics.
+* `count` (int): Number of articles to display (default: `4`).
+* `period` (int|string): Time window in days: `7`, `30`, or `all` (default: `30`).
+* `heading` (string): Custom title (default: `Trending Now`).
+* `layout` (string): `grid` or `list`.
+
+*Example:* `[mlpicks_most_read count="4" period="7" heading="This Week's Top Stories"]`
+
+= [mlpicks_recent_articles] =
+Displays the newest published articles from your archive.
+* `count` (int): Number of articles to display (default: `4`).
+* `heading` (string): Custom section title (default: `Recent articles`).
+* `layout` (string): `grid` or `list`.
+
+*Example:* `[mlpicks_recent_articles count="3" layout="list"]`
+
+= [mlpicks_comparison] =
+Displays specialized side-by-side comparison cards for product reviews and comparative articles.
+* `count` (int): Number of comparison cards to display (default: `2`).
+* `heading` (string): Custom section title (default: `Compare Alternatives`).
+* `layout` (string): `grid` or `list`.
+
+*Example:* `[mlpicks_comparison count="2" layout="grid"]`
 
 == Screenshots ==
 
-1. Front-end "Read next" recommendation card grid below an article.
-2. Clean, organized Settings panel with the Shortcode guide.
-3. Hand-picked suggestion selector in the post editor.
-4. Visual Click & Suggestion Report showing your top-clicked stories and average CTR.
+1. Responsive "Read next" recommendation card grid seamlessly integrated below an article.
+2. Comprehensive MLPicks Settings panel with layout options and shortcode reference.
+3. Hand-picked recommendation selector and per-post visibility toggle in the post editor.
+4. Detailed Suggestion & Click Report displaying impressions, clicks, and CTR metrics.
 
 == Changelog ==
 
