@@ -25,9 +25,10 @@ function mlpicks_get_settings(): array {
 		'fallback_first_image' => 1,
 		'track_impressions'    => 1,
 		'ignore_editor_views'  => 1,
-		'heading_text'         => __( 'Read next', 'mlpicks' ),
-		'excluded_categories'  => array(),
-		'excluded_post_ids'    => array(),
+		'heading_text'          => __( 'Read next', 'mlpicks' ),
+		'excluded_categories'   => array(),
+		'exclude_uncategorized' => 0,
+		'excluded_post_ids'     => array(),
 	);
 
 	$settings = get_option( 'mlpicks_settings', null );
@@ -55,6 +56,7 @@ function mlpicks_get_settings(): array {
 	$merged['ignore_editor_views']  = ! empty( $merged['ignore_editor_views'] ) ? 1 : 0;
 	$merged['heading_text']         = ! empty( $merged['heading_text'] ) ? (string) $merged['heading_text'] : __( 'Read next', 'mlpicks' );
 	$merged['excluded_categories']  = is_array( $merged['excluded_categories'] ) ? array_map( 'absint', $merged['excluded_categories'] ) : array();
+	$merged['exclude_uncategorized'] = ! empty( $merged['exclude_uncategorized'] ) ? 1 : 0;
 	$merged['excluded_post_ids']    = is_array( $merged['excluded_post_ids'] ) ? array_map( 'absint', $merged['excluded_post_ids'] ) : array();
 
 	return $merged;
@@ -70,6 +72,49 @@ function mlpicks_get_enabled_post_types(): array {
 	$configured = ! empty( $settings['enabled_post_types'] ) ? $settings['enabled_post_types'] : array( 'post' );
 	$post_types = apply_filters( 'mlpicks_post_types', $configured );
 	return is_array( $post_types ) ? array_values( array_unique( array_map( 'sanitize_key', $post_types ) ) ) : array( 'post' );
+}
+
+/**
+ * Check if a post belongs exclusively to the default "Uncategorized" category (or has no assigned categories).
+ *
+ * @param int|WP_Post $post Post ID or WP_Post instance.
+ * @return bool True if the post is effectively uncategorized.
+ */
+function mlpicks_is_post_uncategorized( $post ): bool {
+	if ( $post instanceof WP_Post ) {
+		$post_id   = (int) $post->ID;
+		$post_type = (string) $post->post_type;
+	} else {
+		$post_id   = (int) $post;
+		$post_type = (string) get_post_type( $post_id );
+	}
+
+	if ( $post_id <= 0 ) {
+		return false;
+	}
+
+	// If the post type does not support the 'category' taxonomy, it is not subject to default category checks.
+	if ( '' === $post_type || ! is_object_in_taxonomy( $post_type, 'category' ) ) {
+		return false;
+	}
+
+	$post_cats = wp_get_post_categories( $post_id );
+	if ( empty( $post_cats ) ) {
+		return true;
+	}
+
+	$default_cat = (int) get_option( 'default_category', 0 );
+	if ( $default_cat <= 0 ) {
+		return false;
+	}
+
+	foreach ( $post_cats as $cat_id ) {
+		if ( (int) $cat_id !== $default_cat ) {
+			return false; // Found a legitimate assigned category.
+		}
+	}
+
+	return true;
 }
 
 /**
@@ -117,6 +162,11 @@ function mlpicks_is_suggestable_post( $post ): bool {
 		}
 	}
 
+	// Exclude posts belonging exclusively to default Uncategorized category if enabled.
+	if ( ! empty( $settings['exclude_uncategorized'] ) && mlpicks_is_post_uncategorized( $post ) ) {
+		return false;
+	}
+
 	$title = (string) $post->post_title;
 	// Decode HTML entities (e.g. &nbsp;).
 	$decoded = html_entity_decode( $title, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
@@ -153,9 +203,10 @@ function mlpicks_register_settings(): void {
 				'show_date'            => 0,
 				'fallback_first_image' => 1,
 				'track_impressions'    => 1,
-				'heading_text'         => __( 'Read next', 'mlpicks' ),
-				'excluded_categories'  => array(),
-				'excluded_post_ids'    => array(),
+				'heading_text'          => __( 'Read next', 'mlpicks' ),
+				'excluded_categories'   => array(),
+				'exclude_uncategorized' => 0,
+				'excluded_post_ids'     => array(),
 			),
 		)
 	);
@@ -244,6 +295,14 @@ function mlpicks_register_settings(): void {
 		'mlpicks_excluded_categories',
 		__( 'Categories to exclude', 'mlpicks' ),
 		'mlpicks_render_excluded_categories_field',
+		'mlpicks_exclusions',
+		'mlpicks_exclusions_section'
+	);
+
+	add_settings_field(
+		'mlpicks_exclude_uncategorized',
+		__( 'Uncategorized posts', 'mlpicks' ),
+		'mlpicks_render_exclude_uncategorized_field',
 		'mlpicks_exclusions',
 		'mlpicks_exclusions_section'
 	);
@@ -343,6 +402,9 @@ function mlpicks_sanitize_settings( $input ): array {
 		}
 	}
 	$sanitized['excluded_categories'] = array_values( array_unique( $cat_ids ) );
+
+	// Exclude default Uncategorized category toggle.
+	$sanitized['exclude_uncategorized'] = ! empty( $input['exclude_uncategorized'] ) ? 1 : 0;
 
 	// 6. Excluded post IDs (from comma/space separated input or array).
 	$post_ids = array();
@@ -730,13 +792,13 @@ function mlpicks_render_shortcode_field(): void {
 			</div>
 			<div class="mlpicks-sc-snippets">
 				<div class="mlpicks-sc-row">
-					<input type="text" readonly value="[mlpicks]" id="mlpicks-shortcode-code" class="regular-text mlpicks-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'mlpicks' ); ?>" />
+					<input type="text" value="[mlpicks]" id="mlpicks-shortcode-code" class="regular-text mlpicks-sc-input" data-default="[mlpicks]" spellcheck="false" title="<?php esc_attr_e( 'Click or edit shortcode', 'mlpicks' ); ?>" />
 					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks]');">
 						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
 					</button>
 				</div>
 				<div class="mlpicks-sc-row">
-					<input type="text" readonly value='[mlpicks_related_articles count="4" heading="Related stories"]' class="regular-text mlpicks-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'mlpicks' ); ?>" />
+					<input type="text" value='[mlpicks_related_articles count="4" heading="Related stories"]' class="regular-text mlpicks-sc-input" data-default='[mlpicks_related_articles count="4" heading="Related stories"]' spellcheck="false" title="<?php esc_attr_e( 'Click or edit shortcode', 'mlpicks' ); ?>" />
 					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_related_articles count=&quot;4&quot; heading=&quot;Related stories&quot;]');">
 						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
 					</button>
@@ -746,9 +808,10 @@ function mlpicks_render_shortcode_field(): void {
 				<span class="mlpicks-sc-attrs-label">
 					<span class="dashicons dashicons-tag" aria-hidden="true"></span>
 					<strong><?php echo esc_html__( 'Supported attributes:', 'mlpicks' ); ?></strong>
+					<span class="mlpicks-sc-attrs-hint"><?php echo esc_html__( '(Click any attribute to insert or customize)', 'mlpicks' ); ?></span>
 				</span>
 				<div class="mlpicks-sc-attrs-chips">
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'count attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="count" data-default-val="4" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'count attribute info', 'mlpicks' ); ?>">
 						<code>count</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
@@ -756,7 +819,7 @@ function mlpicks_render_shortcode_field(): void {
 							<?php echo esc_html__( 'Number of suggestions to display (1 to 12). Overrides the global setting.', 'mlpicks' ); ?>
 						</span>
 					</span>
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'heading attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="heading" data-default-val="Related stories" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'heading attribute info', 'mlpicks' ); ?>">
 						<code>heading</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
@@ -764,7 +827,7 @@ function mlpicks_render_shortcode_field(): void {
 							<?php echo esc_html__( 'Custom heading text above the recommendation cards.', 'mlpicks' ); ?>
 						</span>
 					</span>
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'fallback attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="fallback" data-default-val="latest" data-options="latest,hide" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'fallback attribute info', 'mlpicks' ); ?>">
 						<code>fallback</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
@@ -772,7 +835,7 @@ function mlpicks_render_shortcode_field(): void {
 							<?php echo esc_html__( 'Fallback behavior if not enough matches found: "hide" (default) or "latest".', 'mlpicks' ); ?>
 						</span>
 					</span>
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'layout attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="layout" data-default-val="grid" data-options="grid,list" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'layout attribute info', 'mlpicks' ); ?>">
 						<code>layout</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
@@ -780,7 +843,7 @@ function mlpicks_render_shortcode_field(): void {
 							<?php echo esc_html__( 'Display style: "grid" (default) or "list" (compact news row with right thumbnail).', 'mlpicks' ); ?>
 						</span>
 					</span>
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'show_date attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="show_date" data-default-val="yes" data-options="yes,no" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'show_date attribute info', 'mlpicks' ); ?>">
 						<code>show_date</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
@@ -807,7 +870,7 @@ function mlpicks_render_shortcode_field(): void {
 			</div>
 			<div class="mlpicks-sc-snippets">
 				<div class="mlpicks-sc-row">
-					<input type="text" readonly value='[mlpicks_recent_articles count="4"]' class="regular-text mlpicks-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'mlpicks' ); ?>" />
+					<input type="text" value='[mlpicks_recent_articles count="4"]' class="regular-text mlpicks-sc-input" data-default='[mlpicks_recent_articles count="4"]' spellcheck="false" title="<?php esc_attr_e( 'Click or edit shortcode', 'mlpicks' ); ?>" />
 					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_recent_articles count=&quot;4&quot;]');">
 						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
 					</button>
@@ -817,9 +880,10 @@ function mlpicks_render_shortcode_field(): void {
 				<span class="mlpicks-sc-attrs-label">
 					<span class="dashicons dashicons-tag" aria-hidden="true"></span>
 					<strong><?php echo esc_html__( 'Supported attributes:', 'mlpicks' ); ?></strong>
+					<span class="mlpicks-sc-attrs-hint"><?php echo esc_html__( '(Click any attribute to insert or customize)', 'mlpicks' ); ?></span>
 				</span>
 				<div class="mlpicks-sc-attrs-chips">
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'count attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="count" data-default-val="4" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'count attribute info', 'mlpicks' ); ?>">
 						<code>count</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
@@ -827,7 +891,7 @@ function mlpicks_render_shortcode_field(): void {
 							<?php echo esc_html__( 'Number of articles to display (1 to 12, default 4).', 'mlpicks' ); ?>
 						</span>
 					</span>
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'category attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="category" data-default-val="news" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'category attribute info', 'mlpicks' ); ?>">
 						<code>category</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
@@ -835,7 +899,15 @@ function mlpicks_render_shortcode_field(): void {
 							<?php echo esc_html__( 'Optional comma-separated category slugs or term IDs to filter by.', 'mlpicks' ); ?>
 						</span>
 					</span>
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'heading attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="post_type" data-default-val="post" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'post_type attribute info', 'mlpicks' ); ?>">
+						<code>post_type</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="mlpicks-tooltip-text" role="tooltip">
+							<strong>post_type</strong><br>
+							<?php echo esc_html__( 'Optional post type slug (e.g. "post").', 'mlpicks' ); ?>
+						</span>
+					</span>
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="heading" data-default-val="Recent articles" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'heading attribute info', 'mlpicks' ); ?>">
 						<code>heading</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
@@ -843,7 +915,23 @@ function mlpicks_render_shortcode_field(): void {
 							<?php echo esc_html__( 'Custom heading text (default: "Recent articles").', 'mlpicks' ); ?>
 						</span>
 					</span>
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'exclude_current attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="layout" data-default-val="grid" data-options="grid,list" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'layout attribute info', 'mlpicks' ); ?>">
+						<code>layout</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="mlpicks-tooltip-text" role="tooltip">
+							<strong>layout</strong><br>
+							<?php echo esc_html__( 'Display style: "grid" (default) or "list" (compact news row).', 'mlpicks' ); ?>
+						</span>
+					</span>
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="show_date" data-default-val="yes" data-options="yes,no" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'show_date attribute info', 'mlpicks' ); ?>">
+						<code>show_date</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="mlpicks-tooltip-text" role="tooltip">
+							<strong>show_date</strong><br>
+							<?php echo esc_html__( 'Display publication date: "yes" or "no" (default "no").', 'mlpicks' ); ?>
+						</span>
+					</span>
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="exclude_current" data-default-val="yes" data-options="yes,no" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'exclude_current attribute info', 'mlpicks' ); ?>">
 						<code>exclude_current</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
@@ -870,13 +958,13 @@ function mlpicks_render_shortcode_field(): void {
 			</div>
 			<div class="mlpicks-sc-snippets">
 				<div class="mlpicks-sc-row">
-					<input type="text" readonly value='[mlpicks_most_read period="2" count="4" heading="Trending stories"]' class="regular-text mlpicks-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'mlpicks' ); ?>" />
+					<input type="text" value='[mlpicks_most_read period="2" count="4" heading="Trending stories"]' class="regular-text mlpicks-sc-input" data-default='[mlpicks_most_read period="2" count="4" heading="Trending stories"]' spellcheck="false" title="<?php esc_attr_e( 'Click or edit shortcode', 'mlpicks' ); ?>" />
 					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_most_read period=&quot;2&quot; count=&quot;4&quot; heading=&quot;Trending stories&quot;]');">
 						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
 					</button>
 				</div>
 				<div class="mlpicks-sc-row">
-					<input type="text" readonly value='[mlpicks_most_read period="30" count="4"]' class="regular-text mlpicks-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'mlpicks' ); ?>" />
+					<input type="text" value='[mlpicks_most_read period="30" count="4"]' class="regular-text mlpicks-sc-input" data-default='[mlpicks_most_read period="30" count="4"]' spellcheck="false" title="<?php esc_attr_e( 'Click or edit shortcode', 'mlpicks' ); ?>" />
 					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_most_read period=&quot;30&quot; count=&quot;4&quot;]');">
 						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
 					</button>
@@ -886,9 +974,10 @@ function mlpicks_render_shortcode_field(): void {
 				<span class="mlpicks-sc-attrs-label">
 					<span class="dashicons dashicons-tag" aria-hidden="true"></span>
 					<strong><?php echo esc_html__( 'Supported attributes:', 'mlpicks' ); ?></strong>
+					<span class="mlpicks-sc-attrs-hint"><?php echo esc_html__( '(Click any attribute to insert or customize)', 'mlpicks' ); ?></span>
 				</span>
 				<div class="mlpicks-sc-attrs-chips">
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'period attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="period" data-default-val="7" data-options="2,7,30,all" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'period attribute info', 'mlpicks' ); ?>">
 						<code>period</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
@@ -896,7 +985,7 @@ function mlpicks_render_shortcode_field(): void {
 							<?php echo esc_html__( 'Time window: "2" (trending 48h), "7" (week), "30" (month, default), "all" (all-time), or whole days (1 to 365).', 'mlpicks' ); ?>
 						</span>
 					</span>
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'count attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="count" data-default-val="4" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'count attribute info', 'mlpicks' ); ?>">
 						<code>count</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
@@ -904,7 +993,7 @@ function mlpicks_render_shortcode_field(): void {
 							<?php echo esc_html__( 'Number of articles to display (1 to 12, default 4).', 'mlpicks' ); ?>
 						</span>
 					</span>
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'category attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="category" data-default-val="news" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'category attribute info', 'mlpicks' ); ?>">
 						<code>category</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
@@ -912,7 +1001,7 @@ function mlpicks_render_shortcode_field(): void {
 							<?php echo esc_html__( 'Optional comma-separated category slugs or term IDs to filter by.', 'mlpicks' ); ?>
 						</span>
 					</span>
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'heading attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="heading" data-default-val="Trending stories" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'heading attribute info', 'mlpicks' ); ?>">
 						<code>heading</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
@@ -920,7 +1009,23 @@ function mlpicks_render_shortcode_field(): void {
 							<?php echo esc_html__( 'Custom heading text (default: "Most read").', 'mlpicks' ); ?>
 						</span>
 					</span>
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'exclude_current attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="layout" data-default-val="grid" data-options="grid,list" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'layout attribute info', 'mlpicks' ); ?>">
+						<code>layout</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="mlpicks-tooltip-text" role="tooltip">
+							<strong>layout</strong><br>
+							<?php echo esc_html__( 'Display style: "grid" (default) or "list" (compact news row).', 'mlpicks' ); ?>
+						</span>
+					</span>
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="show_date" data-default-val="yes" data-options="yes,no" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'show_date attribute info', 'mlpicks' ); ?>">
+						<code>show_date</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="mlpicks-tooltip-text" role="tooltip">
+							<strong>show_date</strong><br>
+							<?php echo esc_html__( 'Display publication date: "yes" or "no" (default "no").', 'mlpicks' ); ?>
+						</span>
+					</span>
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="exclude_current" data-default-val="yes" data-options="yes,no" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'exclude_current attribute info', 'mlpicks' ); ?>">
 						<code>exclude_current</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
@@ -947,13 +1052,13 @@ function mlpicks_render_shortcode_field(): void {
 			</div>
 			<div class="mlpicks-sc-snippets">
 				<div class="mlpicks-sc-row">
-					<input type="text" readonly value="[mlpicks_recommendations]" class="regular-text mlpicks-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'mlpicks' ); ?>" />
+					<input type="text" value="[mlpicks_recommendations]" class="regular-text mlpicks-sc-input" data-default="[mlpicks_recommendations]" spellcheck="false" title="<?php esc_attr_e( 'Click or edit shortcode', 'mlpicks' ); ?>" />
 					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_recommendations]');">
 						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
 					</button>
 				</div>
 				<div class="mlpicks-sc-row">
-					<input type="text" readonly value='[mlpicks_recommendations count="4" heading="Recommended for you"]' class="regular-text mlpicks-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'mlpicks' ); ?>" />
+					<input type="text" value='[mlpicks_recommendations count="4" heading="Recommended for you"]' class="regular-text mlpicks-sc-input" data-default='[mlpicks_recommendations count="4" heading="Recommended for you"]' spellcheck="false" title="<?php esc_attr_e( 'Click or edit shortcode', 'mlpicks' ); ?>" />
 					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_recommendations count=&quot;4&quot; heading=&quot;Recommended for you&quot;]');">
 						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
 					</button>
@@ -963,9 +1068,10 @@ function mlpicks_render_shortcode_field(): void {
 				<span class="mlpicks-sc-attrs-label">
 					<span class="dashicons dashicons-tag" aria-hidden="true"></span>
 					<strong><?php echo esc_html__( 'Supported attributes:', 'mlpicks' ); ?></strong>
+					<span class="mlpicks-sc-attrs-hint"><?php echo esc_html__( '(Click any attribute to insert or customize)', 'mlpicks' ); ?></span>
 				</span>
 				<div class="mlpicks-sc-attrs-chips">
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'count attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="count" data-default-val="4" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'count attribute info', 'mlpicks' ); ?>">
 						<code>count</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
@@ -973,7 +1079,7 @@ function mlpicks_render_shortcode_field(): void {
 							<?php echo esc_html__( 'Number of recommendations to display (1 to 12, default 4).', 'mlpicks' ); ?>
 						</span>
 					</span>
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'heading attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="heading" data-default-val="Recommended for you" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'heading attribute info', 'mlpicks' ); ?>">
 						<code>heading</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
@@ -981,7 +1087,7 @@ function mlpicks_render_shortcode_field(): void {
 							<?php echo esc_html__( 'Custom heading text (default: "Recommended for you").', 'mlpicks' ); ?>
 						</span>
 					</span>
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'exclude_current attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="exclude_current" data-default-val="yes" data-options="yes,no" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'exclude_current attribute info', 'mlpicks' ); ?>">
 						<code>exclude_current</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
@@ -1008,13 +1114,13 @@ function mlpicks_render_shortcode_field(): void {
 			</div>
 			<div class="mlpicks-sc-snippets">
 				<div class="mlpicks-sc-row">
-					<input type="text" readonly value="[mlpicks_comparison]" class="regular-text mlpicks-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'mlpicks' ); ?>" />
+					<input type="text" value="[mlpicks_comparison]" class="regular-text mlpicks-sc-input" data-default="[mlpicks_comparison]" spellcheck="false" title="<?php esc_attr_e( 'Click or edit shortcode', 'mlpicks' ); ?>" />
 					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_comparison]');">
 						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
 					</button>
 				</div>
 				<div class="mlpicks-sc-row">
-					<input type="text" readonly value='[mlpicks_comparison count="2" heading="Related Comparison"]' class="regular-text mlpicks-sc-input" onclick="this.select();" title="<?php esc_attr_e( 'Click to select', 'mlpicks' ); ?>" />
+					<input type="text" value='[mlpicks_comparison count="2" heading="Related Comparison"]' class="regular-text mlpicks-sc-input" data-default='[mlpicks_comparison count="2" heading="Related Comparison"]' spellcheck="false" title="<?php esc_attr_e( 'Click or edit shortcode', 'mlpicks' ); ?>" />
 					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_comparison count=&quot;2&quot; heading=&quot;Related Comparison&quot;]');">
 						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
 					</button>
@@ -1024,9 +1130,10 @@ function mlpicks_render_shortcode_field(): void {
 				<span class="mlpicks-sc-attrs-label">
 					<span class="dashicons dashicons-tag" aria-hidden="true"></span>
 					<strong><?php echo esc_html__( 'Supported attributes:', 'mlpicks' ); ?></strong>
+					<span class="mlpicks-sc-attrs-hint"><?php echo esc_html__( '(Click any attribute to insert or customize)', 'mlpicks' ); ?></span>
 				</span>
 				<div class="mlpicks-sc-attrs-chips">
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'count attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="count" data-default-val="2" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'count attribute info', 'mlpicks' ); ?>">
 						<code>count</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
@@ -1034,7 +1141,7 @@ function mlpicks_render_shortcode_field(): void {
 							<?php echo esc_html__( 'Number of comparison pairs to display (1 to 6, default 2).', 'mlpicks' ); ?>
 						</span>
 					</span>
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'heading attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="heading" data-default-val="Related Comparison" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'heading attribute info', 'mlpicks' ); ?>">
 						<code>heading</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
@@ -1042,7 +1149,7 @@ function mlpicks_render_shortcode_field(): void {
 							<?php echo esc_html__( 'Custom section title (default: "Related Comparison").', 'mlpicks' ); ?>
 						</span>
 					</span>
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'compare_to attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="compare_to" data-default-val="12,45" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'compare_to attribute info', 'mlpicks' ); ?>">
 						<code>compare_to</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
@@ -1050,7 +1157,7 @@ function mlpicks_render_shortcode_field(): void {
 							<?php echo esc_html__( 'Optional comma-separated post IDs to compare against specific items. If omitted, uses top related matches.', 'mlpicks' ); ?>
 						</span>
 					</span>
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'meta_key attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="meta_key" data-default-val="price" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'meta_key attribute info', 'mlpicks' ); ?>">
 						<code>meta_key</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
@@ -1058,7 +1165,7 @@ function mlpicks_render_shortcode_field(): void {
 							<?php echo esc_html__( 'Optional custom field key to display as price or spec (e.g. "_price", "price").', 'mlpicks' ); ?>
 						</span>
 					</span>
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'show_date attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="show_date" data-default-val="yes" data-options="yes,no" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'show_date attribute info', 'mlpicks' ); ?>">
 						<code>show_date</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
@@ -1192,6 +1299,22 @@ function mlpicks_render_excluded_categories_field(): void {
 	echo '</div>';
 	?>
 	<p class="description"><?php echo esc_html__( 'Posts in these categories will not appear as suggestions or fallbacks.', 'mlpicks' ); ?></p>
+	<?php
+}
+
+/**
+ * Renders the exclude uncategorized setting field.
+ *
+ * @return void
+ */
+function mlpicks_render_exclude_uncategorized_field(): void {
+	$settings = mlpicks_get_settings();
+	?>
+	<label for="mlpicks_exclude_uncategorized">
+		<input type="checkbox" name="mlpicks_settings[exclude_uncategorized]" id="mlpicks_exclude_uncategorized" value="1" <?php checked( 1, $settings['exclude_uncategorized'] ); ?> />
+		<?php esc_html_e( 'Exclude articles that only belong to the default "Uncategorized" category', 'mlpicks' ); ?>
+	</label>
+	<p class="description"><?php echo esc_html__( 'When enabled, articles with no specific category assigned will never be recommended to visitors or used as fallback cards.', 'mlpicks' ); ?></p>
 	<?php
 }
 

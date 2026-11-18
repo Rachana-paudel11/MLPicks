@@ -8,35 +8,45 @@ Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Smart related posts and personalized recommendations powered by self-hosted machine learning. Zero cloud APIs, instant loading, and privacy-first.
+Smart related posts and tailored content recommendations powered by a lightweight ML engine. Zero cloud APIs, instant loading, and privacy-first.
 
 == Description ==
 
-Keep your readers engaged and dramatically increase time on site with intelligent, personalized content recommendations powered by self-hosted machine learning.
+**Are you struggling to keep readers on your WordPress site after they finish an article?**
 
-**MLPicks** is an autonomous recommendation engine built natively for WordPress. Unlike traditional related posts plugins that blindly fetch posts from the same category or hammer your MySQL database with slow queries, MLPicks combines mathematical vector space modeling, reader behavior paths, and logistic regression to deliver genuinely relevant suggestions at sub-millisecond speeds.
+Most visitors read a single blog post and leave right away. If your website is still relying on basic category lists or slow plugins that show random stories, **you are leaking visitors, page views, and revenue every single day.**
 
-Everything runs 100% on your own server in pure PHP. There are no external cloud APIs, no recurring SaaS subscriptions, and no visitor data shared with third parties.
+If you aren't showing your audience what to read next with fast and relevant suggestions, **your hard-earned traffic is walking straight out the door.**
 
-= The Problem: Why Traditional Related Posts Plugins Fall Short =
+= Keep Readers on Your Site with MLPicks =
 
-Most WordPress websites struggle with reader bounce rates. When a visitor finishes reading an article, they either leave or click another link. Traditional solutions fail because:
+Keep your readers engaged and dramatically increase on-site user interaction with intelligent, personalized content recommendations powered by a lightweight machine learning engine.
 
-1. **Severe Database Slowdowns:** Conventional plugins run complex SQL queries with `ORDER BY RAND()` or heavy `FULLTEXT` joins during every single page load. As your post archive grows, your server slows down, your Time to First Byte (TTFB) spikes, and your Google Core Web Vitals suffer.
-2. **Superficial "Matching":** Most plugins simply pull the latest 3 posts from the same category. If you have hundreds of tech articles, a reader finishing a tutorial on "Docker Container Security" might be shown an unrelated story on "Best Gaming Laptops" simply because both share the "Technology" tag.
-3. **Static, One-Size-Fits-All Logic:** Standard plugins cannot adapt. They treat a first-time visitor the exact same way as a loyal reader who has spent 30 minutes reading your specialized guides.
-4. **Cloud Bloat & Privacy Liabilities:** Modern "AI" recommendation widgets offload processing to external cloud services, requiring heavy third-party JavaScript tracking scripts, slowing down page rendering, and introducing major GDPR/CCPA privacy compliance risks.
+By **combining ML power** with quiet background processing, **MLPicks** shows your visitors articles they actually want to read next. Instead of slowing down your website with heavy database searches, it prepares recommendations in advance so your pages load instantly.
 
-= The Solution: Self-Hosted Machine Learning =
+Everything runs 100% on your own server in pure PHP. There are no monthly fees, no external accounts to set up, and zero tracking cookies.
 
-MLPicks solves these challenges by moving all analytical heavy lifting into background processes and applying statistical machine learning directly inside your WordPress installation:
+= The Problem: Why Ordinary Related Posts Plugins Fail =
 
-* **0ms Frontend Query Overhead:** Matches are precomputed asynchronously in the background. When a visitor requests a page, recommendations are read instantaneously from an optimized relational table with zero real-time computation.
-* **Multi-Factor Algorithmic Scoring:** Posts are evaluated across five mathematical features—textual TF-IDF cosine similarity, reader navigation paths, taxonomy rarity, popularity velocity, and exponential freshness decay.
-* **On-Device Personalization:** MLPicks builds a dynamic visitor reading profile in client-side storage without collecting personal identifiers. Recommendations adapt in real time as the reader explores your site.
-* **Total Data Privacy:** No cookies, no IP logging, and no external tracking pixels. Your visitor data never leaves your infrastructure.
+Most site owners try to keep visitors around using standard related content plugins, but run into the same frustrating issues:
+
+1. **They Slow Down Your Site:** Traditional plugins search your database every time a visitor opens a page. As your site gets more articles and traffic, your pages load slower and your site speed scores drop.
+2. **They Show Unrelated Posts:** Most plugins simply grab the newest 3 posts from the same category. A reader finishing a specific guide often gets shown totally unrelated content simply because both share a general tag.
+3. **They Never Learn:** Standard plugins show the same static lists to everyone. They cannot adapt to what your readers are actually interested in.
+4. **Third-Party AI Tools Are Costly and Heavy:** External AI widgets require monthly subscriptions, inject heavy tracking scripts into your site, and send your visitor data to third-party servers.
+
+= The Solution: Smart Recommendations That Never Slow You Down =
+
+MLPicks is built differently. It does all the heavy thinking quietly in the background so your frontend stays lightning fast:
+
+* **Instant Page Loads:** Recommendations are pre-calculated in the background. When someone visits a post, suggestions load in under a millisecond.
+* **Smart Content Matching:** Evaluates actual article content, reader journeys, and freshness—not just broad categories.
+* **On-Device Reader Tailoring:** Adapts to what each reader has been exploring during their visit, keeping all data private inside their own browser.
+* **Total Data Privacy:** No tracking cookies, no IP logging, and no visitor data ever leaves your server.
 
 = Machine Learning Architecture: How the ML Engine Works =
+
+Instead of locking up your MySQL database with slow queries, MLPicks combines mathematical vector space modeling, reader behavior paths, and logistic regression to deliver genuinely relevant suggestions at sub-millisecond speeds.
 
 MLPicks is not a superficial wrapper around an external API. It features a genuine, self-hosted machine learning engine implemented in native PHP:
 
@@ -61,7 +71,7 @@ MLPicks includes dedicated model weights calibrated specifically for comparison 
 
 * **Precomputed Background Matching:** All similarity scoring, vector generation, and matrix calculations execute quietly via WordPress background cron jobs. Your frontend remains blazing fast.
 * **Dynamic Grid & List Layouts:** Present suggestions in clean, modern card grids or sleek horizontal list rows that seamlessly match any theme's typography and color scheme.
-* **Client-Side Personalized Discovery:** With the `[mlpicks_recommendations]` shortcode, readers receive tailored suggestions calculated from their recent browsing session, without using server-side tracking cookies.
+* **Client-Side Dynamic Discovery:** With the `[mlpicks_recommendations]` shortcode, readers receive individualized suggestions calculated from their recent browsing session, without using server-side tracking cookies.
 * **Side-by-Side Comparison (VS) Cards:** Automatically link product reviews and comparative articles with the `[mlpicks_comparison]` shortcode, complete with thumbnail teasers and feature highlights.
 * **Intelligent Thumbnail Fallbacks:** Automatically detects in-content images if no featured image is set, or falls back to an elegant typography-focused card layout to prevent broken images.
 * **Editorial Control & Hand-Picked Overrides:** Pin specific high-priority articles directly from the post editor sidebar, or hide recommendation boxes on specific landing pages with one click.
@@ -120,10 +130,10 @@ MLPicks includes dedicated model weights calibrated specifically for comparison 
 No. MLPicks is engineered specifically to eliminate the performance penalties common to related posts plugins. All mathematical modeling, vector comparisons, and learning routines run asynchronously during idle background cron intervals. Frontend display relies on an indexed database lookup that executes in under 1 millisecond.
 
 = How does MLPicks protect visitor privacy and comply with GDPR / CCPA? =
-MLPicks does not store IP addresses, does not use tracking cookies, does not collect personally identifiable information (PII), and never transmits data to third-party cloud servers. Personalized recommendations rely on anonymous client-side vector weights stored in the visitor's own browser storage. It is fully GDPR, CCPA, and ePrivacy compliant out of the box.
+MLPicks does not store IP addresses, does not use tracking cookies, does not collect personally identifiable information (PII), and never transmits data to third-party cloud servers. Tailored reader suggestions rely on anonymous client-side vector weights stored in the visitor's own browser storage. It is fully GDPR, CCPA, and ePrivacy compliant out of the box.
 
 = Does MLPicks work with page caching and CDNs? =
-Yes. Standard related post boxes render clean, static HTML that is 100% compatible with page caching plugins (such as WP Rocket, LiteSpeed Cache, W3 Total Cache) and CDN edge caching (Cloudflare, Fastly). When using the client-side personalized recommendations shortcode, static placeholder cards are populated via lightweight JavaScript without busting your page cache.
+Yes. Standard related post boxes render clean, static HTML that is 100% compatible with page caching plugins (such as WP Rocket, LiteSpeed Cache, W3 Total Cache) and CDN edge caching (Cloudflare, Fastly). When using the client-side tailored recommendations shortcode ([mlpicks_recommendations]), static placeholder cards are populated via lightweight JavaScript without busting your page cache.
 
 = What makes MLPicks different from plugins that just use post categories? =
 Category-based plugins perform simplistic queries that often display completely irrelevant articles that happen to share a broad taxonomy term. MLPicks evaluates content using TF-IDF term rarity, Markov visitor navigation probabilities, taxonomy Jaccard affinity, popularity velocity, and exponential freshness decay, combined through a trained logistic regression model.
@@ -160,7 +170,7 @@ Renders algorithmic related articles based on the current post.
 *Example:* `[mlpicks count="3" layout="grid" heading="Recommended Stories"]`
 
 = [mlpicks_recommendations] =
-Displays personalized recommendations tailored to the individual visitor's reading history.
+Displays dynamic content recommendations curated to the individual visitor's reading interests.
 * `count` (int): Number of cards to display (default: `4`).
 * `heading` (string): Custom section title (default: `Recommended for you`).
 * `layout` (string): `grid` or `list`.
@@ -205,7 +215,7 @@ Displays specialized side-by-side comparison cards for product reviews and compa
 * Initial public release.
 * Lightweight background matching engine for instant front-end page loads.
 * Smart topic matching combining categories, tags, text similarity, and freshness decay.
-* Local personalized recommendation engine based on reader interests.
+* Local tailor-made recommendation engine based on reader interests.
 * Side-by-side comparison (VS) cards with automatic competitor matching.
 * Full shortcode suite: `[mlpicks]`, `[mlpicks_recommendations]`, `[mlpicks_most_read]`, `[mlpicks_recent_articles]`, and `[mlpicks_comparison]`.
 * 100% privacy-safe daily click, view, and viewport impression tracking.
