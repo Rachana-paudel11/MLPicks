@@ -502,13 +502,13 @@ class MLPicks_ML {
 		global $wpdb;
 		$table_transitions = $wpdb->prefix . 'mlpicks_transitions';
 
-		// 1. Fetch observed positive transition pairs.
+		// 1. Fetch observed positive transition pairs ordered chronologically for time-based holdout.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$transitions = $wpdb->get_results(
 			$wpdb->prepare(
-				'SELECT from_post_id, to_post_id, weight 
-				FROM %i 
-				ORDER BY weight DESC 
+				'SELECT from_post_id, to_post_id, weight, updated_at
+				FROM %i
+				ORDER BY updated_at ASC, weight DESC
 				LIMIT 500',
 				$table_transitions
 			),
@@ -526,47 +526,141 @@ class MLPicks_ML {
 			);
 		}
 
-		// 2. Build dataset of positive (y=1) and negative (y=0) examples without target leakage.
-		$dataset = array();
+		// Filter to suggestable pairs and sort chronologically ascending for a strict time-based holdout.
+		$valid_transitions = array();
 		foreach ( $transitions as $tr ) {
-			$from_id   = (int) $tr['from_post_id'];
-			$to_id     = (int) $tr['to_post_id'];
-			$tr_weight = (float) $tr['weight'];
-
+			$from_id = (int) ( $tr['from_post_id'] ?? 0 );
+			$to_id   = (int) ( $tr['to_post_id'] ?? 0 );
+			if ( $from_id <= 0 || $to_id <= 0 ) {
+				continue;
+			}
 			if ( ! mlpicks_is_suggestable_post( $from_id ) || ! mlpicks_is_suggestable_post( $to_id ) ) {
 				continue;
 			}
+			$tr['_ts']           = ! empty( $tr['updated_at'] ) ? (int) strtotime( (string) $tr['updated_at'] ) : 0;
+			$valid_transitions[] = $tr;
+		}
 
-			// Positive example: observed (A -> B).
-			$pos_features = self::extract_features( $to_id, array( array( 'id' => $from_id ) ) );
+		if ( count( $valid_transitions ) < 20 ) {
+			return array(
+				'success'       => false,
+				'reason'        => 'insufficient_valid_samples',
+				'final_loss'    => 0.0,
+				'samples_count' => count( $valid_transitions ),
+				'weights'       => self::get_model_weights(),
+			);
+		}
 
-			// Eliminate target leakage: feature x2 must NOT leak the positive transition label being trained.
-			// Calculate leave-one-out transition weight excluding this specific edge observation.
-			$from_transitions = function_exists( 'mlpicks_get_post_transitions' ) ? mlpicks_get_post_transitions( $from_id ) : array();
-			$tot_w            = array_sum( $from_transitions );
-			$edge_w           = $from_transitions[ $to_id ] ?? 0.0;
-			$loo_edge_w       = max( 0.0, $edge_w - $tr_weight );
-			$loo_tot_w        = max( 0.0, $tot_w - $tr_weight );
-			$pos_features['x2'] = $loo_tot_w > 0.0 ? round( $loo_edge_w / ( $loo_tot_w + 0.5 ), 4 ) : 0.0;
+		usort(
+			$valid_transitions,
+			static function ( array $a, array $b ): int {
+				if ( $a['_ts'] !== $b['_ts'] ) {
+					return $a['_ts'] <=> $b['_ts'];
+				}
+				if ( (int) $a['from_post_id'] !== (int) $b['from_post_id'] ) {
+					return (int) $a['from_post_id'] <=> (int) $b['from_post_id'];
+				}
+				return (int) $a['to_post_id'] <=> (int) $b['to_post_id'];
+			}
+		);
 
-			$dataset[] = array(
+		// Time-based holdout: oldest 80% for training, newest 20% for unbiased temporal evaluation.
+		$n_pairs      = count( $valid_transitions );
+		$holdout_cnt  = max( 4, (int) floor( 0.20 * $n_pairs ) );
+		$train_cnt    = $n_pairs - $holdout_cnt;
+		$train_pairs  = array_slice( $valid_transitions, 0, $train_cnt );
+		$holdout_pairs = array_slice( $valid_transitions, $train_cnt );
+
+		// Build historical transition map strictly from the training period (never includes holdout edges).
+		$hist_transition_map = array();
+		foreach ( $train_pairs as $tr ) {
+			$f_id = (int) $tr['from_post_id'];
+			$t_id = (int) $tr['to_post_id'];
+			$w    = max( 0.0, (float) $tr['weight'] );
+			if ( ! isset( $hist_transition_map[ $f_id ] ) ) {
+				$hist_transition_map[ $f_id ] = array();
+			}
+			$hist_transition_map[ $f_id ][ $t_id ] = ( $hist_transition_map[ $f_id ][ $t_id ] ?? 0.0 ) + $w;
+		}
+
+		// Helper to compute serving-aligned damped Laplace transition probability from a transition map.
+		$compute_x2 = static function ( array $from_map, int $target_id, float $subtract_weight = 0.0 ): float {
+			if ( empty( $from_map ) ) {
+				return 0.0;
+			}
+			$tot_w  = array_sum( $from_map );
+			$edge_w = (float) ( $from_map[ $target_id ] ?? 0.0 );
+			$adj_e  = max( 0.0, $edge_w - $subtract_weight );
+			$adj_t  = max( 0.0, $tot_w - $subtract_weight );
+			if ( $adj_e <= 0.0 || $adj_t <= 0.0 ) {
+				return 0.0;
+			}
+			return (float) round( $adj_e / ( $adj_t + 0.5 ), 4 );
+		};
+
+		// 2. Build train and time-based holdout datasets without target leakage or serving mismatch.
+		$train_data     = array();
+		$val_data       = array();
+		$holdout_groups = array();
+
+		foreach ( $train_pairs as $tr ) {
+			$from_id = (int) $tr['from_post_id'];
+			$to_id   = (int) $tr['to_post_id'];
+			$from_map = $hist_transition_map[ $from_id ] ?? array();
+
+			// Positive example: leave-one-out interaction adjustment (subtract 1.0 unit interaction, not full aggregated edge weight)
+			// so repeated transitions preserve non-zero serving-aligned x2 signal without leaking the held-out click.
+			$pos_features       = self::extract_features( $to_id, array( array( 'id' => $from_id ) ) );
+			$pos_features['x2'] = $compute_x2( $from_map, $to_id, 1.0 );
+			$train_data[]       = array(
 				'features' => $pos_features,
 				'y'        => 1.0,
 			);
 
-			// Negative examples: unobserved (A -> C).
 			$negative_ids = mlpicks_get_negative_samples( $from_id, $to_id, 3 );
 			foreach ( $negative_ids as $neg_id ) {
-				$neg_features = self::extract_features( $neg_id, array( array( 'id' => $from_id ) ) );
-				$dataset[]    = array(
+				$neg_features       = self::extract_features( $neg_id, array( array( 'id' => $from_id ) ) );
+				$neg_features['x2'] = $compute_x2( $from_map, (int) $neg_id, 0.0 );
+				$train_data[]       = array(
 					'features' => $neg_features,
 					'y'        => 0.0,
 				);
 			}
 		}
 
-		$n_samples = count( $dataset );
-		if ( $n_samples < 20 ) {
+		foreach ( $holdout_pairs as $tr ) {
+			$from_id  = (int) $tr['from_post_id'];
+			$to_id    = (int) $tr['to_post_id'];
+			$from_map = $hist_transition_map[ $from_id ] ?? array();
+
+			// Holdout evaluation uses ONLY pre-holdout historical transitions for x2 (matches serving without leakage).
+			$pos_features       = self::extract_features( $to_id, array( array( 'id' => $from_id ) ) );
+			$pos_features['x2'] = $compute_x2( $from_map, $to_id, 0.0 );
+
+			$pos_sample = array(
+				'features' => $pos_features,
+				'y'        => 1.0,
+			);
+			$val_data[] = $pos_sample;
+
+			$group        = array( $pos_sample );
+			$negative_ids = mlpicks_get_negative_samples( $from_id, $to_id, 7 );
+			foreach ( $negative_ids as $neg_id ) {
+				$neg_features       = self::extract_features( $neg_id, array( array( 'id' => $from_id ) ) );
+				$neg_features['x2'] = $compute_x2( $from_map, (int) $neg_id, 0.0 );
+				$neg_sample         = array(
+					'features' => $neg_features,
+					'y'        => 0.0,
+				);
+				$val_data[]         = $neg_sample;
+				$group[]            = $neg_sample;
+			}
+			$holdout_groups[] = $group;
+		}
+
+		$n_samples  = count( $train_data ) + count( $val_data );
+		$train_size = count( $train_data );
+		if ( $train_size < 16 || empty( $val_data ) ) {
 			return array(
 				'success'       => false,
 				'reason'        => 'insufficient_valid_samples',
@@ -576,27 +670,107 @@ class MLPicks_ML {
 			);
 		}
 
-		// Split 80% train, 20% validation for unbiased evaluation.
-		shuffle( $dataset );
-		$val_size   = max( 4, (int) floor( 0.20 * $n_samples ) );
-		$train_size = $n_samples - $val_size;
-
-		$train_data = array_slice( $dataset, 0, $train_size );
-		$val_data   = array_slice( $dataset, $train_size );
-
-		// Baseline validation loss with current/default weights.
-		$baseline_weights  = self::get_default_weights();
-		$baseline_val_loss = 0.0;
-		foreach ( $val_data as $sample ) {
-			$pred         = self::predict_score( $sample['features'], $baseline_weights );
-			$p_clamped    = min( 0.9999, max( 0.0001, $pred ) );
-			$y            = (float) $sample['y'];
-			$baseline_val_loss -= ( $y * log( $p_clamped ) ) + ( ( 1.0 - $y ) * log( 1.0 - $p_clamped ) );
+		// Evaluate log-loss and serving-pool top-4 ranking quality on the time-based holdout for any weight vector.
+		$pool_eval_pairs = array_slice( $holdout_pairs, 0, 20 );
+		$precomputed_pools = array();
+		foreach ( $pool_eval_pairs as $idx => $tr ) {
+			$f_id = (int) $tr['from_post_id'];
+			$t_id = (int) $tr['to_post_id'];
+			$h    = array( array( 'id' => $f_id, 'time' => time() ) );
+			$pool = self::get_candidate_pool( $h, array( $f_id ), 100 );
+			if ( empty( $pool ) ) {
+				continue;
+			}
+			$centroid      = self::compute_visitor_centroid( $h );
+			$history_terms = self::get_history_terms( $h );
+			$vector_cache  = self::batch_get_post_vectors( $pool );
+			$from_map      = $hist_transition_map[ $f_id ] ?? array();
+			$cand_feats    = array();
+			foreach ( $pool as $cid ) {
+				$feat       = self::extract_features( (int) $cid, $h, $centroid, null, $history_terms, $vector_cache );
+				$feat['x2'] = $compute_x2( $from_map, (int) $cid, 0.0 );
+				$cand_feats[ (int) $cid ] = $feat;
+			}
+			$precomputed_pools[] = array(
+				'target'     => $t_id,
+				'cand_feats' => $cand_feats,
+			);
 		}
-		$baseline_val_loss = $baseline_val_loss / count( $val_data );
 
-		// 3. Initialize weights from existing model.
-		$weights = self::get_model_weights();
+		$eval_holdout = static function ( array $w ) use ( $val_data, $holdout_groups, $precomputed_pools ): array {
+			$loss = 0.0;
+			foreach ( $val_data as $sample ) {
+				$pred      = self::predict_score( $sample['features'], $w );
+				$p_clamped = min( 0.9999, max( 0.0001, $pred ) );
+				$y         = (float) $sample['y'];
+				$loss     -= ( $y * log( $p_clamped ) ) + ( ( 1.0 - $y ) * log( 1.0 - $p_clamped ) );
+			}
+			$loss = $loss / count( $val_data );
+
+			$mrr4_sum = 0.0;
+			$hit4_sum = 0.0;
+			if ( ! empty( $precomputed_pools ) ) {
+				foreach ( $precomputed_pools as $pq ) {
+					$scores = array();
+					foreach ( $pq['cand_feats'] as $cid => $feat ) {
+						$scores[ $cid ] = self::predict_score( $feat, $w );
+					}
+					arsort( $scores, SORT_NUMERIC );
+					$top4 = array_slice( array_keys( $scores ), 0, 4 );
+					foreach ( $top4 as $rank => $cid ) {
+						if ( (int) $cid === (int) $pq['target'] ) {
+							$hit4_sum += 1.0;
+							$mrr4_sum += 1.0 / ( $rank + 1 );
+							break;
+						}
+					}
+				}
+				$g_cnt = count( $precomputed_pools );
+			} else {
+				foreach ( $holdout_groups as $group ) {
+					$scored = array();
+					foreach ( $group as $idx => $sample ) {
+						$scored[] = array(
+							'score' => self::predict_score( $sample['features'], $w ),
+							'y'     => (float) $sample['y'],
+							'idx'   => $idx,
+						);
+					}
+					usort(
+						$scored,
+						static function ( array $a, array $b ): int {
+							if ( $a['score'] !== $b['score'] ) {
+								return $b['score'] <=> $a['score'];
+							}
+							return $a['idx'] <=> $b['idx'];
+						}
+					);
+					$top4 = array_slice( $scored, 0, 4 );
+					foreach ( $top4 as $rank => $entry ) {
+						if ( $entry['y'] > 0.5 ) {
+							$hit4_sum += 1.0;
+							$mrr4_sum += 1.0 / ( $rank + 1 );
+							break;
+						}
+					}
+				}
+				$g_cnt = max( 1, count( $holdout_groups ) );
+			}
+			return array(
+				'loss' => $loss,
+				'hit4' => $hit4_sum / $g_cnt,
+				'mrr4' => $mrr4_sum / $g_cnt,
+			);
+		};
+
+		$default_weights = self::DEFAULT_WEIGHTS;
+		$active_weights  = self::get_model_weights();
+		$default_eval    = $eval_holdout( $default_weights );
+		$active_eval     = $eval_holdout( $active_weights );
+		$baseline_val_loss = min( $default_eval['loss'], $active_eval['loss'] );
+
+		// 3. Initialize candidate weights from active model.
+		$weights = $active_weights;
 		$w0      = $weights['w0'];
 		$w1      = $weights['w1'];
 		$w2      = $weights['w2'];
@@ -651,11 +825,11 @@ class MLPicks_ML {
 				}
 
 				$w0 -= $learning_rate * ( $grad_w0 / $b_size );
-				$w1 -= $learning_rate * ( ( $grad_w1 / $b_size ) + ( $lambda * $w1 ) );
-				$w2 -= $learning_rate * ( ( $grad_w2 / $b_size ) + ( $lambda * $w2 ) );
-				$w3 -= $learning_rate * ( ( $grad_w3 / $b_size ) + ( $lambda * $w3 ) );
-				$w4 -= $learning_rate * ( ( $grad_w4 / $b_size ) + ( $lambda * $w4 ) );
-				$w5 -= $learning_rate * ( ( $grad_w5 / $b_size ) + ( $lambda * $w5 ) );
+				$w1  = max( 0.0, $w1 - $learning_rate * ( ( $grad_w1 / $b_size ) + ( $lambda * $w1 ) ) );
+				$w2  = max( 0.0, $w2 - $learning_rate * ( ( $grad_w2 / $b_size ) + ( $lambda * $w2 ) ) );
+				$w3  = max( 0.0, $w3 - $learning_rate * ( ( $grad_w3 / $b_size ) + ( $lambda * $w3 ) ) );
+				$w4  = max( 0.0, $w4 - $learning_rate * ( ( $grad_w4 / $b_size ) + ( $lambda * $w4 ) ) );
+				$w5  = max( 0.0, $w5 - $learning_rate * ( ( $grad_w5 / $b_size ) + ( $lambda * $w5 ) ) );
 			}
 
 			$l2_penalty = 0.5 * $lambda * ( ( $w1 * $w1 ) + ( $w2 * $w2 ) + ( $w3 * $w3 ) + ( $w4 * $w4 ) + ( $w5 * $w5 ) );
@@ -671,26 +845,33 @@ class MLPicks_ML {
 			'w5' => round( $w5, 4 ),
 		);
 
-		// Compute validation loss for updated candidate weights.
-		$val_loss = 0.0;
-		foreach ( $val_data as $sample ) {
-			$pred      = self::predict_score( $sample['features'], $updated_weights );
-			$p_clamped = min( 0.9999, max( 0.0001, $pred ) );
-			$y         = (float) $sample['y'];
-			$val_loss -= ( $y * log( $p_clamped ) ) + ( ( 1.0 - $y ) * log( 1.0 - $p_clamped ) );
-		}
-		$val_loss = $val_loss / count( $val_data );
+		// Compute time-based holdout metrics for candidate weights and compare against both default and active models.
+		$candidate_eval = $eval_holdout( $updated_weights );
+		$val_loss       = $candidate_eval['loss'];
 
-		// Gate auto-promotion: only save updated weights if validation loss is strictly better than baseline default weights.
-		$promoted = $val_loss < ( $baseline_val_loss - 0.0001 );
+		// Keep active weights unless candidate shows measurable improvement over BOTH default and active models
+		// without degrading top-4 ranking quality.
+		$best_baseline_loss = min( $default_eval['loss'], $active_eval['loss'] );
+		$best_baseline_hit4 = max( $default_eval['hit4'], $active_eval['hit4'] );
+		$best_baseline_mrr4 = max( $default_eval['mrr4'], $active_eval['mrr4'] );
+		$promoted           = ( $val_loss < ( $best_baseline_loss - 0.0001 ) )
+			&& ( $candidate_eval['hit4'] >= ( $best_baseline_hit4 - 1e-6 ) )
+			&& ( $candidate_eval['mrr4'] >= ( $best_baseline_mrr4 - 1e-6 ) );
+
 		if ( $promoted ) {
 			self::save_model_weights(
 				$updated_weights,
 				array(
 					'final_loss'        => round( $final_loss, 4 ),
 					'val_loss'          => round( $val_loss, 4 ),
-					'baseline_val_loss' => round( $baseline_val_loss, 4 ),
+					'default_val_loss'  => round( $default_eval['loss'], 4 ),
+					'active_val_loss'   => round( $active_eval['loss'], 4 ),
+					'baseline_val_loss' => round( $best_baseline_loss, 4 ),
+					'candidate_mrr4'    => round( $candidate_eval['mrr4'], 4 ),
+					'active_mrr4'       => round( $active_eval['mrr4'], 4 ),
+					'default_mrr4'      => round( $default_eval['mrr4'], 4 ),
 					'samples_count'     => $n_samples,
+					'holdout_count'     => count( $holdout_groups ),
 					'epochs'            => $epochs,
 					'promoted'          => true,
 				)
@@ -702,9 +883,18 @@ class MLPicks_ML {
 			'promoted'          => $promoted,
 			'final_loss'        => round( $final_loss, 4 ),
 			'val_loss'          => round( $val_loss, 4 ),
-			'baseline_val_loss' => round( $baseline_val_loss, 4 ),
+			'default_val_loss'  => round( $default_eval['loss'], 4 ),
+			'active_val_loss'   => round( $active_eval['loss'], 4 ),
+			'baseline_val_loss' => round( $best_baseline_loss, 4 ),
+			'default_hit4'      => round( $default_eval['hit4'], 4 ),
+			'active_hit4'       => round( $active_eval['hit4'], 4 ),
+			'candidate_hit4'    => round( $candidate_eval['hit4'], 4 ),
+			'default_mrr4'      => round( $default_eval['mrr4'], 4 ),
+			'active_mrr4'       => round( $active_eval['mrr4'], 4 ),
+			'candidate_mrr4'    => round( $candidate_eval['mrr4'], 4 ),
 			'samples_count'     => $n_samples,
-			'weights'           => $promoted ? $updated_weights : self::get_model_weights(),
+			'holdout_count'     => count( $holdout_groups ),
+			'weights'           => $promoted ? $updated_weights : $active_weights,
 		);
 	}
 

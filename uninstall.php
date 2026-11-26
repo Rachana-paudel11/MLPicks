@@ -65,6 +65,8 @@ function mlpicks_uninstall_blog(): void {
 	$wpdb->delete( $wpdb->postmeta, array( 'meta_key' => '_mlpicks_hand_picked' ) );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 	$wpdb->delete( $wpdb->postmeta, array( 'meta_key' => '_mlpicks_hide' ) );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Remove saved recommendation dismissals.
+	$wpdb->delete( $wpdb->postmeta, array( 'meta_key' => '_mlpicks_dismissed_recommendations' ) );
 }
 
 if ( is_multisite() ) {

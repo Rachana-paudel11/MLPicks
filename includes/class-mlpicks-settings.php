@@ -1087,12 +1087,12 @@ function mlpicks_render_shortcode_field(): void {
 					<span class="mlpicks-sc-attrs-hint"><?php echo esc_html__( '(Click any attribute to insert or customize)', 'mlpicks' ); ?></span>
 				</span>
 				<div class="mlpicks-sc-attrs-chips">
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="period" data-default-val="7" data-options="2,7,30,all" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'period attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="period" data-default-val="30" data-options="2,7,30,90,all" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'period attribute info', 'mlpicks' ); ?>">
 						<code>period</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
 							<strong>period</strong><br>
-							<?php echo esc_html__( 'Time window: "2" (trending 48h), "7" (week), "30" (month, default), "all" (all-time), or whole days (1 to 365).', 'mlpicks' ); ?>
+							<?php echo esc_html__( 'Choose 1 to 90 days (default: 30), or "all" for lifetime totals.', 'mlpicks' ); ?>
 						</span>
 					</span>
 					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="count" data-default-val="4" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'count attribute info', 'mlpicks' ); ?>">
@@ -1189,6 +1189,10 @@ function mlpicks_render_shortcode_field(): void {
 							<?php echo esc_html__( 'Number of recommendations to display (1 to 12, default 4).', 'mlpicks' ); ?>
 						</span>
 					</span>
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="layout" data-default-val="grid" data-options="grid,list" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'layout attribute info', 'mlpicks' ); ?>">
+						<code>layout</code>
+						<span class="mlpicks-tooltip-text" role="tooltip"><?php esc_html_e( 'Choose grid or list. Omit to use the display setting.', 'mlpicks' ); ?></span>
+					</span>
 					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="heading" data-default-val="Recommended for you" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'heading attribute info', 'mlpicks' ); ?>">
 						<code>heading</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
@@ -1267,6 +1271,10 @@ function mlpicks_render_shortcode_field(): void {
 							<?php echo esc_html__( 'Optional comma-separated post IDs to compare against specific items. If omitted, uses top related matches.', 'mlpicks' ); ?>
 						</span>
 					</span>
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="layout" data-default-val="side-by-side" data-options="side-by-side,stacked" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'layout attribute info', 'mlpicks' ); ?>">
+						<code>layout</code>
+						<span class="mlpicks-tooltip-text" role="tooltip"><?php esc_html_e( 'Choose side-by-side or stacked.', 'mlpicks' ); ?></span>
+					</span>
 					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="meta_key" data-default-val="price" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'meta_key attribute info', 'mlpicks' ); ?>">
 						<code>meta_key</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
@@ -1294,10 +1302,9 @@ function mlpicks_render_shortcode_field(): void {
 				<h4 class="mlpicks-sc-title"><?php echo esc_html__( 'Mid-Article Inline Callout', 'mlpicks' ); ?></h4>
 				<span class="mlpicks-sc-pill mlpicks-tooltip-wrap" tabindex="0" role="button">
 					<span class="dashicons dashicons-align-center" aria-hidden="true"></span>
-					<?php echo esc_html__( 'CTR Booster', 'mlpicks' ); ?>
+					<?php echo esc_html__( 'Inline recommendation', 'mlpicks' ); ?>
 					<span class="mlpicks-tooltip-text" role="tooltip" style="width: 260px;">
-						<strong><?php echo esc_html__( 'CTR Booster', 'mlpicks' ); ?></strong><br>
-						<?php echo esc_html__( 'Inserts a high-converting, single-story recommendation callout box right inside the article text.', 'mlpicks' ); ?>
+						<?php echo esc_html__( 'Place one recommended article at this exact spot. This shortcode works with automatic placement turned off.', 'mlpicks' ); ?>
 					</span>
 				</span>
 			</div>
@@ -1419,7 +1426,7 @@ function mlpicks_render_inline_paragraph_field(): void {
 	$settings = mlpicks_get_settings();
 	?>
 	<input type="number" name="mlpicks_settings[inline_paragraph]" id="mlpicks_inline_paragraph" value="<?php echo esc_attr( $settings['inline_paragraph'] ); ?>" min="1" max="20" class="small-text" />
-	<p class="description"><?php echo esc_html__( 'Paragraph number after which the inline box is inserted (default: 3). Only applies if the article has enough paragraphs.', 'mlpicks' ); ?></p>
+	<p class="description"><?php echo esc_html__( 'With automatic placement enabled, insert after this many top-level paragraphs (default: 3). The article must have another top-level paragraph after the callout.', 'mlpicks' ); ?></p>
 	<?php
 }
 

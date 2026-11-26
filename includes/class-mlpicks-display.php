@@ -50,7 +50,7 @@ class MLPicks_Display {
 	 * @return void
 	 */
 	public static function init(): void {
-		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'register_display_assets' ) );
+		add_action( 'init', array( __CLASS__, 'register_display_assets' ) );
 		add_action( 'init', array( __CLASS__, 'register_gutenberg_block' ) );
 
 		// Primary MLPicks shortcodes.
@@ -212,143 +212,9 @@ class MLPicks_Display {
 			$heading = ! empty( $settings['heading_text'] ) ? $settings['heading_text'] : __( 'Read next', 'mlpicks' );
 		}
 
-		$excluded_pids = ! empty( $settings['excluded_post_ids'] ) ? array_map( 'intval', $settings['excluded_post_ids'] ) : array();
-		$excluded_cats = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
-
-		$real_ids = array();
-
-		// 1. Hand-picked suggestions first.
-		$hand_picked = get_post_meta( $post_id, '_mlpicks_hand_picked', true );
-		if ( is_array( $hand_picked ) && ! empty( $hand_picked ) ) {
-			foreach ( $hand_picked as $h_id ) {
-				$h_id = (int) $h_id;
-				if ( $h_id <= 0 || $h_id === $post_id || in_array( $h_id, $real_ids, true ) || in_array( $h_id, $excluded_pids, true ) ) {
-					continue;
-				}
-
-				$h_post = get_post( $h_id );
-				if ( ! $h_post || ! mlpicks_is_suggestable_post( $h_post ) ) {
-					continue;
-				}
-
-				if ( self::is_post_in_excluded_categories( $h_id, $excluded_cats ) ) {
-					continue;
-				}
-
-				$real_ids[] = $h_id;
-				if ( count( $real_ids ) >= $limit ) {
-					break;
-				}
-			}
-		}
-
-		// 2. Fill remaining slots with automatic precomputed matches (only if source post has valid title/content).
-		if ( count( $real_ids ) < $limit && ( ! function_exists( 'mlpicks_is_suggestable_post' ) || mlpicks_is_suggestable_post( $post_id ) ) ) {
-			global $wpdb;
-			$table       = $wpdb->prefix . 'mlpicks_related';
-			$exclude_all = array_unique( array_merge( array( $post_id ), $real_ids, $excluded_pids ) );
-
-			$placeholders = implode( ',', array_fill( 0, count( $exclude_all ), '%d' ) );
-			$needed       = $limit - count( $real_ids );
-			// Query extra candidates to account for potential category exclusions.
-			$fetch_limit = max( $needed * 3, 12 );
-
-			$params = array_merge( array( $post_id ), $exclude_all, array( $fetch_limit ) );
-			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table prefix and placeholders cannot be prepared via placeholders.
-			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $params are unpacked dynamically.
-			$sql = $wpdb->prepare(
-				"SELECT r.related_post_id
-				FROM {$table} r
-				INNER JOIN {$wpdb->posts} p ON p.ID = r.related_post_id
-				WHERE r.post_id = %d
-				AND p.post_status = 'publish'
-				AND p.post_password = ''
-				AND TRIM(REPLACE(p.post_title, '\xc2\xa0', '')) != ''
-				AND r.related_post_id NOT IN ($placeholders)
-				ORDER BY r.score DESC
-				LIMIT %d",
-				...$params
-			);
-			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql is prepared above.
-			$auto_candidates = $wpdb->get_col( $sql );
-			if ( ! empty( $auto_candidates ) ) {
-				foreach ( $auto_candidates as $cand_id ) {
-					$cand_id = (int) $cand_id;
-					if ( in_array( $cand_id, $real_ids, true ) || in_array( $cand_id, $excluded_pids, true ) ) {
-						continue;
-					}
-
-					if ( ! mlpicks_is_suggestable_post( $cand_id ) ) {
-						continue;
-					}
-
-					if ( self::is_post_in_excluded_categories( $cand_id, $excluded_cats ) ) {
-						continue;
-					}
-
-					$real_ids[] = $cand_id;
-					if ( count( $real_ids ) >= $limit ) {
-						break;
-					}
-				}
-			}
-		}
-
-		// 3. Fallback: if 'latest' fallback mode is enabled and still fewer than limit, top up with newest published posts.
-		$filler_ids = array();
-		if ( 'latest' === $fallback_mode && count( $real_ids ) < $limit ) {
-			$post = get_post( $post_id );
-			if ( $post ) {
-				$needed           = $limit - count( $real_ids );
-				$fallback_exclude = array_unique( array_merge( array( $post_id ), $real_ids, $excluded_pids ) );
-
-				$args = array(
-					'post_type'              => $post->post_type,
-					'post_status'            => 'publish',
-					'posts_per_page'         => max( 12, $needed * 2 ),
-					// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- Excludes current post and already-selected IDs.
-					'post__not_in'           => $fallback_exclude,
-					'has_password'           => false,
-					'orderby'                => 'date',
-					'order'                  => 'DESC',
-					'fields'                 => 'ids',
-					'no_found_rows'          => true,
-					'update_post_meta_cache' => false,
-					'update_post_term_cache' => false,
-				);
-
-				if ( ! empty( $excluded_cats ) ) {
-					// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Excluded categories filter in fallback.
-					$args['tax_query'] = array(
-						array(
-							'taxonomy' => 'category',
-							'field'    => 'term_id',
-							'terms'    => $excluded_cats,
-							'operator' => 'NOT IN',
-						),
-					);
-				}
-
-				$fallback_query = new WP_Query( $args );
-
-				if ( ! empty( $fallback_query->posts ) ) {
-					foreach ( $fallback_query->posts as $f_id ) {
-						$f_id = (int) $f_id;
-						if ( ! mlpicks_is_suggestable_post( $f_id ) ) {
-							continue;
-						}
-						if ( ! in_array( $f_id, $real_ids, true ) && ! in_array( $f_id, $filler_ids, true ) ) {
-							$filler_ids[] = $f_id;
-						}
-						if ( count( $filler_ids ) >= $needed ) {
-							break;
-						}
-					}
-				}
-			}
-		}
+		$selection  = self::get_related_selection( $post_id, $limit, $fallback_mode );
+		$real_ids   = array_keys( array_diff( $selection, array( 'latest' ) ) );
+		$filler_ids = array_keys( array_intersect( $selection, array( 'latest' ) ) );
 
 		// If no real suggestions and no filler cards exist, output nothing.
 		if ( empty( $real_ids ) && empty( $filler_ids ) ) {
@@ -1059,7 +925,7 @@ class MLPicks_Display {
 	 *
 	 * Attributes:
 	 * - count: int (1-12, default 4).
-	 * - period: string|int (2, 7, 30, all, or any integer days 1-365; '2' is trending; default 30).
+	 * - period: string|int (1–90 days or all; default 30).
 	 * - category: string (comma-separated slugs or term IDs).
 	 * - heading: string (default: "Most read").
 	 * - exclude_current: string ("yes" or "no", default "yes").
@@ -1102,7 +968,7 @@ class MLPicks_Display {
 		// 2. Sanitize arguments.
 		$count           = isset( $args['count'] ) ? max( 1, min( 12, (int) $args['count'] ) ) : 4;
 		$period_raw      = isset( $args['period'] ) ? sanitize_key( (string) $args['period'] ) : '30';
-		$period          = ( 'all' === $period_raw || is_numeric( $period_raw ) ) ? $period_raw : '30';
+		$period          = 'all' === $period_raw ? 'all' : ( is_numeric( $period_raw ) ? max( 1, min( 90, (int) $period_raw ) ) : 30 );
 		$heading         = ! empty( $args['heading'] ) ? sanitize_text_field( (string) $args['heading'] ) : __( 'Most read', 'mlpicks' );
 		$category        = ! empty( $args['category'] ) ? sanitize_text_field( (string) $args['category'] ) : '';
 		$exclude_current = ! isset( $args['exclude_current'] ) || in_array( strtolower( (string) $args['exclude_current'] ), array( 'yes', '1', 'true' ), true );
@@ -1198,7 +1064,7 @@ class MLPicks_Display {
 				ARRAY_A
 			);
 		} else {
-			$days   = max( 1, min( 365, (int) $period ) );
+			$days   = (int) $period;
 			$cutoff = gmdate( 'Y-m-d', strtotime( "-{$days} days" ) );
 
 			// Specific period (e.g. 2 for trending, 7, 30): exclude archive row (1970-01-01).
@@ -1394,13 +1260,18 @@ class MLPicks_Display {
 				'fallback'  => '',
 				'layout'    => '',
 				'show_date' => '',
+				'show_category' => '',
+				'show_reading_time' => '',
 			),
 			is_array( $atts ) ? $atts : array(),
 			'mlpicks'
 		);
 
-		self::mark_rendered( $post_id );
-		return self::get_related_html( $post_id, $sanitized_atts );
+		$html = self::get_related_html( $post_id, $sanitized_atts );
+		if ( '' !== $html ) {
+			self::mark_rendered( $post_id );
+		}
+		return $html;
 	}
 
 	/**
@@ -1441,13 +1312,18 @@ class MLPicks_Display {
 				'fallback'  => '',
 				'layout'    => '',
 				'show_date' => '',
+				'show_category' => '',
+				'show_reading_time' => '',
 			),
 			is_array( $atts ) ? $atts : array(),
 			'mlpicks_related_articles'
 		);
 
-		self::mark_rendered( $post_id );
-		return self::get_related_html( $post_id, $sanitized_atts );
+		$html = self::get_related_html( $post_id, $sanitized_atts );
+		if ( '' !== $html ) {
+			self::mark_rendered( $post_id );
+		}
+		return $html;
 	}
 
 	/**
@@ -1489,70 +1365,85 @@ class MLPicks_Display {
 			return $content;
 		}
 
-		// Render only once per page/post.
-		if ( self::is_rendered( $post_id ) ) {
-			return $content;
-		}
-
 		$raw_content = (string) get_post_field( 'post_content', $post_id );
 
-		// If post content already manually includes any MLPicks related shortcode or block, do not duplicate.
+		// Detect a manual footer independently of the inline callout.
 		$has_explicit_related = (
-			has_shortcode( $content, 'mlpicks' )
-			|| has_shortcode( $content, 'mlpicks_related_articles' )
-			|| has_shortcode( $content, 'mlpicks_recommendations' )
-			|| has_shortcode( $content, 'mlpicks_most_read' )
-			|| has_shortcode( $content, 'mlpicks_recent_articles' )
-			|| has_shortcode( $content, 'mlpicks_comparison' )
-			|| has_shortcode( $content, 'dearcontentica' )
-			|| has_shortcode( $content, 'dearcontentica_related_articles' )
-			|| has_shortcode( $content, 'dearcontentica_recommendations' )
-			|| has_shortcode( $content, 'dearcontentica_most_read' )
-			|| has_shortcode( $content, 'dearcontentica_recent_articles' )
-			|| has_shortcode( $content, 'dearcontentica_comparison' )
-			|| ( function_exists( 'has_block' ) && ( has_block( 'mlpicks/related', $post_id ) || has_block( 'mlpicks/block', $post_id ) ) )
-			|| ( false !== strpos( $raw_content, '<!-- wp:mlpicks/related' ) )
-			|| ( false !== strpos( $raw_content, '<!-- wp:mlpicks/block' ) )
+			self::is_rendered( $post_id )
+			|| has_shortcode( $raw_content, 'mlpicks' )
+			|| has_shortcode( $raw_content, 'mlpicks_related_articles' )
+			|| has_shortcode( $raw_content, 'dearcontentica' )
+			|| has_shortcode( $raw_content, 'dearcontentica_related_articles' )
 		);
 
-		if ( $has_explicit_related ) {
-			return $content;
-		}
-
-		// Optional: Mid-article inline recommendation injection (CTR Booster).
+		// Keep an explicitly placed inline callout at the editor's chosen position.
 		$has_explicit_inline = (
-			has_shortcode( $content, 'mlpicks_inline' )
-			|| has_shortcode( $content, 'dearcontentica_inline' )
-			|| ( function_exists( 'has_block' ) && has_block( 'mlpicks/inline', $post_id ) )
-			|| ( false !== strpos( $raw_content, '<!-- wp:mlpicks/inline' ) )
+			has_shortcode( $raw_content, 'mlpicks_inline' )
+			|| has_shortcode( $raw_content, 'dearcontentica_inline' )
 			|| ! empty( self::$rendered_inline_posts[ $post_id ] )
 		);
 
 		if ( ! empty( $settings['enable_inline'] ) && ! $has_explicit_inline ) {
-			$target_p  = max( 1, min( 20, (int) ( $settings['inline_paragraph'] ?? 3 ) ) );
-			$closing_p = '</p>';
-			$parts     = explode( $closing_p, $content );
-			if ( count( $parts ) >= ( $target_p + 2 ) ) {
+			$target_p = max( 1, min( 20, (int) ( $settings['inline_paragraph'] ?? 3 ) ) );
+			$offset   = self::get_inline_insertion_offset( $content, $target_p );
+			if ( null !== $offset ) {
 				$inline_box = self::get_inline_related_html( $post_id, array( 'heading' => $settings['inline_heading'] ?? '' ) );
 				if ( '' !== $inline_box ) {
-					$new_content = '';
-					$total_parts = count( $parts );
-					foreach ( $parts as $idx => $part ) {
-						$new_content .= $part;
-						if ( $idx < $total_parts - 1 ) {
-							$new_content .= $closing_p;
-						}
-						if ( $idx === ( $target_p - 1 ) ) {
-							$new_content .= "\n" . $inline_box . "\n";
-						}
-					}
-					$content = $new_content;
+					$content = substr_replace( $content, "\n" . $inline_box . "\n", $offset, 0 );
 				}
 			}
 		}
 
-		self::mark_rendered( $post_id );
-		return $content . self::get_related_html( $post_id );
+		if ( ! $has_explicit_related ) {
+			$html = self::get_related_html( $post_id );
+			if ( '' !== $html ) {
+				self::mark_rendered( $post_id );
+				$content .= $html;
+			}
+		}
+		return $content;
+	}
+
+	/**
+	 * Find the end of a top-level paragraph with another top-level paragraph after it.
+	 */
+	private static function get_inline_insertion_offset( string $content, int $target ): ?int {
+		$open_tags = array();
+		$void_tags = array( 'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr' );
+		$text_tags = array( 'script', 'style', 'textarea', 'title' );
+		$offset    = 0;
+		$count     = 0;
+		$insertion = null;
+
+		foreach ( wp_html_split( $content ) as $token ) {
+			$offset += strlen( $token );
+			if ( ! preg_match( '/^<(\/?)([a-z][a-z0-9:-]*)(?=[\s\/>])/i', $token, $tag ) ) {
+				continue;
+			}
+			$name = strtolower( $tag[2] );
+			$parent = end( $open_tags );
+			if ( in_array( $parent, $text_tags, true ) && ( '/' !== $tag[1] || $parent !== $name ) ) {
+				continue;
+			}
+			if ( '/' === $tag[1] ) {
+				if ( $parent !== $name ) {
+					continue;
+				}
+				array_pop( $open_tags );
+				if ( 'p' === $name && empty( $open_tags ) ) {
+					++$count;
+					if ( $count > $target ) {
+						return $insertion;
+					}
+					if ( $count === $target ) {
+						$insertion = $offset;
+					}
+				}
+			} elseif ( ! in_array( $name, $void_tags, true ) && '/>' !== substr( $token, -2 ) ) {
+				$open_tags[] = $name;
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -1720,7 +1611,7 @@ class MLPicks_Display {
 		$endpoint   = rest_url( 'mlpicks/v1/recommendations' );
 		$heading_id = 'mlpicks-rec-heading-' . ( $current_post_id > 0 ? $current_post_id : 'global' ) . '-' . substr( md5( $sanitized_sig ), 0, 6 );
 
-		$list_class  = 'list' === $layout ? 'mlpicks-list mlpicks-recommendations-list' : 'mlpicks-grid mlpicks-recommendations-grid';
+		$list_class  = 'list' === $layout ? 'mlpicks-list mlpicks-recommendations-list mlpicks-recommendations-items' : 'mlpicks-grid mlpicks-recommendations-grid mlpicks-recommendations-items';
 		$output      = '<section class="mlpicks-related-container mlpicks-discovery-container mlpicks-recommendations-container' . esc_attr( $layout_class ) . '" data-discovery-type="personalized" data-endpoint="' . esc_url( $endpoint ) . '" data-count="' . (int) $count . '" data-exclude="' . (int) $exclude_id . '" aria-label="' . esc_attr( $heading ) . '">';
 		$output     .= '<h3 id="' . esc_attr( $heading_id ) . '" class="mlpicks-heading">' . esc_html( $heading ) . '</h3>';
 		$output     .= '<ul class="' . esc_attr( $list_class ) . '" aria-labelledby="' . esc_attr( $heading_id ) . '">';
@@ -2077,95 +1968,175 @@ class MLPicks_Display {
 	 * @return string Inline recommendation HTML or empty string.
 	 */
 	public static function get_inline_related_html( int $post_id, array $args = array() ): string {
-		$post_id = (int) $post_id;
-		if ( $post_id <= 0 ) {
+		$selection = self::get_inline_selection( $post_id );
+		if ( empty( $selection ) ) {
 			return '';
 		}
 
-		// Obey per-post hide setting.
-		if ( '1' === (string) get_post_meta( $post_id, '_mlpicks_hide', true ) ) {
-			return '';
+		$target_id = $selection['id'];
+		$settings  = mlpicks_get_settings();
+		$heading   = ! empty( $args['heading'] ) ? sanitize_text_field( (string) $args['heading'] ) : ( $settings['inline_heading'] ?? __( 'Read next:', 'mlpicks' ) );
+
+		return self::render_inline_card( $post_id, $target_id, $heading, $settings );
+	}
+
+	/**
+	 * Return the source post's dismissed target IDs.
+	 *
+	 * @return int[]
+	 */
+	public static function get_dismissed_recommendations( int $post_id ): array {
+		$ids = get_post_meta( $post_id, '_mlpicks_dismissed_recommendations', true );
+		return is_array( $ids ) ? array_values( array_unique( array_filter( array_map( 'absint', $ids ) ) ) ) : array();
+	}
+
+	/**
+	 * Return ordered footer target IDs mapped to their selection reasons.
+	 *
+	 * @return array<int, string>
+	 */
+	public static function get_related_selection( int $post_id, int $limit, string $fallback_mode ): array {
+		if ( $post_id <= 0 || '1' === (string) get_post_meta( $post_id, '_mlpicks_hide', true ) ) {
+			return array();
 		}
 
-		// Verify source post is suggestable.
-		if ( ! mlpicks_is_suggestable_post( $post_id ) ) {
-			return '';
-		}
-
-		$settings      = mlpicks_get_settings();
+		$settings = mlpicks_get_settings();
 		$excluded_pids = ! empty( $settings['excluded_post_ids'] ) ? array_map( 'intval', $settings['excluded_post_ids'] ) : array();
 		$excluded_cats = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
-		$heading       = ! empty( $args['heading'] ) ? sanitize_text_field( (string) $args['heading'] ) : ( $settings['inline_heading'] ?? __( 'Read next:', 'mlpicks' ) );
 
-		$target_id = 0;
+		$excluded_pids = array_merge( $excluded_pids, self::get_dismissed_recommendations( $post_id ) );
+		$real_ids = array();
+		$selection = array();
 
-		// 1. Hand-picked suggestion takes highest priority.
+		// 1. Hand-picked suggestions first.
 		$hand_picked = get_post_meta( $post_id, '_mlpicks_hand_picked', true );
 		if ( is_array( $hand_picked ) && ! empty( $hand_picked ) ) {
 			foreach ( $hand_picked as $h_id ) {
 				$h_id = (int) $h_id;
-				if ( $h_id > 0 && $h_id !== $post_id && ! in_array( $h_id, $excluded_pids, true ) && mlpicks_is_suggestable_post( $h_id ) && ! self::is_post_in_excluded_categories( $h_id, $excluded_cats ) ) {
-					$target_id = $h_id;
+				if ( $h_id <= 0 || $h_id === $post_id || in_array( $h_id, $real_ids, true ) || in_array( $h_id, $excluded_pids, true ) ) {
+					continue;
+				}
+
+				$h_post = get_post( $h_id );
+				if ( ! $h_post || ! mlpicks_is_suggestable_post( $h_post ) ) {
+					continue;
+				}
+
+				if ( self::is_post_in_excluded_categories( $h_id, $excluded_cats ) ) {
+					continue;
+				}
+
+				$real_ids[] = $h_id;
+				$selection[ $h_id ] = 'hand_picked';
+				if ( count( $real_ids ) >= $limit ) {
 					break;
 				}
 			}
 		}
 
-		// 2. Persisted precomputed related matches from database (no synchronous TF-IDF matching on request).
-		if ( $target_id <= 0 ) {
+		// 2. Fill remaining slots with automatic precomputed matches (only if source post has valid title/content).
+		if ( count( $real_ids ) < $limit && ( ! function_exists( 'mlpicks_is_suggestable_post' ) || mlpicks_is_suggestable_post( $post_id ) ) ) {
 			global $wpdb;
-			$table_related = $wpdb->prefix . 'mlpicks_related';
-			$exclude_all   = array_unique( array_merge( array( $post_id ), $excluded_pids ) );
-			$placeholders  = implode( ',', array_fill( 0, count( $exclude_all ), '%d' ) );
-			$params        = array_merge( array( $post_id ), $exclude_all, array( 10 ) );
+			$table       = $wpdb->prefix . 'mlpicks_related';
+			$exclude_all = array_unique( array_merge( array( $post_id ), $real_ids, $excluded_pids ) );
 
-			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+			$placeholders = implode( ',', array_fill( 0, count( $exclude_all ), '%d' ) );
+			$needed       = $limit - count( $real_ids );
+			// Query extra candidates to account for potential category exclusions.
+			$fetch_limit = max( $needed * 3, 12 );
+
+			$params = array_merge( array( $post_id ), $exclude_all, array( $fetch_limit ) );
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table prefix and placeholders cannot be prepared via placeholders.
+			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $params are unpacked dynamically.
 			$sql = $wpdb->prepare(
-				"SELECT r.related_post_id FROM {$table_related} r
+				"SELECT r.related_post_id
+				FROM {$table} r
 				INNER JOIN {$wpdb->posts} p ON p.ID = r.related_post_id
 				WHERE r.post_id = %d
 				AND p.post_status = 'publish'
 				AND p.post_password = ''
-				AND r.related_post_id NOT IN ({$placeholders})
-				ORDER BY r.score DESC LIMIT %d",
+				AND TRIM(REPLACE(p.post_title, '\xc2\xa0', '')) != ''
+				AND r.related_post_id NOT IN ($placeholders)
+				ORDER BY r.score DESC
+				LIMIT %d",
 				...$params
 			);
-			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
-			$cands = $wpdb->get_col( $sql );
-			if ( ! empty( $cands ) ) {
-				foreach ( $cands as $cand_id ) {
-					$cid = (int) $cand_id;
-					if ( $cid > 0 && $cid !== $post_id && mlpicks_is_suggestable_post( $cid ) && ! self::is_post_in_excluded_categories( $cid, $excluded_cats ) ) {
-						$target_id = $cid;
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql is prepared above.
+			$auto_candidates = $wpdb->get_col( $sql );
+			if ( ! empty( $auto_candidates ) ) {
+				foreach ( $auto_candidates as $cand_id ) {
+					$cand_id = (int) $cand_id;
+					if ( in_array( $cand_id, $real_ids, true ) || in_array( $cand_id, $excluded_pids, true ) ) {
+						continue;
+					}
+
+					if ( ! mlpicks_is_suggestable_post( $cand_id ) ) {
+						continue;
+					}
+
+					if ( self::is_post_in_excluded_categories( $cand_id, $excluded_cats ) ) {
+						continue;
+					}
+
+					$real_ids[] = $cand_id;
+					$selection[ $cand_id ] = 'related';
+					if ( count( $real_ids ) >= $limit ) {
 						break;
 					}
 				}
 			}
 		}
 
-		// 3. Fallback: if 'latest' fallback mode is enabled, bounded query for latest published posts checking eligibility.
-		if ( $target_id <= 0 ) {
-			$fallback_mode = $settings['fallback_mode'] ?? 'hide';
-			if ( 'latest' === $fallback_mode ) {
-				$exclude_all  = array_unique( array_merge( array( $post_id ), $excluded_pids ) );
-				$latest_posts = get_posts(
-					array(
-						'post_type'      => get_post_type( $post_id ) ?: 'post',
-						'post_status'    => 'publish',
-						'posts_per_page' => 10,
-						'post__not_in'   => $exclude_all,
-						'has_password'   => false,
-						'fields'         => 'ids',
-						'no_found_rows'  => true,
-					)
+		// 3. Fallback: if 'latest' fallback mode is enabled and still fewer than limit, top up with newest published posts.
+		$filler_ids = array();
+		if ( 'latest' === $fallback_mode && count( $real_ids ) < $limit ) {
+			$post = get_post( $post_id );
+			if ( $post ) {
+				$needed           = $limit - count( $real_ids );
+				$fallback_exclude = array_unique( array_merge( array( $post_id ), $real_ids, $excluded_pids ) );
+
+				$args = array(
+					'post_type'              => $post->post_type,
+					'post_status'            => 'publish',
+					'posts_per_page'         => max( 12, $needed * 2 ),
+					// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- Excludes current post and already-selected IDs.
+					'post__not_in'           => $fallback_exclude,
+					'has_password'           => false,
+					'orderby'                => 'date',
+					'order'                  => 'DESC',
+					'fields'                 => 'ids',
+					'no_found_rows'          => true,
+					'update_post_meta_cache' => false,
+					'update_post_term_cache' => false,
 				);
-				if ( ! empty( $latest_posts ) ) {
-					foreach ( $latest_posts as $l_id ) {
-						$l_id = (int) $l_id;
-						if ( $l_id > 0 && $l_id !== $post_id && mlpicks_is_suggestable_post( $l_id ) && ! self::is_post_in_excluded_categories( $l_id, $excluded_cats ) ) {
-							$target_id = $l_id;
+
+				if ( ! empty( $excluded_cats ) ) {
+					// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Excluded categories filter in fallback.
+					$args['tax_query'] = array(
+						array(
+							'taxonomy' => 'category',
+							'field'    => 'term_id',
+							'terms'    => $excluded_cats,
+							'operator' => 'NOT IN',
+						),
+					);
+				}
+
+				$fallback_query = new WP_Query( $args );
+
+				if ( ! empty( $fallback_query->posts ) ) {
+					foreach ( $fallback_query->posts as $f_id ) {
+						$f_id = (int) $f_id;
+						if ( in_array( $f_id, $excluded_pids, true ) || ! mlpicks_is_suggestable_post( $f_id ) ) {
+							continue;
+						}
+						if ( ! in_array( $f_id, $real_ids, true ) && ! in_array( $f_id, $filler_ids, true ) ) {
+							$filler_ids[] = $f_id;
+							$selection[ $f_id ] = 'latest';
+						}
+						if ( count( $filler_ids ) >= $needed ) {
 							break;
 						}
 					}
@@ -2173,10 +2144,107 @@ class MLPicks_Display {
 			}
 		}
 
-		if ( $target_id <= 0 ) {
-			return '';
+		return $selection;
+	}
+
+	/**
+	 * Return the article and selection reason used by the inline renderer.
+	 *
+	 * @return array{id: int, reason: string}|array{}
+	 */
+	public static function get_inline_selection( int $post_id ): array {
+		$post_id = (int) $post_id;
+		if ( $post_id <= 0 ) {
+			return array();
 		}
 
+		// Obey per-post hide setting.
+		if ( '1' === (string) get_post_meta( $post_id, '_mlpicks_hide', true ) ) {
+			return array();
+		}
+
+		// Verify source post is suggestable.
+		if ( ! mlpicks_is_suggestable_post( $post_id ) ) {
+			return array();
+		}
+
+		$settings      = mlpicks_get_settings();
+		$excluded_pids = ! empty( $settings['excluded_post_ids'] ) ? array_map( 'intval', $settings['excluded_post_ids'] ) : array();
+		$excluded_cats = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
+
+		$excluded_pids = array_merge( $excluded_pids, self::get_dismissed_recommendations( $post_id ) );
+
+		// 1. Hand-picked suggestion takes highest priority.
+		$hand_picked = get_post_meta( $post_id, '_mlpicks_hand_picked', true );
+		if ( is_array( $hand_picked ) && ! empty( $hand_picked ) ) {
+			foreach ( $hand_picked as $h_id ) {
+				$h_id = (int) $h_id;
+				if ( $h_id > 0 && $h_id !== $post_id && ! in_array( $h_id, $excluded_pids, true ) && mlpicks_is_suggestable_post( $h_id ) && ! self::is_post_in_excluded_categories( $h_id, $excluded_cats ) ) {
+					return array( 'id' => $h_id, 'reason' => 'hand_picked' );
+				}
+			}
+		}
+
+		// 2. Persisted precomputed related matches from database (no synchronous TF-IDF matching on request).
+		global $wpdb;
+		$table_related = $wpdb->prefix . 'mlpicks_related';
+		$exclude_all   = array_unique( array_merge( array( $post_id ), $excluded_pids ) );
+		$placeholders  = implode( ',', array_fill( 0, count( $exclude_all ), '%d' ) );
+		$params        = array_merge( array( $post_id ), $exclude_all, array( 10 ) );
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+		$sql = $wpdb->prepare(
+			"SELECT r.related_post_id FROM {$table_related} r
+			INNER JOIN {$wpdb->posts} p ON p.ID = r.related_post_id
+			WHERE r.post_id = %d
+			AND p.post_status = 'publish'
+			AND p.post_password = ''
+			AND r.related_post_id NOT IN ({$placeholders})
+			ORDER BY r.score DESC LIMIT %d",
+			...$params
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+		$cands = $wpdb->get_col( $sql );
+		if ( ! empty( $cands ) ) {
+			foreach ( $cands as $cand_id ) {
+				$cid = (int) $cand_id;
+				if ( $cid > 0 && $cid !== $post_id && mlpicks_is_suggestable_post( $cid ) && ! self::is_post_in_excluded_categories( $cid, $excluded_cats ) ) {
+					return array( 'id' => $cid, 'reason' => 'related' );
+				}
+			}
+		}
+
+		// 3. Fallback: if 'latest' fallback mode is enabled, bounded query for latest published posts checking eligibility.
+		$fallback_mode = $settings['fallback_mode'] ?? 'hide';
+		if ( 'latest' === $fallback_mode ) {
+			$exclude_all  = array_unique( array_merge( array( $post_id ), $excluded_pids ) );
+			$latest_posts = get_posts(
+				array(
+					'post_type'      => get_post_type( $post_id ) ?: 'post',
+					'post_status'    => 'publish',
+					'posts_per_page' => 10,
+					'post__not_in'   => $exclude_all,
+					'has_password'   => false,
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+				)
+			);
+			if ( ! empty( $latest_posts ) ) {
+				foreach ( $latest_posts as $l_id ) {
+					$l_id = (int) $l_id;
+					if ( $l_id > 0 && $l_id !== $post_id && mlpicks_is_suggestable_post( $l_id ) && ! self::is_post_in_excluded_categories( $l_id, $excluded_cats ) ) {
+						return array( 'id' => $l_id, 'reason' => 'latest' );
+					}
+				}
+			}
+		}
+
+		return array();
+	}
+
+	private static function render_inline_card( int $post_id, int $target_id, string $heading, array $settings ): string {
 		wp_enqueue_style( 'mlpicks' );
 		wp_enqueue_script( 'mlpicks' );
 
@@ -2281,7 +2349,7 @@ class MLPicks_Display {
 			array(
 				'api_version'     => 2,
 				'editor_script'   => 'mlpicks-block-editor',
-				'editor_style'    => 'mlpicks',
+				'style'           => 'mlpicks',
 				'render_callback' => array( __CLASS__, 'render_block' ),
 				'attributes'      => array(
 					'type'              => array(
@@ -2347,10 +2415,14 @@ class MLPicks_Display {
 			case 'recommendations':
 				return self::render_recommendations( $args );
 			case 'inline':
-				return self::get_inline_related_html( $post_id, $args );
+				return self::inline_shortcode( $args );
 			case 'related':
 			default:
-				return self::get_related_html( $post_id, $args );
+				$html = self::get_related_html( $post_id, $args );
+				if ( '' !== $html ) {
+					self::mark_rendered( $post_id );
+				}
+				return $html;
 		}
 	}
 }

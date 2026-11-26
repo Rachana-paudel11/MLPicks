@@ -55,7 +55,7 @@ function mlpicks_render_hand_picked_meta_box( $post ): void {
 			<?php echo esc_html__( 'Hide the Read next box on this post', 'mlpicks' ); ?>
 		</label>
 		<p class="description" style="margin: 4px 0 0 22px;">
-			<?php echo esc_html__( 'Suppresses both automatic placement and the [mlpicks] shortcode on this post.', 'mlpicks' ); ?>
+			<?php echo esc_html__( 'Suppresses related cards and the inline callout on this post, including manual placement.', 'mlpicks' ); ?>
 		</p>
 	</div>
 	<?php
@@ -130,6 +130,65 @@ function mlpicks_render_hand_picked_meta_box( $post ): void {
 		</div>
 		<?php
 	}
+
+	$selection = MLPicks_Display::get_inline_selection( (int) $post->ID );
+	$reasons   = array(
+		'hand_picked' => __( 'Hand-picked', 'mlpicks' ),
+		'related'     => __( 'Related match', 'mlpicks' ),
+		'latest'      => __( 'Recent fallback', 'mlpicks' ),
+	);
+	?>
+	<h4><?php esc_html_e( 'Inline callout preview', 'mlpicks' ); ?></h4>
+	<p class="description"><?php esc_html_e( 'Based on the last saved version. Save and reload to check changes. The callout still needs automatic or manual placement.', 'mlpicks' ); ?></p>
+	<?php if ( $is_hidden ) : ?>
+		<p><?php esc_html_e( 'The inline callout is hidden on this post.', 'mlpicks' ); ?></p>
+	<?php elseif ( empty( $selection ) ) : ?>
+		<p><?php esc_html_e( 'No eligible inline recommendation is available for this saved post.', 'mlpicks' ); ?></p>
+	<?php else : ?>
+		<p>
+			<strong><?php echo esc_html( $reasons[ $selection['reason'] ] ); ?></strong><br>
+			<a href="<?php echo esc_url( get_permalink( $selection['id'] ) ); ?>"><?php echo esc_html( get_the_title( $selection['id'] ) ); ?></a>
+		</p>
+	<?php endif; ?>
+	<?php
+
+	$settings  = mlpicks_get_settings();
+	$footer    = MLPicks_Display::get_related_selection( (int) $post->ID, $settings['suggestion_count'], $settings['fallback_mode'] );
+	$dismissed = MLPicks_Display::get_dismissed_recommendations( (int) $post->ID );
+	$choices   = $footer;
+	if ( ! empty( $selection ) ) {
+		$choices[ $selection['id'] ] = $selection['reason'];
+	}
+	foreach ( $dismissed as $id ) {
+		$choices[ $id ] = 'dismissed';
+	}
+	$reasons['dismissed'] = __( 'Dismissed', 'mlpicks' );
+	?>
+	<h4><?php esc_html_e( 'Related cards preview', 'mlpicks' ); ?></h4>
+	<p class="description"><?php esc_html_e( 'Uses the saved post and site defaults. Individual blocks or shortcodes may override the count or fallback.', 'mlpicks' ); ?></p>
+	<?php if ( empty( $footer ) ) : ?>
+		<p><?php esc_html_e( 'No related cards are currently available for this post.', 'mlpicks' ); ?></p>
+	<?php endif; ?>
+	<?php if ( ! empty( $choices ) ) : ?>
+		<p class="description"><?php esc_html_e( 'Check Hide to dismiss a recommendation from both placements on this post, including hand-picked links. Uncheck to undo. Save to apply.', 'mlpicks' ); ?></p>
+		<ul>
+			<?php foreach ( $choices as $id => $reason ) : ?>
+				<?php $title = mlpicks_is_suggestable_post( $id ) ? get_the_title( $id ) : ''; ?>
+				<li>
+					<input type="hidden" name="mlpicks_dismissed[<?php echo esc_attr( $id ); ?>]" value="0" />
+					<label>
+						<input type="checkbox" name="mlpicks_dismissed[<?php echo esc_attr( $id ); ?>]" value="1" <?php checked( 'dismissed', $reason ); ?> />
+						<?php
+						/* translators: %s: recommendation title or post ID. */
+						printf( esc_html__( 'Hide %s', 'mlpicks' ), esc_html( $title ?: '#' . $id ) );
+						?>
+					</label>
+					<span class="description"><?php echo esc_html( $reasons[ $reason ] ); ?></span>
+				</li>
+			<?php endforeach; ?>
+		</ul>
+	<?php endif; ?>
+	<?php
 }
 
 /**
@@ -154,6 +213,31 @@ function mlpicks_save_hand_picked_meta_box( int $post_id ): void {
 	$post_type = get_post_type( $post_id );
 	if ( $post_type && ! in_array( $post_type, mlpicks_get_enabled_post_types(), true ) ) {
 		return;
+	}
+
+	if ( isset( $_POST['mlpicks_dismissed'] ) && is_array( $_POST['mlpicks_dismissed'] ) ) {
+		$previous = MLPicks_Display::get_dismissed_recommendations( $post_id );
+		$updated  = array_fill_keys( $previous, true );
+		foreach ( wp_unslash( $_POST['mlpicks_dismissed'] ) as $id => $value ) {
+			$id = absint( $id );
+			if ( $id <= 0 || $id === $post_id ) {
+				continue;
+			}
+			if ( '1' === $value && ( isset( $updated[ $id ] ) || mlpicks_is_suggestable_post( $id ) ) ) {
+				$updated[ $id ] = true;
+			} elseif ( '0' === $value ) {
+				unset( $updated[ $id ] );
+			}
+		}
+		$updated = array_keys( $updated );
+		if ( $updated !== $previous ) {
+			if ( empty( $updated ) ) {
+				delete_post_meta( $post_id, '_mlpicks_dismissed_recommendations' );
+			} else {
+				update_post_meta( $post_id, '_mlpicks_dismissed_recommendations', $updated );
+			}
+			clean_post_cache( $post_id );
+		}
 	}
 
 	// 1. Save per-post hide setting (_mlpicks_hide).

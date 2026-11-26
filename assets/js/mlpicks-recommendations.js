@@ -105,8 +105,8 @@
 						container.style.display = 'none';
 						return;
 					}
-					var grid = container.querySelector( '.mlpicks-recommendations-grid, .mlpicks-recommendations-grid' );
-					if ( ! grid) {
+					var list = container.querySelector( '.mlpicks-recommendations-items, .mlpicks-recommendations-grid, .mlpicks-recommendations-list' );
+					if ( ! list) {
 						return;
 					}
 
@@ -114,7 +114,8 @@
 					for (var i = 0; i < data.items.length; i++) {
 						var item      = data.items[i];
 						var cardClass = item.thumb_url ? 'mlpicks-card-has-thumb' : 'mlpicks-card-no-thumb';
-						html         += '<li class="mlpicks-card mlpicks-card mlpicks-card-personalized ' + cardClass + '" data-discovery-type="personalized">';
+						var itemId    = parseInt( item.id, 10 ) || 0;
+						html         += '<li class="mlpicks-card mlpicks-card-personalized ' + cardClass + '" data-discovery-type="personalized"' + ( itemId > 0 ? ' data-related-id="' + itemId + '"' : '' ) + '>';
 						html         += '<a href="' + encodeURI( item.url ) + '" class="mlpicks-card-link">';
 						if (item.thumb_url) {
 							html += '<span class="mlpicks-thumb-wrap"><img src="' + encodeURI( item.thumb_url ) + '" class="mlpicks-thumb wp-post-image" alt="" loading="lazy" /></span>';
@@ -127,7 +128,7 @@
 						html += '</span>';
 						html += '</a></li>';
 					}
-					grid.innerHTML = html;
+					list.innerHTML = html;
 				}
 			)
 			.catch(
@@ -141,7 +142,7 @@
 	 * Find and hydrate all recommendation containers on the page.
 	 */
 	function init() {
-		var containers = document.querySelectorAll( '.mlpicks-recommendations-container, .mlpicks-recommendations-container' );
+		var containers = document.querySelectorAll( '.mlpicks-recommendations-container' );
 		for (var i = 0; i < containers.length; i++) {
 			hydrateContainer( containers[i] );
 		}

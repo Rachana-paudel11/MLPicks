@@ -8,7 +8,7 @@ Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Smart related posts and tailored content recommendations powered by a lightweight ML engine. Zero cloud APIs, instant loading, and privacy-first.
+Smart related posts and tailored content recommendations powered by a lightweight ML engine. Zero cloud APIs, fast precomputed loading, and privacy-first.
 
 == Description ==
 
@@ -39,14 +39,14 @@ Most site owners try to keep visitors around using standard related content plug
 
 MLPicks is built differently. It does all the heavy thinking quietly in the background so your frontend stays lightning fast:
 
-* **Instant Page Loads:** Recommendations are pre-calculated in the background. When someone visits a post, suggestions load in under a millisecond.
+* **Fast Page Loads:** Standard related post matches are pre-calculated in the background so frontend rendering avoids expensive full-corpus queries.
 * **Smart Content Matching:** Evaluates actual article content, reader journeys, and freshness—not just broad categories.
-* **On-Device Reader Tailoring:** Adapts to what each reader has been exploring during their visit, keeping all data private inside their own browser.
+* **Privacy-Respecting Reader Tailoring:** Recent reading history (post IDs and timestamps) is stored locally in the visitor's browser and sent anonymously to your own site's WordPress REST API for server-side ranking—no third-party servers or tracking cookies.
 * **Total Data Privacy:** No tracking cookies, no IP logging, and no visitor data ever leaves your server.
 
 = Machine Learning Architecture: How the ML Engine Works =
 
-Instead of locking up your MySQL database with slow queries, MLPicks combines mathematical vector space modeling, reader behavior paths, and logistic regression to deliver genuinely relevant suggestions at sub-millisecond speeds.
+Instead of locking up your MySQL database with slow queries, MLPicks combines mathematical vector space modeling, reader behavior paths, and logistic regression to deliver relevant suggestions from precomputed database tables.
 
 MLPicks is not a superficial wrapper around an external API. It features a genuine, self-hosted machine learning engine implemented in native PHP:
 
@@ -61,8 +61,8 @@ Candidate posts are scored through a multivariate logistic regression model with
 * **$x_4$ - Taxonomy Affinity:** Jaccard overlap between taxonomy terms, weighted by inverse category frequency.
 * **$x_5$ - Freshness Decay:** Continuous exponential half-life decay ($\exp(-\lambda \cdot \Delta t)$ with a 30-day half-life), ensuring newer posts receive a gentle, natural boost.
 
-**3. Continuous Online Learning via Mini-Batch SGD**
-The model automatically refines itself. As visitors interact with recommendations, an asynchronous background task runs Mini-Batch Stochastic Gradient Descent (SGD) with L2 regularization ($\lambda = 0.001$, $\eta = 0.05$). The weights ($w_0 \dots w_5$) continuously optimize for higher engagement without manual tuning.
+**3. Periodic Background Refinement via Mini-Batch SGD**
+A scheduled daily WordPress cron job refines model weights using Mini-Batch Stochastic Gradient Descent (SGD) with L2 regularization ($\lambda = 0.001$, $\eta = 0.05$) once sufficient interaction samples (at least 20 valid transitions) are available. Candidate weights are evaluated on a held-out 20% validation split and promoted only when validation loss improves.
 
 **4. Specialized Side-by-Side Comparison Model**
 MLPicks includes dedicated model weights calibrated specifically for comparison content (e.g., "Product A vs Product B"), identifying natural alternative choices and presenting them in high-converting comparison cards.
@@ -71,7 +71,7 @@ MLPicks includes dedicated model weights calibrated specifically for comparison 
 
 * **Precomputed Background Matching:** All similarity scoring, vector generation, and matrix calculations execute quietly via WordPress background cron jobs. Your frontend remains blazing fast.
 * **Dynamic Grid & List Layouts:** Present suggestions in clean, modern card grids or sleek horizontal list rows that seamlessly match any theme's typography and color scheme.
-* **Client-Side Dynamic Discovery:** With the `[mlpicks_recommendations]` shortcode, readers receive individualized suggestions calculated from their recent browsing session, without using server-side tracking cookies.
+* **Session-Tailored Dynamic Discovery:** With the `[mlpicks_recommendations]` shortcode, the browser stores recent post IDs and timestamps in `localStorage` (subject to visitor consent) and sends them anonymously to your site's local REST API so the server can rank individualized suggestions without tracking cookies.
 * **Side-by-Side Comparison (VS) Cards:** Automatically link product reviews and comparative articles with the `[mlpicks_comparison]` shortcode, complete with thumbnail teasers and feature highlights.
 * **Intelligent Thumbnail Fallbacks:** Automatically detects in-content images if no featured image is set, or falls back to an elegant typography-focused card layout to prevent broken images.
 * **Editorial Control & Hand-Picked Overrides:** Pin specific high-priority articles directly from the post editor sidebar, or hide recommendation boxes on specific landing pages with one click.
@@ -83,8 +83,8 @@ MLPicks includes dedicated model weights calibrated specifically for comparison 
 
 1. **Indexing:** When activated, MLPicks catalogs your published articles in the background, tokenizing content and building the TF-IDF term matrix.
 2. **Matching:** The 5-feature ML algorithm calculates correlation scores between articles and stores top candidates in an indexed database table (`wp_mlpicks_related`).
-3. **Instant Display:** When a reader views an article, MLPicks fetches precomputed matches with an indexed, single-row query (sub-millisecond execution).
-4. **Learning:** As visitors view and click recommended articles, anonymous interaction counts update aggregate transition probabilities. The SGD optimizer periodically tunes model weights for superior recommendation accuracy.
+3. **Fast Display:** When a reader views an article, MLPicks fetches precomputed matches with a single indexed database query rather than scanning all posts on each request.
+4. **Periodic Learning:** As visitors view and click recommended articles, anonymous interaction counts update aggregate transition probabilities. The daily SGD cron task periodically tunes model weights when validation loss improves.
 
 = Use Cases =
 
@@ -127,13 +127,13 @@ MLPicks includes dedicated model weights calibrated specifically for comparison 
 == Frequently Asked Questions ==
 
 = Does MLPicks slow down my website or increase server load? =
-No. MLPicks is engineered specifically to eliminate the performance penalties common to related posts plugins. All mathematical modeling, vector comparisons, and learning routines run asynchronously during idle background cron intervals. Frontend display relies on an indexed database lookup that executes in under 1 millisecond.
+No. Heavy mathematical modeling, vector comparisons, and training routines run asynchronously in WordPress cron jobs rather than on front-end page loads. Standard related-post boxes use an indexed precomputed lookup table.
 
 = How does MLPicks protect visitor privacy and comply with GDPR / CCPA? =
-MLPicks does not store IP addresses, does not use tracking cookies, does not collect personally identifiable information (PII), and never transmits data to third-party cloud servers. Tailored reader suggestions rely on anonymous client-side vector weights stored in the visitor's own browser storage. It is fully GDPR, CCPA, and ePrivacy compliant out of the box.
+MLPicks does not store IP addresses, does not use tracking cookies, does not collect personally identifiable information (PII), and never transmits data to third-party cloud servers. For tailored reader suggestions, the browser stores recent post IDs and timestamps in local storage (when permitted by visitor consent) and sends them anonymously to your site's own WordPress REST API for server-side ranking.
 
 = Does MLPicks work with page caching and CDNs? =
-Yes. Standard related post boxes render clean, static HTML that is 100% compatible with page caching plugins (such as WP Rocket, LiteSpeed Cache, W3 Total Cache) and CDN edge caching (Cloudflare, Fastly). When using the client-side tailored recommendations shortcode ([mlpicks_recommendations]), static placeholder cards are populated via lightweight JavaScript without busting your page cache.
+Yes. Standard related post boxes render static HTML compatible with page caching plugins and CDNs. When using the tailored recommendations shortcode ([mlpicks_recommendations]), skeleton placeholder cards reserve space in the layout and are replaced with ranked links via lightweight JavaScript and the local REST API without busting your page cache (exact layout stability depends on theme styles and image dimensions).
 
 = What makes MLPicks different from plugins that just use post categories? =
 Category-based plugins perform simplistic queries that often display completely irrelevant articles that happen to share a broad taxonomy term. MLPicks evaluates content using TF-IDF term rarity, Markov visitor navigation probabilities, taxonomy Jaccard affinity, popularity velocity, and exponential freshness decay, combined through a trained logistic regression model.
@@ -160,11 +160,14 @@ No. MLPicks runs entirely on your own WordPress server using optimized PHP algor
 MLPicks includes a versatile set of shortcodes to place recommendations anywhere in your content, templates, or block layouts:
 
 = [mlpicks] =
+
+`[mlpicks_related_articles]` is an alias with the same options.
 Renders algorithmic related articles based on the current post.
 * `count` (int): Number of cards to display (default: `4`, range: 1–12).
 * `heading` (string): Custom section title (e.g., `heading="Further Reading"`).
 * `layout` (string): Card presentation style: `grid` (default) or `list`.
 * `show_date` (string): Display publication dates: `yes` or `no` (default: `no`).
+* `show_category` and `show_reading_time` (string): Use `yes` or `no`, or omit to inherit Settings.
 * `fallback` (string): Fallback behavior when few matches exist: `hide` or `latest`.
 
 *Example:* `[mlpicks count="3" layout="grid" heading="Recommended Stories"]`
@@ -180,9 +183,11 @@ Displays dynamic content recommendations curated to the individual visitor's rea
 = [mlpicks_most_read] =
 Displays your site's most popular articles based on aggregate interaction metrics.
 * `count` (int): Number of articles to display (default: `4`).
-* `period` (int|string): Time window in days: `7`, `30`, or `all` (default: `30`).
+* `period` (int|string): Time window from `1` to `90` days, or `all` for lifetime totals (default: `30`). Larger numeric values use the 90-day window.
 * `heading` (string): Custom title (default: `Trending Now`).
 * `layout` (string): `grid` or `list`.
+
+* `show_category` and `show_reading_time` (string): Use `yes` or `no`, or omit to inherit Settings.
 
 *Example:* `[mlpicks_most_read count="4" period="7" heading="This Week's Top Stories"]`
 
@@ -192,15 +197,28 @@ Displays the newest published articles from your archive.
 * `heading` (string): Custom section title (default: `Recent articles`).
 * `layout` (string): `grid` or `list`.
 
+* `show_category` and `show_reading_time` (string): Use `yes` or `no`, or omit to inherit Settings.
+
 *Example:* `[mlpicks_recent_articles count="3" layout="list"]`
 
 = [mlpicks_comparison] =
 Displays specialized side-by-side comparison cards for product reviews and comparative articles.
 * `count` (int): Number of comparison cards to display (default: `2`).
 * `heading` (string): Custom section title (default: `Compare Alternatives`).
-* `layout` (string): `grid` or `list`.
+* `layout` (string): `side-by-side` (default) or `stacked`.
+* `compare_to` (string): Comma-separated post IDs to compare.
+* `meta_key` (string): An approved public field, such as `price` where configured.
 
-*Example:* `[mlpicks_comparison count="2" layout="grid"]`
+*Example:* `[mlpicks_comparison count="2" layout="stacked"]`
+
+= [mlpicks_inline] =
+
+Shows one eligible recommendation inside the article. It uses a hand-picked post first, then a saved related match, then a recent post if the latest fallback is enabled.
+
+* `heading` (string): Optional label. Omit it to use the inline heading from Settings.
+*Example:* `[mlpicks_inline heading="Read next:"]`
+
+Place the shortcode where you want the callout. Manual placement works with automatic placement off. To insert it automatically, enable automatic placement and the inline option in Settings. Automatic placement counts top-level paragraphs and requires a further paragraph after the insertion point.
 
 == Screenshots ==
 

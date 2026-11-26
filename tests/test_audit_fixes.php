@@ -246,7 +246,11 @@ function is_feed(): bool {
 }
 
 function has_shortcode( string $content, string $tag ): bool {
-	return str_contains( $content, '[' . $tag );
+	return 1 === preg_match( '/\[' . preg_quote( $tag, '/' ) . '(?=[\s\/\]])/', $content );
+}
+
+function wp_html_split( string $content ): array {
+	return preg_split( '/(<!--[\s\S]*?-->|<[^>]*>)/', $content, -1, PREG_SPLIT_DELIM_CAPTURE );
 }
 
 function get_post_format( $post = null ): string {
@@ -286,7 +290,7 @@ function get_post( $post_id = null ) {
 		'post_type'     => 'post',
 		'post_title'    => 'Mock Post',
 		'post_password' => '',
-		'post_content'  => 'Mock content.',
+		'post_content'  => $GLOBALS['_placement_content'] ?? 'Mock content.',
 		'post_excerpt'  => '',
 		'post_author'   => 1,
 	] );
@@ -298,7 +302,8 @@ function get_post_status( $post = null ): string { return 'publish'; }
 function get_post_meta( $id, string $key = '', bool $single = false ) {
 	$meta = [
 		'_mlpicks_hide'     => '0',
-		'_mlpicks_hand_picked' => '',
+		'_mlpicks_hand_picked' => $GLOBALS['_placement_picks'] ?? '',
+		'_mlpicks_dismissed_recommendations' => $GLOBALS['_placement_dismissals'][ $id ] ?? [],
 		'price'             => '99',
 		'_wc_private_field' => 'secret',
 		'wp_capabilities'   => 'a:1:{s:13:"administrator";b:1;}',
@@ -441,6 +446,19 @@ function register_rest_route( string $namespace, string $route, array $args = []
 	return true;
 }
 
+function rest_url( string $path = '' ): string {
+	return 'http://localhost/wp-json/' . ltrim( $path, '/' );
+}
+
+function shortcode_atts( array $pairs, $atts, string $shortcode = '' ): array {
+	$atts = (array) $atts;
+	$out  = [];
+	foreach ( $pairs as $name => $default ) {
+		$out[ $name ] = array_key_exists( $name, $atts ) ? $atts[ $name ] : $default;
+	}
+	return $out;
+}
+
 // --- Attachment / image ---
 function wp_attachment_is_image( int $attachment_id ): bool {
 	return true;
@@ -562,6 +580,7 @@ function get_permalink( $post = 0 ): string { return 'http://localhost/?p=' . (i
 function get_the_title( $post = 0 ): string { return 'Mock Post'; }
 function get_the_excerpt( $post = null ): string { return ''; }
 function get_post_thumbnail_id( $post = null ): int { return 0; }
+function has_post_thumbnail( $post = null ): bool { return false; }
 function wp_get_attachment_image_src( int $id, $size = 'thumbnail' ): ?array { return null; }
 function dbDelta( string $queries = '', bool $execute = true ): array { return []; }
 function maybe_serialize( $data ) { return is_array( $data ) ? serialize( $data ) : $data; }
@@ -569,10 +588,10 @@ function maybe_unserialize( $data ) { return is_serialized( $data ) ? unserializ
 function is_serialized( string $data ): bool { return false; }
 function wp_doing_cron(): bool { return false; }
 function wp_doing_ajax(): bool { return false; }
-function is_admin(): bool { return true; }
-function is_singular(): bool { return false; }
+function is_admin(): bool { return empty( $GLOBALS['_placement_frontend'] ); }
+function is_singular(): bool { return ! empty( $GLOBALS['_placement_frontend'] ); }
 function is_single(): bool { return false; }
-function in_the_loop(): bool { return false; }
+function in_the_loop(): bool { return ! empty( $GLOBALS['_placement_frontend'] ); }
 
 // dbDelta is in wp-admin; stub it since we may need it.
 if ( ! function_exists( 'dbDelta' ) ) {
@@ -582,6 +601,7 @@ if ( ! function_exists( 'dbDelta' ) ) {
 // --- Mock $wpdb ---
 class MockWpdb {
 	public string $prefix        = 'wp_';
+	public string $posts         = 'wp_posts';
 	public string $last_error    = '';
 	public int    $rows_affected = 0;
 	public bool   $simulate_error = false;
@@ -726,6 +746,41 @@ assert_true(
 assert_contains( 'I2 auto_place_related explicit-related guard present', 'has_explicit_related', $display_src );
 // Hand-picked priority path.
 assert_contains( 'I2 hand-picked priority in display', '_mlpicks_hand_picked', $display_src );
+
+$saved_placement_settings = $_option_store['mlpicks_settings'];
+$_option_store['mlpicks_settings']['auto_placement']    = 1;
+$_option_store['mlpicks_settings']['enable_inline']     = 1;
+$_option_store['mlpicks_settings']['inline_paragraph'] = 2;
+$GLOBALS['_placement_frontend'] = true;
+$GLOBALS['_placement_picks']    = [ 43 ];
+$GLOBALS['_placement_content']  = '<p>First</p><blockquote><p>Nested</p></blockquote><p>Second</p><p>Third</p>[dearcontentica]';
+
+assert_equals( 'Inline preview and renderer select the same saved hand-picked article', [ 'id' => 43, 'reason' => 'hand_picked' ], MLPicks_Display::get_inline_selection( 42 ) );
+assert_equals( 'Footer preview labels the selected hand-picked article', [ 43 => 'hand_picked' ], MLPicks_Display::get_related_selection( 42, 1, 'hide' ) );
+$GLOBALS['_placement_picks'] = [ 43, 45 ];
+$GLOBALS['_placement_dismissals'][42] = [ 43 ];
+assert_equals( 'Inline dismissal skips the pinned article and selects the next pin', [ 'id' => 45, 'reason' => 'hand_picked' ], MLPicks_Display::get_inline_selection( 42 ) );
+assert_equals( 'Footer dismissal skips the same pinned article', [ 45 => 'hand_picked' ], MLPicks_Display::get_related_selection( 42, 1, 'hide' ) );
+assert_equals( 'Dismissal does not affect another source post', [ 43 => 'hand_picked' ], MLPicks_Display::get_related_selection( 44, 1, 'hide' ) );
+unset( $GLOBALS['_placement_dismissals'] );
+assert_equals( 'Undo restores the original footer recommendation', [ 43 => 'hand_picked' ], MLPicks_Display::get_related_selection( 42, 1, 'hide' ) );
+$placement_html = MLPicks_Display::auto_place_related( '<p>First</p><blockquote><p>Nested</p></blockquote><p>Second</p><p>Third</p>' );
+assert_contains( 'Manual legacy footer keeps automatic callout after the second top-level paragraph', "<p>Second</p>\n<aside", $placement_html );
+assert_true( 'Inline card links to the selected article', str_contains( $placement_html, '?p=43' ) );
+
+MLPicks_Display::reset_rendered();
+$GLOBALS['_placement_content'] = '<p>Article body.</p>[mlpicks] [dearcontentica_inline]';
+assert_equals( 'Manual inline placement suppresses only the automatic copy', '<p>First</p><p>Second</p><p>Third</p>', MLPicks_Display::auto_place_related( '<p>First</p><p>Second</p><p>Third</p>' ) );
+assert_contains( 'Explicit inline shortcode uses its heading', 'Read this next', MLPicks_Display::inline_shortcode( [ 'heading' => 'Read this next' ] ) );
+assert_equals( 'Inline block does not duplicate an already rendered inline shortcode', '', MLPicks_Display::render_block( [ 'type' => 'inline' ] ) );
+
+MLPicks_Display::reset_rendered();
+$GLOBALS['_placement_content'] = '[mlpicks]';
+assert_equals( 'Automatic callout skips a post with no paragraph after the insertion point', '<p>First</p><p>Second</p>', MLPicks_Display::auto_place_related( '<p>First</p><p>Second</p>' ) );
+
+MLPicks_Display::reset_rendered();
+unset( $GLOBALS['_placement_frontend'], $GLOBALS['_placement_picks'], $GLOBALS['_placement_content'] );
+$_option_store['mlpicks_settings'] = $saved_placement_settings;
 
 // ===========================================================================
 // ISSUE 3 — Cache key signatures
@@ -1034,6 +1089,30 @@ echo "\n=== Issue 21: CSS EOF ===\n";
 // No trailing blank line(s) at end of file.
 $has_trailing_blank = (bool) preg_match( '/\n\s*\n\s*$/', $css_src );
 assert_true( 'I21 no trailing blank lines at EOF in mlpicks.css', ! $has_trailing_blank );
+
+// ===========================================================================
+// REGRESSION — Personalized recommendations hydration (grid & list layouts)
+// ===========================================================================
+echo "\n=== Regression: Personalized Recommendations Hydration ===\n";
+
+$rec_grid_html = MLPicks_Display::render_recommendations( [ 'layout' => 'grid', 'count' => 2, 'heading' => 'Rec Grid' ] );
+$rec_list_html = MLPicks_Display::render_recommendations( [ 'layout' => 'list', 'count' => 2, 'heading' => 'Rec List' ] );
+
+assert_contains( 'HYDRATE grid renders shared selector .mlpicks-recommendations-items', 'mlpicks-recommendations-items', $rec_grid_html );
+assert_contains( 'HYDRATE list renders shared selector .mlpicks-recommendations-items', 'mlpicks-recommendations-items', $rec_list_html );
+assert_contains( 'HYDRATE grid retains .mlpicks-recommendations-grid', 'mlpicks-recommendations-grid', $rec_grid_html );
+assert_contains( 'HYDRATE list retains .mlpicks-recommendations-list', 'mlpicks-recommendations-list', $rec_list_html );
+
+$rec_js_src = file_get_contents( $plugin_dir . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'js' . DIRECTORY_SEPARATOR . 'mlpicks-recommendations.js' );
+assert_contains( 'HYDRATE JS queries shared selector .mlpicks-recommendations-items', '.mlpicks-recommendations-items', $rec_js_src );
+
+$node_out  = [];
+$node_exit = 0;
+exec( 'node ' . escapeshellarg( __DIR__ . DIRECTORY_SEPARATOR . 'test_hydration_js.js' ) . ' 2>&1', $node_out, $node_exit );
+foreach ( $node_out as $line ) {
+	echo '  ' . $line . "\n";
+}
+assert_equals( 'HYDRATE Node.js DOM hydration test passes for both grid and list', 0, $node_exit );
 
 // ===========================================================================
 // Summary
