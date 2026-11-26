@@ -196,13 +196,40 @@ function mlpicks_add_plugin_action_links( array $links ): array {
 add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), 'mlpicks_add_plugin_action_links' );
 
 /**
- * Creates or updates the plugin database tables on activation.
+ * Verify required database tables exist in the current blog schema.
+ *
+ * @return bool True if all 5 tables exist.
+ */
+function mlpicks_verify_schema(): bool {
+	global $wpdb;
+	$tables = array(
+		$wpdb->prefix . 'mlpicks_clicks',
+		$wpdb->prefix . 'mlpicks_related',
+		$wpdb->prefix . 'mlpicks_transitions',
+		$wpdb->prefix . 'mlpicks_views',
+		$wpdb->prefix . 'mlpicks_vectors',
+	);
+	foreach ( $tables as $table ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) );
+		if ( $found !== $table ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/**
+ * Activate plugin for a single blog.
  *
  * @return void
  */
-function mlpicks_activate() {
+function mlpicks_activate_single_blog(): void {
 	mlpicks_install_tables();
-	update_option( 'mlpicks_db_version', MLPICKS_DB_VERSION );
+
+	if ( mlpicks_verify_schema() ) {
+		update_option( 'mlpicks_db_version', MLPICKS_DB_VERSION );
+	}
 
 	// Queue one-time backfill of existing published posts.
 	mlpicks_start_backfill();
@@ -211,7 +238,110 @@ function mlpicks_activate() {
 	}
 }
 
+/**
+ * Creates or updates the plugin database tables on activation.
+ * Supports network-wide multisite activation.
+ *
+ * @param bool $network_wide Whether activated across the entire multisite network.
+ * @return void
+ */
+function mlpicks_activate( bool $network_wide = false ): void {
+	if ( is_multisite() && $network_wide ) {
+		$blog_ids = get_sites( array( 'fields' => 'ids', 'number' => 0 ) );
+		foreach ( $blog_ids as $blog_id ) {
+			switch_to_blog( (int) $blog_id );
+			mlpicks_activate_single_blog();
+			restore_current_blog();
+		}
+	} else {
+		mlpicks_activate_single_blog();
+	}
+}
 register_activation_hook( __FILE__, 'mlpicks_activate' );
+
+/**
+ * Initialize new multisite blogs when plugin is network-activated.
+ *
+ * @param WP_Site|int $site New site instance or blog ID.
+ * @return void
+ */
+function mlpicks_on_new_blog( $site ): void {
+	if ( ! is_multisite() ) {
+		return;
+	}
+	$blog_id = is_object( $site ) && isset( $site->id ) ? (int) $site->id : (int) $site;
+	if ( $blog_id <= 0 ) {
+		return;
+	}
+
+	if ( ! function_exists( 'is_plugin_active_for_network' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+	}
+
+	if ( is_plugin_active_for_network( plugin_basename( __FILE__ ) ) ) {
+		switch_to_blog( $blog_id );
+		mlpicks_activate_single_blog();
+		restore_current_blog();
+	}
+}
+add_action( 'wp_initialize_site', 'mlpicks_on_new_blog' );
+
+/**
+ * Deactivate plugin for a single blog: unschedule all background crons and clear concurrency locks.
+ *
+ * @return void
+ */
+function mlpicks_deactivate_single_blog(): void {
+	$cron_hooks = array(
+		'mlpicks_process_backfill_batch',
+		'mlpicks_process_vector_backfill_batch',
+		'mlpicks_compute_related',
+		'mlpicks_compute_vector',
+		'mlpicks_nightly_views_rollup',
+		'mlpicks_cron_train_model',
+		'mlpicks_refresh_reciprocal_matches',
+		'mlpicks_refresh_global_idf_cron',
+		'mlpicks_train_ml_model',
+		'mlpicks_cron_index_new_posts',
+		'mlpicks_cron_cleanup',
+		'mlpicks_views_rollup_cron',
+		'mlpicks_cron_vector_backfill',
+		'mlpicks_cron_related_backfill',
+	);
+
+	foreach ( $cron_hooks as $hook ) {
+		$timestamp = wp_next_scheduled( $hook );
+		while ( false !== $timestamp ) {
+			wp_unschedule_event( $timestamp, $hook );
+			$timestamp = wp_next_scheduled( $hook );
+		}
+	}
+
+	delete_transient( 'mlpicks_backfill_lock' );
+	delete_transient( 'mlpicks_vector_backfill_lock' );
+	delete_transient( 'mlpicks_views_rollup_lock' );
+	delete_transient( 'mlpicks_cron_train_lock' );
+}
+
+/**
+ * Plugin deactivation hook. Cleans up scheduled cron jobs while safely preserving all data and settings.
+ *
+ * @param bool $network_wide Whether deactivated across the entire multisite network.
+ * @return void
+ */
+function mlpicks_deactivate( bool $network_wide = false ): void {
+	if ( is_multisite() && $network_wide ) {
+		$blog_ids = get_sites( array( 'fields' => 'ids', 'number' => 0 ) );
+		foreach ( $blog_ids as $blog_id ) {
+			switch_to_blog( (int) $blog_id );
+			mlpicks_deactivate_single_blog();
+			restore_current_blog();
+		}
+	} else {
+		mlpicks_deactivate_single_blog();
+	}
+}
+register_deactivation_hook( __FILE__, 'mlpicks_deactivate' );
 
 /**
  * Backwards-compatible template function aliases.

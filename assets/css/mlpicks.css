@@ -415,3 +415,124 @@
 	}
 }
 
+/* Category Pill Badge */
+.mlpicks-cat-pill {
+	position: absolute;
+	top: 0.5rem;
+	left: 0.5rem;
+	background-color: rgba(17, 24, 39, 0.78);
+	backdrop-filter: blur(4px);
+	-webkit-backdrop-filter: blur(4px);
+	color: #ffffff;
+	font-size: 0.6875rem;
+	font-weight: 600;
+	line-height: 1;
+	padding: 0.25rem 0.5rem;
+	border-radius: 9999px;
+	letter-spacing: 0.025em;
+	text-transform: uppercase;
+	pointer-events: none;
+	z-index: 2;
+}
+
+.mlpicks-cat-pill-inline {
+	position: static;
+	display: inline-block;
+	align-self: flex-start;
+	margin-bottom: 0.35rem;
+	background-color: color-mix(in srgb, currentColor 8%, transparent);
+	color: inherit;
+	border-radius: 4px;
+	padding: 0.2rem 0.4rem;
+}
+
+/* Reading Time */
+.mlpicks-card-reading-time {
+	font-size: inherit;
+	color: inherit;
+}
+
+/* Mid-Article Inline Recommendation Box (CTR Booster) */
+.mlpicks-inline-box {
+	margin: 2rem 0;
+	clear: both;
+}
+
+.mlpicks-inline-link {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	padding: 0.875rem 1.125rem;
+	text-decoration: none;
+	color: inherit;
+	background-color: color-mix(in srgb, currentColor 3%, transparent);
+	border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+	border-left: 4px solid #2271b1;
+	border-radius: 6px;
+	transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.mlpicks-inline-link:hover,
+.mlpicks-inline-link:focus-visible {
+	background-color: color-mix(in srgb, currentColor 6%, transparent);
+	border-color: color-mix(in srgb, currentColor 28%, transparent);
+	border-left-color: #135e96;
+	outline: none;
+}
+
+.mlpicks-inline-thumb-wrap {
+	flex-shrink: 0;
+	width: 52px;
+	height: 52px;
+	overflow: hidden;
+	border-radius: 4px;
+	background-color: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.mlpicks-inline-thumb {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+}
+
+.mlpicks-inline-text {
+	flex: 1 1 auto;
+	min-width: 0;
+	font-size: 0.95rem;
+	line-height: 1.4;
+}
+
+.mlpicks-inline-badge {
+	font-weight: 700;
+	color: #2271b1;
+	margin-right: 0.35rem;
+}
+
+.mlpicks-inline-title {
+	font-weight: 600;
+	color: inherit;
+	transition: color 0.15s ease;
+}
+
+.mlpicks-inline-link:hover .mlpicks-inline-title {
+	color: #2271b1;
+	text-decoration: underline;
+}
+
+.mlpicks-inline-arrow {
+	flex-shrink: 0;
+	font-size: 1.15rem;
+	color: color-mix(in srgb, currentColor 40%, transparent);
+	transition: transform 0.18s ease, color 0.18s ease;
+}
+
+.mlpicks-inline-link:hover .mlpicks-inline-arrow {
+	transform: translateX(3px);
+	color: #2271b1;
+}
+
+/* Block Editor Canvas Wrapper */
+.mlpicks-block-editor-wrapper {
+	margin: 1.5rem 0;
+}

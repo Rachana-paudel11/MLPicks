@@ -56,6 +56,9 @@ function mlpicks_handle_post_status_transition( string $new_status, string $old_
 		if ( ! wp_next_scheduled( 'mlpicks_compute_vector', array( $post_id ) ) ) {
 			wp_schedule_single_event( time(), 'mlpicks_compute_vector', array( $post_id ) );
 		}
+		if ( ! wp_next_scheduled( 'mlpicks_refresh_reciprocal_matches', array( $post_id ) ) ) {
+			wp_schedule_single_event( time(), 'mlpicks_refresh_reciprocal_matches', array( $post_id ) );
+		}
 		mlpicks_invalidate_discovery_cache();
 	} elseif ( 'publish' === $old_status && 'publish' !== $new_status ) {
 		// Unpublished or moved to draft/trash: clear cron and remove saved relationships, vector, and transitions.
@@ -82,6 +85,7 @@ function mlpicks_invalidate_discovery_cache(): void {
 	$current_salt = (int) get_option( 'mlpicks_discovery_cache_salt', 1 );
 	update_option( 'mlpicks_discovery_cache_salt', $current_salt + 1, false );
 }
+add_action( 'update_option_mlpicks_settings', 'mlpicks_invalidate_discovery_cache', 10, 0 );
 
 /**
  * Cleanup relationships when a post is permanently deleted.
@@ -172,6 +176,43 @@ function mlpicks_cron_compute_related( int $post_id ): void {
 add_action( 'mlpicks_compute_related', 'mlpicks_cron_compute_related' );
 
 /**
+ * WP-Cron handler for refreshing candidate older articles when a new article is published.
+ * Ensures a newly published article can appear on related older articles without manual resaves.
+ *
+ * @param int $post_id Post ID of the newly published article.
+ * @return void
+ */
+function mlpicks_cron_refresh_reciprocal_matches( int $post_id ): void {
+	if ( $post_id <= 0 ) {
+		return;
+	}
+	$categories = wp_get_post_categories( $post_id );
+	if ( empty( $categories ) ) {
+		return;
+	}
+	$related_sources = get_posts(
+		array(
+			'post_type'      => get_post_type( $post_id ) ?: 'post',
+			'post_status'    => 'publish',
+			'posts_per_page' => 5,
+			'post__not_in'   => array( $post_id ),
+			'category__in'   => $categories,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+		)
+	);
+	if ( ! empty( $related_sources ) ) {
+		foreach ( $related_sources as $src_id ) {
+			$src_id = (int) $src_id;
+			if ( $src_id > 0 && ! wp_next_scheduled( 'mlpicks_compute_related', array( $src_id ) ) ) {
+				wp_schedule_single_event( time(), 'mlpicks_compute_related', array( $src_id ) );
+			}
+		}
+	}
+}
+add_action( 'mlpicks_refresh_reciprocal_matches', 'mlpicks_cron_refresh_reciprocal_matches' );
+
+/**
  * Run matcher for a post and replace its rows in the database.
  *
  * @param int $post_id Post ID.
@@ -184,14 +225,17 @@ function mlpicks_compute_and_save_matches( int $post_id ): void {
 
 	global $wpdb;
 
+	// Store enough eligible rows (up to 16) to fully support user configurations up to 12 suggestions plus runtime exclusion buffer.
 	$matcher = new MLPicks_Matcher();
-	$related = $matcher->get_related( $post_id, 10 );
+	$related = $matcher->get_related( $post_id, 16 );
 
 	$table_name = $wpdb->prefix . 'mlpicks_related';
 
+	$wpdb->query( 'START TRANSACTION' );
+
 	// 1. Delete old rows where this post is the source post_id.
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-	$wpdb->query(
+	$delete_result = $wpdb->query(
 		$wpdb->prepare(
 			'DELETE FROM %i WHERE post_id = %d',
 			$table_name,
@@ -199,25 +243,40 @@ function mlpicks_compute_and_save_matches( int $post_id ): void {
 		)
 	);
 
-	if ( empty( $related ) ) {
+	if ( false === $delete_result || ! empty( $wpdb->last_error ) ) {
+		$wpdb->query( 'ROLLBACK' );
 		return;
 	}
 
-	// 2. Insert newly computed matches.
-	$updated_at = current_time( 'mysql', true );
-	foreach ( $related as $related_post_id => $score ) {
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-		$wpdb->query(
-			$wpdb->prepare(
-				'INSERT INTO %i (post_id, related_post_id, score, updated_at) VALUES (%d, %d, %f, %s)',
-				$table_name,
-				$post_id,
-				(int) $related_post_id,
-				(float) $score,
-				$updated_at
-			)
-		);
+	if ( ! empty( $related ) ) {
+		// 2. Insert newly computed matches.
+		$updated_at = current_time( 'mysql', true );
+		$insert_err = false;
+		foreach ( $related as $related_post_id => $score ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
+			$res = $wpdb->query(
+				$wpdb->prepare(
+					'INSERT INTO %i (post_id, related_post_id, score, updated_at) VALUES (%d, %d, %f, %s)',
+					$table_name,
+					$post_id,
+					(int) $related_post_id,
+					(float) $score,
+					$updated_at
+				)
+			);
+			if ( false === $res || ! empty( $wpdb->last_error ) ) {
+				$insert_err = true;
+				break;
+			}
+		}
+
+		if ( $insert_err ) {
+			$wpdb->query( 'ROLLBACK' );
+			return;
+		}
 	}
+
+	$wpdb->query( 'COMMIT' );
 }
 
 /**
@@ -261,12 +320,19 @@ function mlpicks_cron_process_backfill_batch(): void {
 		return;
 	}
 
+	// Concurrency lock to guard against overlapping workers.
+	if ( get_transient( 'mlpicks_backfill_lock' ) ) {
+		return;
+	}
+	set_transient( 'mlpicks_backfill_lock', 1, 120 );
+
 	$last_post_id  = (int) ( $state['last_post_id'] ?? 0 );
 	$enabled_types = mlpicks_get_enabled_post_types();
 	if ( empty( $enabled_types ) ) {
 		$state['status']     = 'completed';
 		$state['updated_at'] = current_time( 'mysql', true );
 		update_option( 'mlpicks_backfill_state', $state, false );
+		delete_transient( 'mlpicks_backfill_lock' );
 		return;
 	}
 
@@ -291,23 +357,45 @@ function mlpicks_cron_process_backfill_batch(): void {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- $sql is prepared above.
 	$post_ids = $wpdb->get_col( $sql );
 
+	if ( ! empty( $wpdb->last_error ) ) {
+		delete_transient( 'mlpicks_backfill_lock' );
+		$retries = (int) ( $state['retries'] ?? 0 );
+		if ( $retries < 3 ) {
+			$state['retries']    = $retries + 1;
+			$state['updated_at'] = current_time( 'mysql', true );
+			update_option( 'mlpicks_backfill_state', $state, false );
+			wp_schedule_single_event( time() + 60, 'mlpicks_process_backfill_batch' );
+		} else {
+			$state['status']     = 'failed';
+			$state['error']      = 'Database query failure during backfill.';
+			$state['updated_at'] = current_time( 'mysql', true );
+			update_option( 'mlpicks_backfill_state', $state, false );
+		}
+		return;
+	}
+
 	if ( empty( $post_ids ) ) {
 		// Completed all published posts.
 		$state['status']     = 'completed';
 		$state['updated_at'] = current_time( 'mysql', true );
 		update_option( 'mlpicks_backfill_state', $state, false );
+		delete_transient( 'mlpicks_backfill_lock' );
 		return;
 	}
 
 	foreach ( $post_ids as $pid ) {
 		$pid = (int) $pid;
-		mlpicks_compute_and_save_matches( $pid );
+		// Revalidate item eligibility while queued.
+		if ( mlpicks_is_suggestable_post( $pid ) ) {
+			mlpicks_compute_and_save_matches( $pid );
+		}
 		$state['last_post_id'] = $pid;
 		$state['processed']    = ( (int) ( $state['processed'] ?? 0 ) ) + 1;
 	}
 
 	$state['updated_at'] = current_time( 'mysql', true );
 	update_option( 'mlpicks_backfill_state', $state, false );
+	delete_transient( 'mlpicks_backfill_lock' );
 
 	if ( count( $post_ids ) < 20 ) {
 		// Reached the end.
@@ -343,12 +431,32 @@ add_action( 'mlpicks_compute_vector', 'mlpicks_cron_compute_vector' );
  * @return array<string, mixed> Training summary.
  */
 function mlpicks_cron_train_ml_model(): array {
+	if ( get_transient( 'mlpicks_training_lock' ) ) {
+		return array( 'status' => 'locked' );
+	}
+	set_transient( 'mlpicks_training_lock', 1, 300 );
+
 	if ( ! class_exists( 'MLPicks_ML' ) ) {
 		require_once plugin_dir_path( __FILE__ ) . 'class-mlpicks-ml.php';
 	}
-	return MLPicks_ML::train_model();
+	$result = MLPicks_ML::train_model();
+	delete_transient( 'mlpicks_training_lock' );
+	return $result;
 }
 add_action( 'mlpicks_train_ml_model', 'mlpicks_cron_train_ml_model' );
+add_action( 'mlpicks_cron_train_model', 'mlpicks_cron_train_ml_model' );
+
+/**
+ * Schedule recurring training cron if not already scheduled.
+ *
+ * @return void
+ */
+function mlpicks_schedule_training_cron(): void {
+	if ( ! wp_next_scheduled( 'mlpicks_cron_train_model' ) ) {
+		wp_schedule_event( time(), 'daily', 'mlpicks_cron_train_model' );
+	}
+}
+add_action( 'init', 'mlpicks_schedule_training_cron' );
 
 /**
  * Start or resume the batch vector backfill process.
@@ -395,12 +503,19 @@ function mlpicks_cron_process_vector_backfill_batch(): void {
 		return;
 	}
 
+	// Concurrency lock to guard against overlapping workers.
+	if ( get_transient( 'mlpicks_vector_backfill_lock' ) ) {
+		return;
+	}
+	set_transient( 'mlpicks_vector_backfill_lock', 1, 120 );
+
 	$last_post_id  = (int) ( $state['last_post_id'] ?? 0 );
 	$enabled_types = function_exists( 'mlpicks_get_enabled_post_types' ) ? mlpicks_get_enabled_post_types() : array( 'post' );
 	if ( empty( $enabled_types ) ) {
 		$state['status']     = 'completed';
 		$state['updated_at'] = current_time( 'mysql', true );
 		update_option( 'mlpicks_vector_backfill_state', $state, false );
+		delete_transient( 'mlpicks_vector_backfill_lock' );
 		return;
 	}
 
@@ -425,16 +540,34 @@ function mlpicks_cron_process_vector_backfill_batch(): void {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
 	$post_ids = $wpdb->get_col( $sql );
 
+	if ( ! empty( $wpdb->last_error ) ) {
+		delete_transient( 'mlpicks_vector_backfill_lock' );
+		$retries = (int) ( $state['retries'] ?? 0 );
+		if ( $retries < 3 ) {
+			$state['retries']    = $retries + 1;
+			$state['updated_at'] = current_time( 'mysql', true );
+			update_option( 'mlpicks_vector_backfill_state', $state, false );
+			wp_schedule_single_event( time() + 60, 'mlpicks_process_vector_backfill_batch' );
+		} else {
+			$state['status']     = 'failed';
+			$state['error']      = 'Database query failure during vector backfill.';
+			$state['updated_at'] = current_time( 'mysql', true );
+			update_option( 'mlpicks_vector_backfill_state', $state, false );
+		}
+		return;
+	}
+
 	if ( empty( $post_ids ) ) {
 		$state['status']     = 'completed';
 		$state['updated_at'] = current_time( 'mysql', true );
 		update_option( 'mlpicks_vector_backfill_state', $state, false );
+		delete_transient( 'mlpicks_vector_backfill_lock' );
 		return;
 	}
 
 	foreach ( $post_ids as $pid ) {
 		$pid = (int) $pid;
-		if ( function_exists( 'mlpicks_compute_and_save_vector' ) ) {
+		if ( mlpicks_is_suggestable_post( $pid ) && function_exists( 'mlpicks_compute_and_save_vector' ) ) {
 			mlpicks_compute_and_save_vector( $pid );
 		}
 		$state['last_post_id'] = $pid;
@@ -443,6 +576,7 @@ function mlpicks_cron_process_vector_backfill_batch(): void {
 
 	$state['updated_at'] = current_time( 'mysql', true );
 	update_option( 'mlpicks_vector_backfill_state', $state, false );
+	delete_transient( 'mlpicks_vector_backfill_lock' );
 
 	if ( count( $post_ids ) < 20 ) {
 		$state['status'] = 'completed';
@@ -454,9 +588,9 @@ function mlpicks_cron_process_vector_backfill_batch(): void {
 add_action( 'mlpicks_process_vector_backfill_batch', 'mlpicks_cron_process_vector_backfill_batch' );
 
 /**
- * Retrieve cached global IDF dictionary or recalculate if missing.
+ * Retrieve cached global IDF dictionary or return fallback without blocking foreground requests.
  *
- * @return array{total_docs: int, df: array<string, int>, updated_at: string} Global IDF dataset.
+ * @return array{total_docs: int, df: array<string, int>, updated_at: string, generation: int} Global IDF dataset.
  */
 function mlpicks_get_global_idf(): array {
 	$cached = get_option( 'mlpicks_global_idf_cache', null );
@@ -464,13 +598,23 @@ function mlpicks_get_global_idf(): array {
 		return $cached;
 	}
 
-	return mlpicks_refresh_global_idf();
+	// Do NOT scan whole corpus synchronously on public request; schedule background recalculation.
+	if ( ! wp_next_scheduled( 'mlpicks_refresh_global_idf_cron' ) ) {
+		wp_schedule_single_event( time(), 'mlpicks_refresh_global_idf_cron' );
+	}
+
+	return array(
+		'total_docs' => 1,
+		'df'         => array(),
+		'updated_at' => current_time( 'mysql', true ),
+		'generation' => 0,
+	);
 }
 
 /**
- * Recalculate global document frequency (DF) across all published eligible posts.
+ * Recalculate global document frequency (DF) across published eligible posts in background.
  *
- * @return array{total_docs: int, df: array<string, int>, updated_at: string} Global IDF dataset.
+ * @return array{total_docs: int, df: array<string, int>, updated_at: string, generation: int} Global IDF dataset.
  */
 function mlpicks_refresh_global_idf(): array {
 	global $wpdb;
@@ -480,17 +624,21 @@ function mlpicks_refresh_global_idf(): array {
 	}
 
 	$type_placeholders = implode( ',', array_fill( 0, count( $enabled_types ), '%s' ) );
+	$max_corpus_limit  = (int) apply_filters( 'mlpicks_idf_max_posts', 2000 );
+	$query_params      = array_merge( $enabled_types, array( $max_corpus_limit ) );
 
-	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- IN clause placeholders cannot be prepared.
+	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	$sql = $wpdb->prepare(
 		"SELECT ID, post_title, post_excerpt, LEFT(post_content, 1500) AS post_content 
 		FROM {$wpdb->posts} 
 		WHERE post_status = 'publish' 
 		AND post_password = '' 
-		AND post_type IN ($type_placeholders)",
-		...$enabled_types
+		AND post_type IN ($type_placeholders) 
+		ORDER BY ID DESC 
+		LIMIT %d",
+		...$query_params
 	);
-	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
 	$posts = $wpdb->get_results( $sql );
@@ -513,16 +661,20 @@ function mlpicks_refresh_global_idf(): array {
 		}
 	}
 
-	$idf_data = array(
+	$generation = (int) get_option( 'mlpicks_idf_generation', 0 ) + 1;
+	$idf_data   = array(
 		'total_docs' => $total_docs,
 		'df'         => $df,
 		'updated_at' => current_time( 'mysql', true ),
+		'generation' => $generation,
 	);
 
 	update_option( 'mlpicks_global_idf_cache', $idf_data, false );
+	update_option( 'mlpicks_idf_generation', $generation, false );
 	update_option( 'mlpicks_idf_last_post_count', $total_docs, false );
 	return $idf_data;
 }
+add_action( 'mlpicks_refresh_global_idf_cron', 'mlpicks_refresh_global_idf' );
 
 /**
  * Check whether global IDF cache has become stale due to corpus growth or shrinkage (>= 25% drift).

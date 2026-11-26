@@ -102,6 +102,7 @@
 			.then(
 				function (data) {
 					if ( ! data || ! data.items || ! Array.isArray( data.items ) || data.items.length === 0) {
+						container.style.display = 'none';
 						return;
 					}
 					var grid = container.querySelector( '.mlpicks-recommendations-grid, .mlpicks-recommendations-grid' );
@@ -129,7 +130,11 @@
 					grid.innerHTML = html;
 				}
 			)
-			.catch( function () {} );
+			.catch(
+				function () {
+					container.style.display = 'none';
+				}
+			);
 	}
 
 	/**

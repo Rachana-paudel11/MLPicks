@@ -133,6 +133,10 @@ function mlpicks_check_db_version(): void {
 			}
 		}
 
+		if ( function_exists( 'mlpicks_verify_schema' ) && ! mlpicks_verify_schema() ) {
+			return;
+		}
+
 		update_option( 'mlpicks_db_version', MLPICKS_DB_VERSION );
 	}
 }
@@ -403,6 +407,13 @@ function mlpicks_handle_click_tracking( WP_REST_Request $request ): WP_REST_Resp
 	}
 
 	if ( ! $is_valid_suggestion ) {
+		// Permit valid suggestable pairs of enabled post types (comparison competitors, inline callouts, and fallback cards).
+		if ( mlpicks_is_suggestable_post( $post_id ) && mlpicks_is_suggestable_post( $related_post_id ) ) {
+			$is_valid_suggestion = true;
+		}
+	}
+
+	if ( ! $is_valid_suggestion ) {
 		return new WP_REST_Response( array( 'error' => 'not_a_suggestion' ), 400 );
 	}
 
@@ -411,7 +422,7 @@ function mlpicks_handle_click_tracking( WP_REST_Request $request ): WP_REST_Resp
 	$today        = current_time( 'Y-m-d', true );
 
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-	$wpdb->query(
+	$result = $wpdb->query(
 		$wpdb->prepare(
 			'INSERT INTO %i (post_id, related_post_id, day, clicks, impressions) 
 			VALUES (%d, %d, %s, 1, 0) 
@@ -422,6 +433,10 @@ function mlpicks_handle_click_tracking( WP_REST_Request $request ): WP_REST_Resp
 			$today
 		)
 	);
+
+	if ( false === $result || ! empty( $wpdb->last_error ) ) {
+		return new WP_REST_Response( array( 'error' => 'db_error' ), 500 );
+	}
 
 	return new WP_REST_Response( array( 'success' => true ), 200 );
 }
@@ -585,7 +600,10 @@ function mlpicks_handle_impression_tracking( WP_REST_Request $request ): WP_REST
 	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
-	$wpdb->query( $sql );
+	$res = $wpdb->query( $sql );
+	if ( false === $res || ! empty( $wpdb->last_error ) ) {
+		return new WP_REST_Response( array( 'error' => 'db_error' ), 500 );
+	}
 
 	return new WP_REST_Response( array( 'recorded' => count( $valid_ids ) ), 200 );
 }
@@ -713,7 +731,7 @@ function mlpicks_handle_view_tracking( WP_REST_Request $request ): WP_REST_Respo
 	$today       = current_time( 'Y-m-d', true );
 
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-	$wpdb->query(
+	$view_res = $wpdb->query(
 		$wpdb->prepare(
 			'INSERT INTO %i (post_id, day, views) VALUES (%d, %s, 1) ON DUPLICATE KEY UPDATE views = views + 1',
 			$table_views,
@@ -721,6 +739,10 @@ function mlpicks_handle_view_tracking( WP_REST_Request $request ): WP_REST_Respo
 			$today
 		)
 	);
+
+	if ( false === $view_res || ! empty( $wpdb->last_error ) ) {
+		return new WP_REST_Response( array( 'error' => 'db_error' ), 500 );
+	}
 
 	$transition_recorded = false;
 	if ( $from_post_id > 0 && $from_post_id !== $post_id ) {
@@ -744,6 +766,11 @@ function mlpicks_handle_view_tracking( WP_REST_Request $request ): WP_REST_Respo
  * @return bool True on successful roll-up commit, false on failure/rollback.
  */
 function mlpicks_run_views_rollup(): bool {
+	if ( get_transient( 'mlpicks_views_rollup_lock' ) ) {
+		return false;
+	}
+	set_transient( 'mlpicks_views_rollup_lock', 1, 300 );
+
 	global $wpdb;
 	$table_views = $wpdb->prefix . 'mlpicks_views';
 	$cutoff_date = gmdate( 'Y-m-d', strtotime( '-90 days' ) );
@@ -778,14 +805,16 @@ function mlpicks_run_views_rollup(): bool {
 		)
 	);
 
-	if ( false === $insert_res || false === $delete_res ) {
+	if ( false === $insert_res || false === $delete_res || ! empty( $wpdb->last_error ) ) {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$wpdb->query( 'ROLLBACK' );
+		delete_transient( 'mlpicks_views_rollup_lock' );
 		return false;
 	}
 
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 	$wpdb->query( 'COMMIT' );
+	delete_transient( 'mlpicks_views_rollup_lock' );
 	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	return true;
 }
@@ -813,16 +842,25 @@ function mlpicks_enqueue_view_beacon(): void {
 		return;
 	}
 
+	$settings       = mlpicks_get_settings();
+	$ignore_editors = ! isset( $settings['ignore_editor_views'] ) || ! empty( $settings['ignore_editor_views'] );
+	if ( $ignore_editors && current_user_can( 'edit_posts' ) ) {
+		return;
+	}
+
 	$post_id = get_queried_object_id();
 	if ( ! $post_id || ! mlpicks_is_suggestable_post( $post_id ) ) {
 		return;
 	}
 
 	$endpoint = rest_url( 'mlpicks/v1/view' );
-	$script   = sprintf(
-		'(function(){try{var p=%d,u=%s;if(!p||!u)return;var c=true;if(typeof window.mlpicks_has_consent==="function"){c=Boolean(window.mlpicks_has_consent());}else if(typeof window.wp_has_consent==="function"){c=Boolean(window.wp_has_consent("preferences"));}else if(window.Cookiebot&&window.Cookiebot.consent&&!window.Cookiebot.consent.preferences){c=false;}else if(typeof window.cmplz_has_consent==="function"&&!window.cmplz_has_consent("preferences")){c=false;}var prev=0;if(c&&window.localStorage){prev=parseInt(localStorage.getItem("mlpicks_last_post"),10)||0;localStorage.setItem("mlpicks_last_post",p);var h=[];try{h=JSON.parse(localStorage.getItem("mlpicks_history"))||[];}catch(e){}if(!Array.isArray(h)){h=[];}h=h.filter(function(i){return i&&i.id!==p;});h.unshift({id:p,time:Math.floor(Date.now()/1000)});if(h.length>10){h=h.slice(0,10);}localStorage.setItem("mlpicks_history",JSON.stringify(h));}if(window.localStorage){var d=new Date().toISOString().slice(0,10);var k="mlpicks_v_"+p+"_"+d;if(localStorage.getItem(k))return;localStorage.setItem(k,"1");}var payload={post_id:p};if(c&&prev&&prev>0&&prev!==p){payload.from_post_id=prev;}var b=JSON.stringify(payload);if(navigator.sendBeacon&&window.Blob){navigator.sendBeacon(u,new Blob([b],{type:"application/json"}));}else if(window.fetch){fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:b,keepalive:true}).catch(function(){});}}catch(e){}})();',
+	$site_id  = (int) get_current_blog_id();
+
+	$script = sprintf(
+		'(function(){try{if(document.cookie&&document.cookie.indexOf("wordpress_logged_in_")!==-1)return;var p=%d,u=%s,siteId=%d;if(!p||!u)return;var c=true;if(typeof window.mlpicks_has_consent==="function"){c=Boolean(window.mlpicks_has_consent());}else if(typeof window.wp_has_consent==="function"){c=Boolean(window.wp_has_consent("preferences"));}else if(window.Cookiebot&&window.Cookiebot.consent&&!window.Cookiebot.consent.preferences){c=false;}else if(typeof window.cmplz_has_consent==="function"&&!window.cmplz_has_consent("preferences")){c=false;}var sk="mlpicks_site_"+siteId+"_";if(!c&&window.localStorage){try{localStorage.removeItem(sk+"history");localStorage.removeItem(sk+"last_post");}catch(e){}}var prev=0;if(c&&window.localStorage){prev=parseInt(localStorage.getItem(sk+"last_post"),10)||0;localStorage.setItem(sk+"last_post",p);var h=[];try{h=JSON.parse(localStorage.getItem(sk+"history"))||[];}catch(e){}if(!Array.isArray(h)){h=[];}h=h.filter(function(i){return i&&i.id!==p;});h.unshift({id:p,time:Math.floor(Date.now()/1000)});if(h.length>10){h=h.slice(0,10);}localStorage.setItem(sk+"history",JSON.stringify(h));}if(window.localStorage){var d=new Date().toISOString().slice(0,10);var todayKey=sk+"v_"+p+"_"+d;if(localStorage.getItem(todayKey))return;try{for(var i=localStorage.length-1;i>=0;i--){var k=localStorage.key(i);if(k&&k.indexOf(sk+"v_")===0&&k.indexOf("_"+d)===-1){localStorage.removeItem(k);}}}catch(e){}localStorage.setItem(todayKey,"1");}var payload={post_id:p};if(c&&prev&&prev>0&&prev!==p){payload.from_post_id=prev;}var b=JSON.stringify(payload);if(navigator.sendBeacon&&window.Blob){navigator.sendBeacon(u,new Blob([b],{type:"application/json"}));}else if(window.fetch){fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:b,keepalive:true}).catch(function(){});}}catch(e){}})();',
 		(int) $post_id,
-		wp_json_encode( esc_url_raw( $endpoint ) )
+		wp_json_encode( esc_url_raw( $endpoint ) ),
+		$site_id
 	);
 
 	wp_register_script( 'mlpicks-view-beacon', false, array(), '1.3.2', true );
@@ -872,19 +910,36 @@ function mlpicks_record_transition( int $from_post_id, int $to_post_id, float $w
 		)
 	);
 
-	return false !== $result;
+	if ( false !== $result ) {
+		mlpicks_clear_transitions_cache();
+		return true;
+	}
+
+	return false;
 }
 
 /**
  * Retrieve observed transitions and weights originating from a source post.
+ * Uses in-memory memoization per blog ID to avoid redundant database queries during candidate ranking.
  *
- * @param int $from_post_id Source post ID.
+ * @param int $from_post_id Source post ID. If -1, clears the memoization cache.
  * @return array<int, float> Map of to_post_id => weight sorted descending by weight.
  */
 function mlpicks_get_post_transitions( int $from_post_id ): array {
+	static $transitions_cache = array();
+	if ( -1 === $from_post_id ) {
+		$transitions_cache = array();
+		return array();
+	}
+
 	$from_post_id = absint( $from_post_id );
 	if ( $from_post_id <= 0 ) {
 		return array();
+	}
+
+	$blog_id = function_exists( 'get_current_blog_id' ) ? (int) get_current_blog_id() : 1;
+	if ( isset( $transitions_cache[ $blog_id ][ $from_post_id ] ) ) {
+		return $transitions_cache[ $blog_id ][ $from_post_id ];
 	}
 
 	global $wpdb;
@@ -900,25 +955,37 @@ function mlpicks_get_post_transitions( int $from_post_id ): array {
 		ARRAY_A
 	);
 
-	if ( empty( $results ) ) {
-		return array();
-	}
-
 	$transitions = array();
-	foreach ( $results as $row ) {
-		$transitions[ (int) $row['to_post_id'] ] = (float) $row['weight'];
+	if ( ! empty( $results ) ) {
+		foreach ( $results as $row ) {
+			$transitions[ (int) $row['to_post_id'] ] = (float) $row['weight'];
+		}
 	}
 
+	$transitions_cache[ $blog_id ][ $from_post_id ] = $transitions;
 	return $transitions;
 }
 
 /**
- * Calculate Laplace-smoothed conditional transition probability P(to | from).
+ * Invalidate in-memory post transitions memoization cache.
+ *
+ * @return void
+ */
+function mlpicks_clear_transitions_cache(): void {
+	mlpicks_get_post_transitions( -1 );
+}
+
+/**
+ * Calculate Laplace-damped conditional transition probability score P(to | from).
+ *
+ * Evaluates empirical transition frequency smoothed by pseudo-count alpha in the denominator:
+ * score = weight / ( total_weight + alpha ). Unseen edges evaluate to 0.0 to prevent
+ * unobserved candidate distortion while dampening scores for sparse source posts.
  *
  * @param int   $from_post_id Originating post ID.
  * @param int   $to_post_id   Target post ID.
  * @param float $alpha        Optional. Smoothing pseudo-count (default 0.5).
- * @return float Smoothed transition probability score in [0.0, 1.0].
+ * @return float Damped transition probability score in [0.0, 1.0].
  */
 function mlpicks_get_transition_probability( int $from_post_id, int $to_post_id, float $alpha = 0.5 ): float {
 	$transitions = mlpicks_get_post_transitions( $from_post_id );
@@ -964,6 +1031,8 @@ function mlpicks_delete_post_transitions( int $post_id ): int {
 			$post_id
 		)
 	);
+
+	mlpicks_clear_transitions_cache();
 
 	return false !== $deleted ? (int) $deleted : 0;
 }

@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MLPicks - WordPress Plugin Banner Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: #0f172a;
+      color: #f8fafc;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      padding: 40px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 1200px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 36px;
+    }
+    header {
+      text-align: center;
+    }
+    h1 {
+      font-size: 28px;
+      font-weight: 800;
+      color: #ffffff;
+      letter-spacing: -0.5px;
+      margin-bottom: 8px;
+    }
+    h1 span {
+      background: linear-gradient(135deg, #818cf8 0%, #a78bfa 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    p.subtitle {
+      color: #94a3b8;
+      font-size: 14px;
+    }
+    .badge-bar {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+    .status-badge.green {
+      color: #34d399;
+      border-color: rgba(52, 211, 153, 0.25);
+      background: rgba(52, 211, 153, 0.08);
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5);
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #334155;
+    }
+    .card-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #f1f5f9;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-meta {
+      font-size: 13px;
+      color: #94a3b8;
+    }
+    .banner-wrapper {
+      position: relative;
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
+      background: #fff;
+    }
+    .banner-wrapper img, .banner-wrapper svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .btn-group {
+      display: flex;
+      gap: 12px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+    }
+    .btn-primary {
+      background: #4f46e5;
+      color: #fff;
+    }
+    .btn-primary:hover {
+      background: #4338ca;
+    }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+    /* WP Directory Mockup */
+    .wp-mockup {
+      background: #f0f0f1;
+      border-radius: 12px;
+      overflow: hidden;
+      color: #3c434a;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+    }
+    .wp-header {
+      background: #1d2327;
+      color: #fff;
+      padding: 12px 20px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .wp-content {
+      padding: 24px;
+    }
+    .wp-meta {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-top: 16px;
+    }
+    .wp-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 20px;
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+    }
+    .wp-details h3 {
+      font-size: 22px;
+      font-weight: 700;
+      color: #1d2327;
+    }
+    .wp-details p {
+      font-size: 13px;
+      color: #64748b;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>MLPicks <span>Banner Design</span></h1>
+      <p class="subtitle">Standardized WordPress Plugin Directory High-Resolution Assets</p>
+      <div class="badge-bar">
+        <span class="status-badge green">✓ Exact 1544×500 px (2x Retina)</span>
+        <span class="status-badge green">✓ Exact 772×250 px (1x Standard)</span>
+        <span class="status-badge">100% WordPress.org SVN Compliant</span>
+        <span class="status-badge">Lossless Vector SVG Included</span>
+      </div>
+    </header>
+
+    <!-- Retina 1544x500 Preview -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <span>High-DPI Retina Banner</span>
+          <span style="font-size: 12px; color: #818cf8; background: rgba(99,102,241,0.15); padding: 3px 8px; border-radius: 4px;">banner-1544x500.png / .svg</span>
+        </div>
+        <div class="card-meta">Required size: 1544 × 500 px (3.088 : 1)</div>
+      </div>
+      <div class="banner-wrapper">
+        <img src="banner-1544x500.svg" alt="MLPicks Banner 1544x500" />
+      </div>
+      <div class="btn-group">
+        <a href="banner-1544x500.png" download="banner-1544x500.png" class="btn btn-primary">⬇ Download banner-1544x500.png</a>
+        <a href="banner-1544x500.svg" download="banner-1544x500.svg" class="btn btn-secondary">⬇ Download banner-1544x500.svg</a>
+      </div>
+    </div>
+
+    <!-- Standard 772x250 Preview -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <span>Standard Resolution Banner</span>
+          <span style="font-size: 12px; color: #818cf8; background: rgba(99,102,241,0.15); padding: 3px 8px; border-radius: 4px;">banner-772x250.png / .svg</span>
+        </div>
+        <div class="card-meta">Required size: 772 × 250 px (1x fallback)</div>
+      </div>
+      <div class="banner-wrapper" style="max-width: 772px; margin: 0 auto;">
+        <img src="banner-772x250.svg" alt="MLPicks Banner 772x250" />
+      </div>
+      <div class="btn-group" style="justify-content: center;">
+        <a href="banner-772x250.png" download="banner-772x250.png" class="btn btn-primary">⬇ Download banner-772x250.png</a>
+        <a href="banner-772x250.svg" download="banner-772x250.svg" class="btn btn-secondary">⬇ Download banner-772x250.svg</a>
+      </div>
+    </div>
+
+    <!-- WordPress Directory Mockup Simulation -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">WordPress.org Directory Real-World Simulation</div>
+        <div class="card-meta">How it renders live on your WordPress plugin listing page</div>
+      </div>
+      <div class="wp-mockup">
+        <div class="wp-header">
+          <div>WordPress.org &gt; Plugins &gt; MLPicks</div>
+          <div style="color: #94a3b8;">★ ★ ★ ★ ★ (5.0)</div>
+        </div>
+        <div class="banner-wrapper" style="border-radius: 0;">
+          <img src="banner-1544x500.svg" alt="MLPicks Banner Mockup" />
+        </div>
+        <div class="wp-content">
+          <div class="wp-meta">
+            <div class="wp-icon">ML</div>
+            <div class="wp-details">
+              <h3>MLPicks – Smart Related Posts &amp; Content Recommendations</h3>
+              <p>By Rachana Paudel • Active installations: 1,000+ • Tested up to WP 7.1</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</body>
+</html>

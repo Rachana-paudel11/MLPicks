@@ -27,7 +27,7 @@ function mlpicks_register_hand_picked_meta_box(): void {
 		);
 	}
 }
-// Optional manual registration hook: add_action( 'add_meta_boxes', 'mlpicks_register_hand_picked_meta_box' ).
+add_action( 'add_meta_boxes', 'mlpicks_register_hand_picked_meta_box' );
 
 /**
  * Render the hand-picked suggestions meta box.
@@ -151,6 +151,11 @@ function mlpicks_save_hand_picked_meta_box( int $post_id ): void {
 		return;
 	}
 
+	$post_type = get_post_type( $post_id );
+	if ( $post_type && ! in_array( $post_type, mlpicks_get_enabled_post_types(), true ) ) {
+		return;
+	}
+
 	// 1. Save per-post hide setting (_mlpicks_hide).
 	if ( ! empty( $_POST['mlpicks_hide'] ) ) {
 		update_post_meta( $post_id, '_mlpicks_hide', '1' );
@@ -186,6 +191,10 @@ function mlpicks_save_hand_picked_meta_box( int $post_id ): void {
 		update_post_meta( $post_id, '_mlpicks_hand_picked', $valid_ids );
 	} else {
 		delete_post_meta( $post_id, '_mlpicks_hand_picked' );
+	}
+
+	if ( function_exists( 'mlpicks_invalidate_discovery_cache' ) ) {
+		mlpicks_invalidate_discovery_cache();
 	}
 }
 add_action( 'save_post', 'mlpicks_save_hand_picked_meta_box' );

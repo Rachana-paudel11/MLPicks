@@ -187,16 +187,20 @@ class MLPicks_ML {
 	 * @param int                                    $candidate_id Candidate post ID.
 	 * @param array<int, array{id: int, time?: int}> $history      Visitor reading history.
 	 * @param array<string, mixed>|null              $centroid     Optional precomputed centroid.
-	 * @param array<int, int>|null                   $views_cache  Optional cached 30-day views.
-	 * @return array{x1: float, x2: float, x3: float} Extracted features.
+	 * @param array<int, int>|null                   $views_cache   Optional cached 30-day views.
+	 * @param int[]|null                             $history_terms Optional precomputed visitor history taxonomy term IDs.
+	 * @param array<int, array>|null                 $vector_cache  Optional precomputed vector cache.
+	 * @return array{x1: float, x2: float, x3: float, x4: float, x5: float} Extracted features.
 	 */
-	public static function extract_features( int $candidate_id, array $history = array(), ?array $centroid = null, ?array $views_cache = null ): array {
+	public static function extract_features( int $candidate_id, array $history = array(), ?array $centroid = null, ?array $views_cache = null, ?array $history_terms = null, ?array $vector_cache = null ): array {
 		$candidate_id = absint( $candidate_id );
 		if ( $candidate_id <= 0 ) {
 			return array(
 				'x1' => 0.0,
 				'x2' => 0.0,
 				'x3' => 0.0,
+				'x4' => 0.0,
+				'x5' => 0.0,
 			);
 		}
 
@@ -207,7 +211,9 @@ class MLPicks_ML {
 		}
 
 		if ( ! empty( $centroid['norm'] ) && $centroid['norm'] > 0.0 ) {
-			$cand_vec = mlpicks_get_post_vector( $candidate_id );
+			$cand_vec = ( is_array( $vector_cache ) && isset( $vector_cache[ $candidate_id ] ) )
+				? $vector_cache[ $candidate_id ]
+				: mlpicks_get_post_vector( $candidate_id );
 			if ( ! empty( $cand_vec ) ) {
 				$x1 = (float) mlpicks_vector_cosine_similarity( $cand_vec, $centroid );
 			}
@@ -228,21 +234,9 @@ class MLPicks_ML {
 		// 4. Feature x4: Taxonomy affinity with visitor reading history.
 		$x4 = 0.0;
 		if ( ! empty( $history ) ) {
-			$history_post_ids = array_slice( array_map( 'absint', wp_list_pluck( $history, 'id' ) ), 0, 5 );
-			$history_terms    = array();
-			foreach ( $history_post_ids as $h_id ) {
-				if ( $h_id > 0 ) {
-					$h_cats = wp_get_post_categories( $h_id );
-					if ( ! empty( $h_cats ) ) {
-						$history_terms = array_merge( $history_terms, $h_cats );
-					}
-					$h_tags = wp_get_post_tags( $h_id, array( 'fields' => 'ids' ) );
-					if ( ! empty( $h_tags ) && ! is_wp_error( $h_tags ) ) {
-						$history_terms = array_merge( $history_terms, $h_tags );
-					}
-				}
+			if ( null === $history_terms ) {
+				$history_terms = self::get_history_terms( $history );
 			}
-			$history_terms = array_unique( $history_terms );
 
 			if ( ! empty( $history_terms ) ) {
 				$cand_terms = wp_get_post_categories( $candidate_id );
@@ -521,21 +515,23 @@ class MLPicks_ML {
 			ARRAY_A
 		);
 
-		if ( empty( $transitions ) ) {
-			// No data to train yet; keep current weights.
+		// Guard minimum data threshold: need at least 20 transitions to train reliably.
+		if ( empty( $transitions ) || count( $transitions ) < 20 ) {
 			return array(
 				'success'       => false,
+				'reason'        => 'insufficient_data',
 				'final_loss'    => 0.0,
-				'samples_count' => 0,
+				'samples_count' => is_array( $transitions ) ? count( $transitions ) : 0,
 				'weights'       => self::get_model_weights(),
 			);
 		}
 
-		// 2. Build training dataset of positive (y=1) and negative (y=0) examples.
+		// 2. Build dataset of positive (y=1) and negative (y=0) examples without target leakage.
 		$dataset = array();
 		foreach ( $transitions as $tr ) {
-			$from_id = (int) $tr['from_post_id'];
-			$to_id   = (int) $tr['to_post_id'];
+			$from_id   = (int) $tr['from_post_id'];
+			$to_id     = (int) $tr['to_post_id'];
+			$tr_weight = (float) $tr['weight'];
 
 			if ( ! mlpicks_is_suggestable_post( $from_id ) || ! mlpicks_is_suggestable_post( $to_id ) ) {
 				continue;
@@ -543,7 +539,17 @@ class MLPicks_ML {
 
 			// Positive example: observed (A -> B).
 			$pos_features = self::extract_features( $to_id, array( array( 'id' => $from_id ) ) );
-			$dataset[]    = array(
+
+			// Eliminate target leakage: feature x2 must NOT leak the positive transition label being trained.
+			// Calculate leave-one-out transition weight excluding this specific edge observation.
+			$from_transitions = function_exists( 'mlpicks_get_post_transitions' ) ? mlpicks_get_post_transitions( $from_id ) : array();
+			$tot_w            = array_sum( $from_transitions );
+			$edge_w           = $from_transitions[ $to_id ] ?? 0.0;
+			$loo_edge_w       = max( 0.0, $edge_w - $tr_weight );
+			$loo_tot_w        = max( 0.0, $tot_w - $tr_weight );
+			$pos_features['x2'] = $loo_tot_w > 0.0 ? round( $loo_edge_w / ( $loo_tot_w + 0.5 ), 4 ) : 0.0;
+
+			$dataset[] = array(
 				'features' => $pos_features,
 				'y'        => 1.0,
 			);
@@ -560,16 +566,36 @@ class MLPicks_ML {
 		}
 
 		$n_samples = count( $dataset );
-		if ( $n_samples < 4 ) {
+		if ( $n_samples < 20 ) {
 			return array(
 				'success'       => false,
+				'reason'        => 'insufficient_valid_samples',
 				'final_loss'    => 0.0,
 				'samples_count' => $n_samples,
 				'weights'       => self::get_model_weights(),
 			);
 		}
 
-		// 3. Initialize weights.
+		// Split 80% train, 20% validation for unbiased evaluation.
+		shuffle( $dataset );
+		$val_size   = max( 4, (int) floor( 0.20 * $n_samples ) );
+		$train_size = $n_samples - $val_size;
+
+		$train_data = array_slice( $dataset, 0, $train_size );
+		$val_data   = array_slice( $dataset, $train_size );
+
+		// Baseline validation loss with current/default weights.
+		$baseline_weights  = self::get_default_weights();
+		$baseline_val_loss = 0.0;
+		foreach ( $val_data as $sample ) {
+			$pred         = self::predict_score( $sample['features'], $baseline_weights );
+			$p_clamped    = min( 0.9999, max( 0.0001, $pred ) );
+			$y            = (float) $sample['y'];
+			$baseline_val_loss -= ( $y * log( $p_clamped ) ) + ( ( 1.0 - $y ) * log( 1.0 - $p_clamped ) );
+		}
+		$baseline_val_loss = $baseline_val_loss / count( $val_data );
+
+		// 3. Initialize weights from existing model.
 		$weights = self::get_model_weights();
 		$w0      = $weights['w0'];
 		$w1      = $weights['w1'];
@@ -580,13 +606,12 @@ class MLPicks_ML {
 
 		$final_loss = 0.0;
 
-		// 4. Mini-batch Stochastic Gradient Descent.
+		// 4. Mini-batch Stochastic Gradient Descent on train set.
 		for ( $epoch = 0; $epoch < $epochs; $epoch++ ) {
-			// Shuffle dataset at each epoch.
-			shuffle( $dataset );
+			shuffle( $train_data );
 
 			$epoch_loss = 0.0;
-			$batches    = array_chunk( $dataset, max( 1, $batch_size ) );
+			$batches    = array_chunk( $train_data, max( 1, $batch_size ) );
 
 			foreach ( $batches as $batch ) {
 				$grad_w0 = 0.0;
@@ -621,12 +646,10 @@ class MLPicks_ML {
 					$grad_w4 += $err * (float) ( $f['x4'] ?? 0.0 );
 					$grad_w5 += $err * (float) ( $f['x5'] ?? 0.0 );
 
-					// Binary cross entropy loss with epsilon clamp.
 					$p_clamped   = min( 0.9999, max( 0.0001, $pred ) );
 					$epoch_loss -= ( $y * log( $p_clamped ) ) + ( ( 1.0 - $y ) * log( 1.0 - $p_clamped ) );
 				}
 
-				// Average gradient over batch and apply L2 regularization.
 				$w0 -= $learning_rate * ( $grad_w0 / $b_size );
 				$w1 -= $learning_rate * ( ( $grad_w1 / $b_size ) + ( $lambda * $w1 ) );
 				$w2 -= $learning_rate * ( ( $grad_w2 / $b_size ) + ( $lambda * $w2 ) );
@@ -635,9 +658,8 @@ class MLPicks_ML {
 				$w5 -= $learning_rate * ( ( $grad_w5 / $b_size ) + ( $lambda * $w5 ) );
 			}
 
-			// Add L2 penalty to total epoch loss.
 			$l2_penalty = 0.5 * $lambda * ( ( $w1 * $w1 ) + ( $w2 * $w2 ) + ( $w3 * $w3 ) + ( $w4 * $w4 ) + ( $w5 * $w5 ) );
-			$final_loss = ( $epoch_loss / $n_samples ) + $l2_penalty;
+			$final_loss = ( $epoch_loss / $train_size ) + $l2_penalty;
 		}
 
 		$updated_weights = array(
@@ -649,20 +671,40 @@ class MLPicks_ML {
 			'w5' => round( $w5, 4 ),
 		);
 
-		self::save_model_weights(
-			$updated_weights,
-			array(
-				'final_loss'    => round( $final_loss, 4 ),
-				'samples_count' => $n_samples,
-				'epochs'        => $epochs,
-			)
-		);
+		// Compute validation loss for updated candidate weights.
+		$val_loss = 0.0;
+		foreach ( $val_data as $sample ) {
+			$pred      = self::predict_score( $sample['features'], $updated_weights );
+			$p_clamped = min( 0.9999, max( 0.0001, $pred ) );
+			$y         = (float) $sample['y'];
+			$val_loss -= ( $y * log( $p_clamped ) ) + ( ( 1.0 - $y ) * log( 1.0 - $p_clamped ) );
+		}
+		$val_loss = $val_loss / count( $val_data );
+
+		// Gate auto-promotion: only save updated weights if validation loss is strictly better than baseline default weights.
+		$promoted = $val_loss < ( $baseline_val_loss - 0.0001 );
+		if ( $promoted ) {
+			self::save_model_weights(
+				$updated_weights,
+				array(
+					'final_loss'        => round( $final_loss, 4 ),
+					'val_loss'          => round( $val_loss, 4 ),
+					'baseline_val_loss' => round( $baseline_val_loss, 4 ),
+					'samples_count'     => $n_samples,
+					'epochs'            => $epochs,
+					'promoted'          => true,
+				)
+			);
+		}
 
 		return array(
-			'success'       => true,
-			'final_loss'    => round( $final_loss, 4 ),
-			'samples_count' => $n_samples,
-			'weights'       => $updated_weights,
+			'success'           => true,
+			'promoted'          => $promoted,
+			'final_loss'        => round( $final_loss, 4 ),
+			'val_loss'          => round( $val_loss, 4 ),
+			'baseline_val_loss' => round( $baseline_val_loss, 4 ),
+			'samples_count'     => $n_samples,
+			'weights'           => $promoted ? $updated_weights : self::get_model_weights(),
 		);
 	}
 
@@ -736,9 +778,20 @@ class MLPicks_ML {
 		$centroid = self::compute_visitor_centroid( $clean_history );
 		$weights  = self::get_model_weights();
 
+		// Prime post cache and taxonomy term cache for all candidates in 1 single query.
+		if ( function_exists( '_prime_post_caches' ) ) {
+			_prime_post_caches( $candidates, false, true );
+		}
+
+		// Precompute reader history terms once (loop-invariant hoisting).
+		$history_terms = self::get_history_terms( $clean_history );
+
+		// Batch load vectors for all candidates in 1 single query.
+		$vector_cache = self::batch_get_post_vectors( $candidates );
+
 		$scored = array();
 		foreach ( $candidates as $cid ) {
-			$features       = self::extract_features( $cid, $clean_history, $centroid );
+			$features       = self::extract_features( $cid, $clean_history, $centroid, null, $history_terms, $vector_cache );
 			$score          = self::predict_score( $features, $weights );
 			$scored[ $cid ] = $score;
 		}
@@ -769,6 +822,73 @@ class MLPicks_ML {
 			'tier'  => $tier_name,
 			'posts' => $items,
 		);
+	}
+
+	/**
+	 * Precompute unique taxonomy term IDs (categories + tags) from visitor history.
+	 *
+	 * @param array $history Visitor history items.
+	 * @return int[] Unique term IDs.
+	 */
+	public static function get_history_terms( array $history ): array {
+		if ( empty( $history ) ) {
+			return array();
+		}
+		$history_post_ids = array_slice( array_map( 'absint', wp_list_pluck( $history, 'id' ) ), 0, 5 );
+		$terms = array();
+		foreach ( $history_post_ids as $h_id ) {
+			if ( $h_id > 0 ) {
+				$h_cats = wp_get_post_categories( $h_id );
+				if ( ! empty( $h_cats ) ) {
+					$terms = array_merge( $terms, $h_cats );
+				}
+				$h_tags = wp_get_post_tags( $h_id, array( 'fields' => 'ids' ) );
+				if ( ! empty( $h_tags ) && ! is_wp_error( $h_tags ) ) {
+					$terms = array_merge( $terms, $h_tags );
+				}
+			}
+		}
+		return array_values( array_unique( array_map( 'intval', $terms ) ) );
+	}
+
+	/**
+	 * Batch load content vectors for multiple posts in a single database query.
+	 *
+	 * @param int[] $post_ids Array of post IDs.
+	 * @return array<int, array{terms: array<string, float>, norm: float}> Post vectors mapped by post ID.
+	 */
+	public static function batch_get_post_vectors( array $post_ids ): array {
+		if ( empty( $post_ids ) ) {
+			return array();
+		}
+		global $wpdb;
+		$table     = $wpdb->prefix . 'mlpicks_vectors';
+		$clean_ids = array_values( array_unique( array_filter( array_map( 'absint', $post_ids ) ) ) );
+		if ( empty( $clean_ids ) ) {
+			return array();
+		}
+
+		$placeholders = implode( ',', array_fill( 0, count( $clean_ids ), '%d' ) );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name and placeholders cannot be dynamically prepared.
+		$sql = $wpdb->prepare(
+			"SELECT post_id, terms_json, norm FROM {$table} WHERE post_id IN ({$placeholders})",
+			...$clean_ids
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
+		$rows    = $wpdb->get_results( $sql );
+		$vectors = array();
+		if ( ! empty( $rows ) ) {
+			foreach ( $rows as $row ) {
+				$terms = json_decode( (string) $row->terms_json, true );
+				$vectors[ (int) $row->post_id ] = array(
+					'terms' => is_array( $terms ) ? $terms : array(),
+					'norm'  => (float) $row->norm,
+				);
+			}
+		}
+		return $vectors;
 	}
 
 	/**
@@ -842,14 +962,40 @@ class MLPicks_ML {
 		$table_trans   = $wpdb->prefix . 'mlpicks_transitions';
 
 		$candidate_ids = array();
-		$history_ids   = wp_list_pluck( $history, 'id' );
 
-		// 1. Related matches from precomputed related table for history posts.
+		// Normalize visitor history once: unique IDs, valid positive integers, clamp future timestamps, sort descending.
+		$now           = time();
+		$clean_history = array();
+		$seen_hids     = array();
+		foreach ( $history as $h_item ) {
+			if ( ! is_array( $h_item ) || empty( $h_item['id'] ) ) {
+				continue;
+			}
+			$hid = absint( $h_item['id'] );
+			if ( $hid <= 0 || isset( $seen_hids[ $hid ] ) ) {
+				continue;
+			}
+			$seen_hids[ $hid ] = true;
+			$htime             = isset( $h_item['time'] ) ? min( $now, (int) $h_item['time'] ) : $now;
+			$clean_history[]   = array(
+				'id'   => $hid,
+				'time' => $htime,
+			);
+		}
+		usort(
+			$clean_history,
+			static function ( $a, $b ) {
+				return $b['time'] <=> $a['time'];
+			}
+		);
+		$history_ids = wp_list_pluck( $clean_history, 'id' );
+
+		// 1. Related matches from precomputed related table for history posts (ordered by match score descending).
 		if ( ! empty( $history_ids ) ) {
 			$placeholders = implode( ',', array_fill( 0, count( $history_ids ), '%d' ) );
 			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 			$sql = $wpdb->prepare(
-				"SELECT DISTINCT related_post_id FROM {$table_related} WHERE post_id IN ({$placeholders}) LIMIT 50",
+				"SELECT related_post_id FROM {$table_related} WHERE post_id IN ({$placeholders}) ORDER BY score DESC LIMIT 50",
 				...$history_ids
 			);
 			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
@@ -861,13 +1007,13 @@ class MLPicks_ML {
 			}
 		}
 
-		// 2. Add observed transitions from recent post.
+		// 2. Add observed transitions from most recent post (ordered by transition weight descending).
 		if ( ! empty( $history_ids ) ) {
 			$last_id = (int) $history_ids[0];
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 			$trans = $wpdb->get_col(
 				$wpdb->prepare(
-					'SELECT to_post_id FROM %i WHERE from_post_id = %d LIMIT 20',
+					'SELECT to_post_id FROM %i WHERE from_post_id = %d ORDER BY weight DESC LIMIT 20',
 					$table_trans,
 					$last_id
 				)
@@ -877,16 +1023,8 @@ class MLPicks_ML {
 			}
 		}
 
-		// 3. Top up with category-first cold start pool if pool is small.
-		if ( count( $candidate_ids ) < $limit ) {
-			$needed    = $limit - count( $candidate_ids );
-			$cold_pool = self::get_cold_start_post_ids( $needed, $excluded_ids );
-			if ( ! empty( $cold_pool ) ) {
-				$candidate_ids = array_merge( $candidate_ids, $cold_pool );
-			}
-		}
-
-		$excluded_set = array_flip( array_map( 'intval', $excluded_ids ) );
+		// Exclude explicit exclusions and history posts so previously read articles are not re-suggested.
+		$excluded_set = array_flip( array_map( 'intval', array_merge( $excluded_ids, $history_ids ) ) );
 		$filtered     = array();
 
 		foreach ( $candidate_ids as $cid ) {
@@ -897,9 +1035,28 @@ class MLPicks_ML {
 			if ( ! mlpicks_is_suggestable_post( $cid ) ) {
 				continue;
 			}
-			$filtered[] = $cid;
+			$filtered[]           = $cid;
+			$excluded_set[ $cid ] = true;
 			if ( count( $filtered ) >= $limit ) {
 				break;
+			}
+		}
+
+		// 3. Top up after filtering if candidate pool is still smaller than needed.
+		if ( count( $filtered ) < $limit ) {
+			$needed    = $limit - count( $filtered );
+			$cold_pool = self::get_cold_start_post_ids( $needed, array_keys( $excluded_set ) );
+			if ( ! empty( $cold_pool ) ) {
+				foreach ( $cold_pool as $c_id ) {
+					$c_id = (int) $c_id;
+					if ( ! isset( $excluded_set[ $c_id ] ) && mlpicks_is_suggestable_post( $c_id ) ) {
+						$filtered[]           = $c_id;
+						$excluded_set[ $c_id ] = true;
+						if ( count( $filtered ) >= $limit ) {
+							break;
+						}
+					}
+				}
 			}
 		}
 
@@ -1135,12 +1292,13 @@ class MLPicks_ML {
 
 		$c4 = (float) ( ( 0.65 * $cat_score ) + ( 0.35 * $tag_score ) );
 
-		// 5. Feature c5: Metadata & Attribute Equivalence.
-		if ( '' !== $meta_key ) {
+		// 5. Feature c5: Metadata & Attribute Equivalence (enforces administrator allowlist).
+		$allowed_meta_key = ( '' !== $meta_key && function_exists( 'mlpicks_is_allowed_comparison_meta_key' ) && mlpicks_is_allowed_comparison_meta_key( $meta_key ) ) ? $meta_key : '';
+		if ( '' !== $allowed_meta_key ) {
 			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Specific attribute lookup for 1-on-1 comparison.
-			$meta_s = get_post_meta( $source_id, $meta_key, true );
+			$meta_s = get_post_meta( $source_id, $allowed_meta_key, true );
 			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Specific attribute lookup for 1-on-1 comparison.
-			$meta_c = get_post_meta( $candidate_id, $meta_key, true );
+			$meta_c = get_post_meta( $candidate_id, $allowed_meta_key, true );
 			if ( '' !== $meta_s && '' !== $meta_c ) {
 				if ( is_numeric( $meta_s ) && is_numeric( $meta_c ) ) {
 					$v_s = (float) $meta_s;
@@ -1186,12 +1344,16 @@ class MLPicks_ML {
 			return array();
 		}
 
-		$meta_key      = sanitize_key( (string) ( $args['meta_key'] ?? '' ) );
+		$raw_meta_key  = sanitize_key( (string) ( $args['meta_key'] ?? '' ) );
+		$meta_key      = ( '' !== $raw_meta_key && function_exists( 'mlpicks_is_allowed_comparison_meta_key' ) && mlpicks_is_allowed_comparison_meta_key( $raw_meta_key ) )
+			? $raw_meta_key
+			: '';
 		$exclude_ids   = ! empty( $args['exclude_ids'] ) && is_array( $args['exclude_ids'] ) ? array_map( 'intval', $args['exclude_ids'] ) : array();
 		$excluded_cats = ! empty( $args['excluded_cats'] ) && is_array( $args['excluded_cats'] ) ? array_map( 'intval', $args['excluded_cats'] ) : array();
 
 		$cache_salt    = (int) get_option( 'mlpicks_discovery_cache_salt', 1 );
-		$transient_key = 'mlpicks_cmp_' . $source_id . '_' . $count . '_' . md5( $meta_key . '_' . implode( ',', $exclude_ids ) . '_' . $cache_salt );
+		$weights_ver   = (string) get_option( 'mlpicks_comp_weights_version', '1.0' );
+		$transient_key = 'mlpicks_cmp_' . $source_id . '_' . $count . '_' . md5( $meta_key . '_' . implode( ',', $exclude_ids ) . '_' . implode( ',', $excluded_cats ) . '_' . $weights_ver . '_' . $cache_salt );
 
 		$cached = get_transient( $transient_key );
 		if ( is_array( $cached ) ) {

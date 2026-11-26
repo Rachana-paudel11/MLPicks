@@ -22,9 +22,10 @@ function mlpicks_add_privacy_policy_content(): void {
 	}
 
 	$content = sprintf(
-		'<p>%s</p><p>%s</p>',
-		__( 'MLPicks records anonymous, aggregated daily click and impression counts when visitors view or navigate between related content suggestions. This data is stored entirely on your local WordPress database and is used solely to measure recommendation performance and click-through rates.', 'mlpicks' ),
-		__( 'MLPicks does NOT collect, store, or transmit any personal data. It does not log IP addresses, user accounts, cookies, browser user agents, or HTTP referrers.', 'mlpicks' )
+		'<p>%s</p><p>%s</p><p>%s</p>',
+		__( 'MLPicks records anonymous, aggregated daily click, impression, and reading path transition counts when visitors view or navigate between related content suggestions. This data is stored entirely on your local WordPress database and is used solely to measure recommendation performance and click-through rates.', 'mlpicks' ),
+		__( 'For personalized recommendations, the visitor\'s browser temporarily stores a recent reading history (post IDs and timestamps) in local storage on their device. When requesting tailored recommendations, these post IDs and timestamps are sent anonymously to the site\'s local REST API to rank relevant content. No personal data, user accounts, cookies, IP addresses, or HTTP referrers are logged or transmitted offsite.', 'mlpicks' ),
+		__( 'Anonymous, first-order post-to-post navigation transitions are recorded in aggregate to help train the local recommendation model. Readers can clear their reading history at any time by resetting site storage.', 'mlpicks' )
 	);
 
 	wp_add_privacy_policy_content( 'MLPicks', wp_kses_post( wpautop( $content, false ) ) );
@@ -105,11 +106,11 @@ function mlpicks_render_report_page(): void {
 
 	// 2. Top 20 Clicked Pairs for Last 30 Days (Clicks, Impressions, and CTR).
 	$sql_top_pairs = $wpdb->prepare(
-		'SELECT post_id, related_post_id, SUM(clicks) AS pair_clicks, SUM(impressions) AS pair_impressions 
-		FROM %i 
-		WHERE day >= %s 
-		GROUP BY post_id, related_post_id 
-		ORDER BY pair_clicks DESC, pair_impressions DESC 
+		'SELECT post_id, related_post_id, SUM(clicks) AS pair_clicks, SUM(impressions) AS pair_impressions
+		FROM %i
+		WHERE day >= %s
+		GROUP BY post_id, related_post_id
+		ORDER BY pair_clicks DESC, pair_impressions DESC
 		LIMIT 20',
 		$table_clicks,
 		$cutoff_30d
@@ -119,12 +120,12 @@ function mlpicks_render_report_page(): void {
 
 	// 3. Top 10 Most Shown, Never Clicked (Weak Suggestions) for Last 30 Days.
 	$sql_weak_pairs = $wpdb->prepare(
-		'SELECT post_id, related_post_id, SUM(impressions) AS pair_impressions, SUM(clicks) AS pair_clicks 
-		FROM %i 
-		WHERE day >= %s 
-		GROUP BY post_id, related_post_id 
-		HAVING pair_clicks = 0 AND pair_impressions > 0 
-		ORDER BY pair_impressions DESC 
+		'SELECT post_id, related_post_id, SUM(impressions) AS pair_impressions, SUM(clicks) AS pair_clicks
+		FROM %i
+		WHERE day >= %s
+		GROUP BY post_id, related_post_id
+		HAVING pair_clicks = 0 AND pair_impressions > 0
+		ORDER BY pair_impressions DESC
 		LIMIT 10',
 		$table_clicks,
 		$cutoff_30d
@@ -132,24 +133,49 @@ function mlpicks_render_report_page(): void {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
 	$weak_pairs = $wpdb->get_results( $sql_weak_pairs );
 
-	// 4. Paginated list of published posts that have never been suggested.
+	// 4. Paginated list of published posts that have no inbound precomputed related matches.
 	$enabled_types = mlpicks_get_enabled_post_types();
+	$settings      = mlpicks_get_settings();
+	$excluded_cats = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
+	$excluded_pids = ! empty( $settings['excluded_post_ids'] ) ? array_map( 'intval', $settings['excluded_post_ids'] ) : array();
 	$paged         = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 	$per_page      = 20;
 	$offset        = ( $paged - 1 ) * $per_page;
 
 	$type_placeholders = implode( ',', array_fill( 0, count( $enabled_types ), '%s' ) );
 
-	$count_params = array_merge( array( $table_related ), $enabled_types );
+	$extra_where  = " AND TRIM(REPLACE(p.post_title, '\xc2\xa0', '')) != '' ";
+	$extra_where .= " AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} pm_hide WHERE pm_hide.post_id = p.ID AND pm_hide.meta_key = '_mlpicks_hide' AND pm_hide.meta_value = '1') ";
+
+	if ( ! empty( $excluded_pids ) ) {
+		$pid_placeholders = implode( ',', array_fill( 0, count( $excluded_pids ), '%d' ) );
+		$extra_where     .= " AND p.ID NOT IN ($pid_placeholders) ";
+	}
+
+	if ( ! empty( $excluded_cats ) ) {
+		$cat_placeholders = implode( ',', array_fill( 0, count( $excluded_cats ), '%d' ) );
+		$extra_where     .= " AND p.ID NOT IN (SELECT tr.object_id FROM {$wpdb->term_relationships} tr INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id WHERE tt.taxonomy = 'category' AND tt.term_id IN ($cat_placeholders)) ";
+	}
+
+	$where_params = $enabled_types;
+	if ( ! empty( $excluded_pids ) ) {
+		$where_params = array_merge( $where_params, $excluded_pids );
+	}
+	if ( ! empty( $excluded_cats ) ) {
+		$where_params = array_merge( $where_params, $excluded_cats );
+	}
+
+	$count_params = array_merge( array( $table_related ), $where_params );
 	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 	// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $count_params unpacked dynamically.
 	$sql_count_unmatched = $wpdb->prepare(
-		"SELECT COUNT(DISTINCT p.ID) 
-		FROM {$wpdb->posts} p 
-		LEFT JOIN %i r ON r.related_post_id = p.ID 
-		WHERE p.post_status = 'publish' 
-		AND p.post_password = '' 
-		AND p.post_type IN ($type_placeholders) 
+		"SELECT COUNT(DISTINCT p.ID)
+		FROM {$wpdb->posts} p
+		LEFT JOIN %i r ON r.related_post_id = p.ID
+		WHERE p.post_status = 'publish'
+		AND p.post_password = ''
+		AND p.post_type IN ($type_placeholders)
+		{$extra_where}
 		AND r.related_post_id IS NULL",
 		...$count_params
 	);
@@ -157,19 +183,20 @@ function mlpicks_render_report_page(): void {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
 	$total_unmatched = (int) $wpdb->get_var( $sql_count_unmatched );
 
-	$unmatched_params = array_merge( array( $table_related ), $enabled_types, array( $per_page, $offset ) );
+	$unmatched_params = array_merge( array( $table_related ), $where_params, array( $per_page, $offset ) );
 	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 	// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $unmatched_params unpacked dynamically.
 	$sql_unmatched_posts = $wpdb->prepare(
-		"SELECT p.ID, p.post_title, p.post_date, p.post_type 
-		FROM {$wpdb->posts} p 
-		LEFT JOIN %i r ON r.related_post_id = p.ID 
-		WHERE p.post_status = 'publish' 
-		AND p.post_password = '' 
-		AND p.post_type IN ($type_placeholders) 
-		AND r.related_post_id IS NULL 
-		GROUP BY p.ID 
-		ORDER BY p.post_date DESC 
+		"SELECT p.ID, p.post_title, p.post_date, p.post_type
+		FROM {$wpdb->posts} p
+		LEFT JOIN %i r ON r.related_post_id = p.ID
+		WHERE p.post_status = 'publish'
+		AND p.post_password = ''
+		AND p.post_type IN ($type_placeholders)
+		{$extra_where}
+		AND r.related_post_id IS NULL
+		GROUP BY p.ID
+		ORDER BY p.post_date DESC, p.ID DESC
 		LIMIT %d OFFSET %d",
 		...$unmatched_params
 	);
@@ -231,7 +258,7 @@ function mlpicks_render_report_page(): void {
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
 							<strong><?php echo esc_html__( 'Click-Through Rate (CTR)', 'mlpicks' ); ?></strong><br>
-							<?php echo esc_html__( 'Calculated as (Clicks ÷ Impressions) over the last 30 days. Higher CTR indicates strong reader interest. Healthy benchmarks range from 2% to 6%.', 'mlpicks' ); ?>
+							<?php echo esc_html__( 'Calculated as (Clicks ÷ Impressions) over the last 30 days. Higher CTR indicates strong reader interest in recommendation cards.', 'mlpicks' ); ?>
 						</span>
 					</span>
 				</div>
@@ -245,17 +272,17 @@ function mlpicks_render_report_page(): void {
 			</div>
 			<div style="flex: 1; min-width: 200px; background: #fff; border: 1px solid #ccd0d4; padding: 18px 22px; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
 				<div style="font-size: 13px; color: #646970; text-transform: uppercase; font-weight: 600; display: flex; align-items: center; justify-content: space-between;">
-					<span><?php echo esc_html__( 'Never-Suggested Posts', 'mlpicks' ); ?></span>
-					<span class="mlpicks-tooltip-wrap mlpicks-tooltip-right" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Never-suggested posts explanation', 'mlpicks' ); ?>">
+					<span><?php echo esc_html__( 'Posts Without Precomputed Related Matches', 'mlpicks' ); ?></span>
+					<span class="mlpicks-tooltip-wrap mlpicks-tooltip-right" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Posts without precomputed matches explanation', 'mlpicks' ); ?>">
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
-							<strong><?php echo esc_html__( 'Never-Suggested Posts', 'mlpicks' ); ?></strong><br>
-							<?php echo esc_html__( 'Published posts that have never been matched as a suggestion for any other post. Adding shared categories or tags helps them get recommended.', 'mlpicks' ); ?>
+							<strong><?php echo esc_html__( 'Posts Without Precomputed Related Matches', 'mlpicks' ); ?></strong><br>
+							<?php echo esc_html__( 'Eligible published posts that currently have no inbound precomputed related match in the recommendations table. Adding shared categories or tags, or running backfill, helps connect them.', 'mlpicks' ); ?>
 						</span>
 					</span>
 				</div>
 				<div style="font-size: 28px; font-weight: 700; color: #d63638; margin-top: 6px;"><?php echo esc_html( number_format_i18n( $total_unmatched ) ); ?></div>
-				<div style="font-size: 12px; color: #646970; margin-top: 4px;"><?php echo esc_html__( 'Published but not matched', 'mlpicks' ); ?></div>
+				<div style="font-size: 12px; color: #646970; margin-top: 4px;"><?php echo esc_html__( 'Eligible but not matched', 'mlpicks' ); ?></div>
 			</div>
 		</div>
 
@@ -497,18 +524,18 @@ function mlpicks_render_report_page(): void {
 
 		<hr style="margin: 40px 0 30px 0;" />
 
-		<!-- Section 3: Published Posts Never Suggested -->
+		<!-- Section 3: Posts Without Precomputed Related Matches -->
 		<h2>
-			<?php echo esc_html__( 'Published Posts Never Suggested', 'mlpicks' ); ?>
-			<span class="mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Orphan posts explanation', 'mlpicks' ); ?>">
+			<?php echo esc_html__( 'Posts Without Precomputed Related Matches', 'mlpicks' ); ?>
+			<span class="mlpicks-tooltip-wrap" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Posts without precomputed matches explanation', 'mlpicks' ); ?>">
 				<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 				<span class="mlpicks-tooltip-text" role="tooltip">
-					<strong><?php echo esc_html__( 'Orphan Posts', 'mlpicks' ); ?></strong><br>
-					<?php echo esc_html__( 'These published posts receive no internal recommendation traffic because no other posts suggest them. Adding relevant tags or categories will connect them to the recommendation network.', 'mlpicks' ); ?>
+					<strong><?php echo esc_html__( 'Posts Without Matches', 'mlpicks' ); ?></strong><br>
+					<?php echo esc_html__( 'Eligible published posts in enabled post types that currently have no inbound precomputed related match in the recommendations table. Adding shared categories or tags, or running backfill, helps connect them.', 'mlpicks' ); ?>
 				</span>
 			</span>
 		</h2>
-		<p class="description"><?php echo esc_html__( 'Published posts in enabled post types that have not been matched as a suggestion for any other content.', 'mlpicks' ); ?></p>
+		<p class="description"><?php echo esc_html__( 'Published posts in enabled post types that currently have no inbound precomputed related match in the recommendations table.', 'mlpicks' ); ?></p>
 
 		<?php if ( empty( $unmatched_posts ) ) : ?>
 			<div class="notice notice-success inline" style="margin: 15px 0;"><p><?php echo esc_html__( 'Great news! All published posts are currently suggested by at least one other post.', 'mlpicks' ); ?></p></div>

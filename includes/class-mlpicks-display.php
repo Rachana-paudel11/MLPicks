@@ -24,6 +24,13 @@ class MLPicks_Display {
 	private static $rendered_posts = array();
 
 	/**
+	 * Registry of post IDs where the inline box has already rendered.
+	 *
+	 * @var array<int, bool>
+	 */
+	private static $rendered_inline_posts = array();
+
+	/**
 	 * Registry of rendered discovery shortcodes per request to enforce one-box rules.
 	 *
 	 * @var array<string, bool>
@@ -44,6 +51,8 @@ class MLPicks_Display {
 	 */
 	public static function init(): void {
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'register_display_assets' ) );
+		add_action( 'init', array( __CLASS__, 'register_gutenberg_block' ) );
+
 		// Primary MLPicks shortcodes.
 		add_shortcode( 'mlpicks', array( __CLASS__, 'shortcode' ) );
 		add_shortcode( 'mlpicks_related_articles', array( __CLASS__, 'related_articles_shortcode' ) );
@@ -51,6 +60,7 @@ class MLPicks_Display {
 		add_shortcode( 'mlpicks_most_read', array( __CLASS__, 'most_read_shortcode' ) );
 		add_shortcode( 'mlpicks_recommendations', array( __CLASS__, 'recommendations_shortcode' ) );
 		add_shortcode( 'mlpicks_comparison', array( __CLASS__, 'comparison_shortcode' ) );
+		add_shortcode( 'mlpicks_inline', array( __CLASS__, 'inline_shortcode' ) );
 
 		// Legacy aliases for backwards compatibility.
 		add_shortcode( 'dearcontentica', array( __CLASS__, 'shortcode' ) );
@@ -59,6 +69,7 @@ class MLPicks_Display {
 		add_shortcode( 'dearcontentica_most_read', array( __CLASS__, 'most_read_shortcode' ) );
 		add_shortcode( 'dearcontentica_recommendations', array( __CLASS__, 'recommendations_shortcode' ) );
 		add_shortcode( 'dearcontentica_comparison', array( __CLASS__, 'comparison_shortcode' ) );
+		add_shortcode( 'dearcontentica_inline', array( __CLASS__, 'inline_shortcode' ) );
 		add_filter( 'the_content', array( __CLASS__, 'auto_place_related' ), 20 );
 	}
 
@@ -69,6 +80,7 @@ class MLPicks_Display {
 	 */
 	public static function reset_rendered(): void {
 		self::$rendered_posts                = array();
+		self::$rendered_inline_posts         = array();
 		self::$rendered_discovery_shortcodes = array();
 		self::$is_rendering                  = false;
 	}
@@ -230,8 +242,8 @@ class MLPicks_Display {
 			}
 		}
 
-		// 2. Fill remaining slots with automatic precomputed matches.
-		if ( count( $real_ids ) < $limit ) {
+		// 2. Fill remaining slots with automatic precomputed matches (only if source post has valid title/content).
+		if ( count( $real_ids ) < $limit && ( ! function_exists( 'mlpicks_is_suggestable_post' ) || mlpicks_is_suggestable_post( $post_id ) ) ) {
 			global $wpdb;
 			$table       = $wpdb->prefix . 'mlpicks_related';
 			$exclude_all = array_unique( array_merge( array( $post_id ), $real_ids, $excluded_pids ) );
@@ -245,15 +257,15 @@ class MLPicks_Display {
 			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table prefix and placeholders cannot be prepared via placeholders.
 			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $params are unpacked dynamically.
 			$sql = $wpdb->prepare(
-				"SELECT r.related_post_id 
-				FROM {$table} r 
-				INNER JOIN {$wpdb->posts} p ON p.ID = r.related_post_id 
-				WHERE r.post_id = %d 
-				AND p.post_status = 'publish' 
-				AND p.post_password = '' 
+				"SELECT r.related_post_id
+				FROM {$table} r
+				INNER JOIN {$wpdb->posts} p ON p.ID = r.related_post_id
+				WHERE r.post_id = %d
+				AND p.post_status = 'publish'
+				AND p.post_password = ''
 				AND TRIM(REPLACE(p.post_title, '\xc2\xa0', '')) != ''
-				AND r.related_post_id NOT IN ($placeholders) 
-				ORDER BY r.score DESC 
+				AND r.related_post_id NOT IN ($placeholders)
+				ORDER BY r.score DESC
 				LIMIT %d",
 				...$params
 			);
@@ -363,7 +375,10 @@ class MLPicks_Display {
 		// 6. Build escaped HTML markup with cache-friendly data attributes.
 		$endpoint        = rest_url( 'mlpicks/v1/click' );
 		$impression_attr = '';
-		if ( ! empty( $settings['track_impressions'] ) ) {
+		$ignore_editors  = ! isset( $settings['ignore_editor_views'] ) || ! empty( $settings['ignore_editor_views'] );
+		$is_editor       = $ignore_editors && current_user_can( 'edit_posts' );
+
+		if ( ! empty( $settings['track_impressions'] ) && ! $is_editor ) {
 			$impression_attr = ' data-impression-endpoint="' . esc_url( rest_url( 'mlpicks/v1/impression' ) ) . '"';
 		}
 
@@ -380,6 +395,22 @@ class MLPicks_Display {
 			$show_date = ! empty( $settings['show_date'] );
 		}
 
+		$show_category = false;
+		if ( isset( $args['show_category'] ) && '' !== $args['show_category'] ) {
+			$raw_cat       = strtolower( trim( (string) $args['show_category'] ) );
+			$show_category = in_array( $raw_cat, array( 'yes', 'true', '1' ), true );
+		} else {
+			$show_category = ! empty( $settings['show_category'] );
+		}
+
+		$show_reading_time = false;
+		if ( isset( $args['show_reading_time'] ) && '' !== $args['show_reading_time'] ) {
+			$raw_rt            = strtolower( trim( (string) $args['show_reading_time'] ) );
+			$show_reading_time = in_array( $raw_rt, array( 'yes', 'true', '1' ), true );
+		} else {
+			$show_reading_time = ! empty( $settings['show_reading_time'] );
+		}
+
 		$layout_class = 'list' === $layout ? ' mlpicks-layout-list' : ' mlpicks-layout-grid';
 		$output       = '<section class="mlpicks-related-container' . esc_attr( $layout_class ) . '" data-post-id="' . esc_attr( $post_id ) . '" data-endpoint="' . esc_url( $endpoint ) . '"' . $impression_attr . ' aria-label="' . esc_attr__( 'Related content', 'mlpicks' ) . '">';
 
@@ -393,8 +424,10 @@ class MLPicks_Display {
 					'heading_id'   => $heading_id,
 					'layout'       => $layout,
 					'card_options' => array(
-						'track_related' => true,
-						'show_date'     => $show_date,
+						'track_related'     => true,
+						'show_date'         => $show_date,
+						'show_category'     => $show_category,
+						'show_reading_time' => $show_reading_time,
 					),
 				)
 			);
@@ -410,9 +443,11 @@ class MLPicks_Display {
 					'heading_id'   => $fallback_heading_id,
 					'layout'       => $layout,
 					'card_options' => array(
-						'extra_card_class' => 'mlpicks-card-fallback',
-						'track_related'    => false,
-						'show_date'        => $show_date,
+						'extra_card_class'  => 'mlpicks-card-fallback',
+						'track_related'     => false,
+						'show_date'         => $show_date,
+						'show_category'     => $show_category,
+						'show_reading_time' => $show_reading_time,
 					),
 				)
 			);
@@ -466,14 +501,58 @@ class MLPicks_Display {
 		}
 
 		// 2. Fallback to standard <img> src in post content.
-		if ( preg_match( '/<img[^>]+src=[\'"]([^\'"]+)[\'"]/i', $post->post_content, $matches ) ) {
-			$src = esc_url_raw( $matches[1] );
-			if ( '' !== $src ) {
-				return $src;
+		if ( preg_match_all( '/<img[^>]+src=[\'"]([^\'"]+)[\'"]/i', $post->post_content, $matches ) ) {
+			foreach ( $matches[1] as $raw_src ) {
+				$src = esc_url_raw( $raw_src );
+				if ( self::is_valid_content_image_url( $src ) ) {
+					return $src;
+				}
 			}
 		}
 
 		return '';
+	}
+
+	/**
+	 * Check if an image URL is a valid content image (not an icon, tracking pixel, emoji, or avatar).
+	 *
+	 * @param string $url Image URL.
+	 * @return bool True if valid content image.
+	 */
+	protected static function is_valid_content_image_url( string $url ): bool {
+		if ( '' === $url ) {
+			return false;
+		}
+
+		// Skip data URIs.
+		if ( 0 === strpos( $url, 'data:' ) ) {
+			return false;
+		}
+
+		$lower_url = strtolower( $url );
+
+		// Skip tracking pixels, avatars, emojis, smilies, and icons.
+		$blocked_patterns = array(
+			'1x1',
+			'pixel',
+			'beacon',
+			'tracking',
+			'gravatar.com',
+			'avatar',
+			'smilies',
+			'core/emoji',
+			'.svg',
+			'transparent.gif',
+			'blank.gif',
+		);
+
+		foreach ( $blocked_patterns as $pattern ) {
+			if ( false !== strpos( $lower_url, $pattern ) ) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**
@@ -533,10 +612,12 @@ class MLPicks_Display {
 		}
 
 		// 2. Fallback to standard <img> src in post content.
-		if ( preg_match( '/<img[^>]+src=[\'"]([^\'"]+)[\'"]/i', $post->post_content, $matches ) ) {
-			$src = esc_url( $matches[1] );
-			if ( '' !== $src ) {
-				return '<img src="' . $src . '" class="' . esc_attr( $thumb_class ) . '" alt="" loading="lazy" />';
+		if ( preg_match_all( '/<img[^>]+src=[\'"]([^\'"]+)[\'"]/i', $post->post_content, $matches ) ) {
+			foreach ( $matches[1] as $raw_src ) {
+				$src = esc_url( $raw_src );
+				if ( self::is_valid_content_image_url( $src ) ) {
+					return '<img src="' . $src . '" class="' . esc_attr( $thumb_class ) . '" alt="" loading="lazy" />';
+				}
 			}
 		}
 
@@ -569,13 +650,24 @@ class MLPicks_Display {
 			$classes[] = sanitize_html_class( $options['extra_card_class'] );
 		}
 
+		$cat_pill_html = '';
+		if ( ! empty( $options['show_category'] ) ) {
+			$categories = get_the_category( $post_id );
+			if ( ! empty( $categories[0] ) ) {
+				$cat_pill_html = '<span class="mlpicks-cat-pill">' . esc_html( $categories[0]->name ) . '</span>';
+			}
+		}
+
 		$thumb_html = '';
 		$thumb      = self::get_post_card_thumbnail( $post_id, 'mlpicks-thumb', 'medium' );
 		if ( '' !== $thumb ) {
 			$classes[]  = 'mlpicks-card-has-thumb';
-			$thumb_html = '<span class="mlpicks-thumb-wrap">' . $thumb . '</span>';
+			$thumb_html = '<span class="mlpicks-thumb-wrap">' . $thumb . $cat_pill_html . '</span>';
 		} else {
 			$classes[] = 'mlpicks-card-no-thumb';
+			if ( '' !== $cat_pill_html ) {
+				$cat_pill_html = '<span class="mlpicks-cat-pill mlpicks-cat-pill-inline">' . esc_html( $categories[0]->name ) . '</span>';
+			}
 		}
 
 		$excerpt_html = '';
@@ -588,9 +680,21 @@ class MLPicks_Display {
 			}
 		}
 
-		$date_html = '';
+		$date_html  = '';
+		$meta_parts = array();
 		if ( ! empty( $options['show_date'] ) ) {
-			$date_html = '<span class="mlpicks-card-date">- ' . esc_html( get_the_date( '', $post_id ) ) . '</span>';
+			$meta_parts[] = esc_html( get_the_date( '', $post_id ) );
+		}
+		if ( ! empty( $options['show_reading_time'] ) ) {
+			$raw_c      = get_post_field( 'post_content', $post_id );
+			$clean_text = wp_strip_all_tags( strip_shortcodes( (string) $raw_c ) );
+			$words      = str_word_count( $clean_text );
+			$minutes    = max( 1, (int) ceil( $words / 200 ) );
+			/* translators: %d: estimated reading time in minutes */
+			$meta_parts[] = esc_html( sprintf( _n( '%d min read', '%d min read', $minutes, 'mlpicks' ), $minutes ) );
+		}
+		if ( ! empty( $meta_parts ) ) {
+			$date_html = '<span class="mlpicks-card-date">- ' . implode( ' &bull; ', $meta_parts ) . '</span>';
 		}
 
 		$li_attrs = 'class="' . esc_attr( implode( ' ', $classes ) ) . '"';
@@ -605,6 +709,9 @@ class MLPicks_Display {
 		$output .= '<a href="' . esc_url( $permalink ) . '" ' . $a_attrs . '>';
 		$output .= $thumb_html;
 		$output .= '<span class="mlpicks-card-body">';
+		if ( '' === $thumb && '' !== $cat_pill_html ) {
+			$output .= $cat_pill_html;
+		}
 		$output .= '<span class="mlpicks-card-title">' . esc_html( $title ) . '</span>';
 		if ( '' !== $excerpt_html ) {
 			$output .= $excerpt_html;
@@ -680,13 +787,15 @@ class MLPicks_Display {
 		$current_post_id = $current_post_id ? (int) $current_post_id : 0;
 
 		$defaults = array(
-			'count'           => 4,
-			'category'        => '',
-			'post_type'       => '',
-			'exclude_current' => 'yes',
-			'heading'         => __( 'Recent articles', 'mlpicks' ),
-			'layout'          => '',
-			'show_date'       => '',
+			'count'             => 4,
+			'category'          => '',
+			'post_type'         => '',
+			'exclude_current'   => 'yes',
+			'heading'           => __( 'Recent articles', 'mlpicks' ),
+			'layout'            => '',
+			'show_date'         => '',
+			'show_category'     => '',
+			'show_reading_time' => '',
 		);
 
 		$parsed = shortcode_atts( $defaults, $atts, 'mlpicks_recent_articles' );
@@ -724,8 +833,49 @@ class MLPicks_Display {
 			}
 		}
 
-		// 2. Enforce one-box rule for identical recent shortcodes on the same post.
-		$sanitized_sig = (string) wp_json_encode( array( $count, $heading, $exclude_current, $post_types, $cat_slugs, $cat_ids ) );
+		$settings = mlpicks_get_settings();
+		$layout   = ! empty( $parsed['layout'] ) ? sanitize_key( (string) $parsed['layout'] ) : ( $settings['display_layout'] ?? 'grid' );
+		if ( ! in_array( $layout, array( 'grid', 'list' ), true ) ) {
+			$layout = 'grid';
+		}
+
+		$show_date = false;
+		if ( isset( $parsed['show_date'] ) && '' !== $parsed['show_date'] ) {
+			$show_date = in_array( strtolower( trim( (string) $parsed['show_date'] ) ), array( 'yes', 'true', '1' ), true );
+		} else {
+			$show_date = ! empty( $settings['show_date'] );
+		}
+
+		$show_category = false;
+		if ( isset( $parsed['show_category'] ) && '' !== $parsed['show_category'] ) {
+			$show_category = in_array( strtolower( trim( (string) $parsed['show_category'] ) ), array( 'yes', 'true', '1' ), true );
+		} else {
+			$show_category = ! empty( $settings['show_category'] );
+		}
+
+		$show_reading_time = false;
+		if ( isset( $parsed['show_reading_time'] ) && '' !== $parsed['show_reading_time'] ) {
+			$show_reading_time = in_array( strtolower( trim( (string) $parsed['show_reading_time'] ) ), array( 'yes', 'true', '1' ), true );
+		} else {
+			$show_reading_time = ! empty( $settings['show_reading_time'] );
+		}
+
+		// 2. Enforce one-box rule and build full presentation cache key.
+		$sanitized_sig = (string) wp_json_encode(
+			array(
+				'count'             => $count,
+				'heading'           => $heading,
+				'exclude_current'   => $exclude_current,
+				'post_types'        => $post_types,
+				'cat_slugs'         => $cat_slugs,
+				'cat_ids'           => $cat_ids,
+				'layout'            => $layout,
+				'show_date'         => $show_date,
+				'show_category'     => $show_category,
+				'show_reading_time' => $show_reading_time,
+				'locale'            => get_locale(),
+			)
+		);
 		$dedup_key     = 'recent_' . $current_post_id . '_' . md5( $sanitized_sig );
 		if ( isset( self::$rendered_discovery_shortcodes[ $dedup_key ] ) ) {
 			return '';
@@ -863,6 +1013,20 @@ class MLPicks_Display {
 			$show_date = ! empty( $settings['show_date'] );
 		}
 
+		$show_category = false;
+		if ( isset( $parsed['show_category'] ) && '' !== $parsed['show_category'] ) {
+			$show_category = in_array( strtolower( trim( (string) $parsed['show_category'] ) ), array( 'yes', 'true', '1' ), true );
+		} else {
+			$show_category = ! empty( $settings['show_category'] );
+		}
+
+		$show_reading_time = false;
+		if ( isset( $parsed['show_reading_time'] ) && '' !== $parsed['show_reading_time'] ) {
+			$show_reading_time = in_array( strtolower( trim( (string) $parsed['show_reading_time'] ) ), array( 'yes', 'true', '1' ), true );
+		} else {
+			$show_reading_time = ! empty( $settings['show_reading_time'] );
+		}
+
 		$layout_class = 'list' === $layout ? ' mlpicks-layout-list' : ' mlpicks-layout-grid';
 		$output       = '<section class="mlpicks-related-container mlpicks-discovery-container' . esc_attr( $layout_class ) . '" data-discovery-type="recent" aria-label="' . esc_attr( $heading ) . '">';
 		$output      .= '<h3 id="' . esc_attr( $heading_id ) . '" class="mlpicks-heading">' . esc_html( $heading ) . '</h3>';
@@ -872,9 +1036,11 @@ class MLPicks_Display {
 				'heading_id'   => $heading_id,
 				'layout'       => $layout,
 				'card_options' => array(
-					'extra_card_class' => 'mlpicks-card-recent',
-					'track_related'    => false,
-					'show_date'        => $show_date,
+					'extra_card_class'  => 'mlpicks-card-recent',
+					'track_related'     => false,
+					'show_date'         => $show_date,
+					'show_category'     => $show_category,
+					'show_reading_time' => $show_reading_time,
 				),
 			)
 		);
@@ -904,13 +1070,15 @@ class MLPicks_Display {
 	public static function most_read_shortcode( $atts = array() ): string {
 		$sanitized_atts = shortcode_atts(
 			array(
-				'count'           => 4,
-				'period'          => '30',
-				'category'        => '',
-				'heading'         => __( 'Most read', 'mlpicks' ),
-				'exclude_current' => 'yes',
-				'layout'          => '',
-				'show_date'       => '',
+				'count'             => 4,
+				'period'            => '30',
+				'category'          => '',
+				'heading'           => __( 'Most read', 'mlpicks' ),
+				'exclude_current'   => 'yes',
+				'layout'            => '',
+				'show_date'         => '',
+				'show_category'     => '',
+				'show_reading_time' => '',
 			),
 			$atts,
 			'mlpicks_most_read'
@@ -931,8 +1099,6 @@ class MLPicks_Display {
 			return '';
 		}
 
-		self::$is_rendering = true;
-
 		// 2. Sanitize arguments.
 		$count           = isset( $args['count'] ) ? max( 1, min( 12, (int) $args['count'] ) ) : 4;
 		$period_raw      = isset( $args['period'] ) ? sanitize_key( (string) $args['period'] ) : '30';
@@ -941,14 +1107,53 @@ class MLPicks_Display {
 		$category        = ! empty( $args['category'] ) ? sanitize_text_field( (string) $args['category'] ) : '';
 		$exclude_current = ! isset( $args['exclude_current'] ) || in_array( strtolower( (string) $args['exclude_current'] ), array( 'yes', '1', 'true' ), true );
 
+		$settings = mlpicks_get_settings();
+		$layout   = ! empty( $args['layout'] ) ? sanitize_key( (string) $args['layout'] ) : ( $settings['display_layout'] ?? 'grid' );
+		if ( ! in_array( $layout, array( 'grid', 'list' ), true ) ) {
+			$layout = 'grid';
+		}
+
+		$show_date = false;
+		if ( isset( $args['show_date'] ) && '' !== $args['show_date'] ) {
+			$show_date = in_array( strtolower( trim( (string) $args['show_date'] ) ), array( 'yes', 'true', '1' ), true );
+		} else {
+			$show_date = ! empty( $settings['show_date'] );
+		}
+
+		$show_category = false;
+		if ( isset( $args['show_category'] ) && '' !== $args['show_category'] ) {
+			$show_category = in_array( strtolower( trim( (string) $args['show_category'] ) ), array( 'yes', 'true', '1' ), true );
+		} else {
+			$show_category = ! empty( $settings['show_category'] );
+		}
+
+		$show_reading_time = false;
+		if ( isset( $args['show_reading_time'] ) && '' !== $args['show_reading_time'] ) {
+			$show_reading_time = in_array( strtolower( trim( (string) $args['show_reading_time'] ) ), array( 'yes', 'true', '1' ), true );
+		} else {
+			$show_reading_time = ! empty( $settings['show_reading_time'] );
+		}
+
 		$current_post_id = ( is_singular() && in_the_loop() ) ? (int) get_the_ID() : (int) get_queried_object_id();
 
 		// 3. One-box rule per shortcode invocation signature on the page.
-		$sanitized_sig = sprintf( 'mr_%d_%s_%s_%s_%d', $count, $period, $category, $heading, $exclude_current ? $current_post_id : 0 );
+		$sanitized_sig = (string) wp_json_encode(
+			array(
+				'count'             => $count,
+				'period'            => $period,
+				'category'          => $category,
+				'heading'           => $heading,
+				'exclude_current'   => $exclude_current ? $current_post_id : 0,
+				'layout'            => $layout,
+				'show_date'         => $show_date,
+				'show_category'     => $show_category,
+				'show_reading_time' => $show_reading_time,
+				'locale'            => get_locale(),
+			)
+		);
 		$dedup_key     = 'mr_' . ( $current_post_id > 0 ? $current_post_id : 'global' ) . '_' . md5( $sanitized_sig );
 
 		if ( ! empty( self::$rendered_discovery_shortcodes[ $dedup_key ] ) ) {
-			self::$is_rendering = false;
 			return '';
 		}
 
@@ -958,13 +1163,14 @@ class MLPicks_Display {
 		$cached        = get_transient( $transient_key );
 
 		if ( false !== $cached ) {
-			self::$is_rendering                                = false;
 			self::$rendered_discovery_shortcodes[ $dedup_key ] = true;
 			if ( '' !== $cached ) {
 				wp_enqueue_style( 'mlpicks' );
 			}
 			return (string) $cached;
 		}
+
+		self::$is_rendering = true;
 
 		// 5. Query candidate posts from mlpicks_views.
 		global $wpdb;
@@ -1111,6 +1317,20 @@ class MLPicks_Display {
 			$show_date = ! empty( $settings['show_date'] );
 		}
 
+		$show_category = false;
+		if ( isset( $args['show_category'] ) && '' !== $args['show_category'] ) {
+			$show_category = in_array( strtolower( trim( (string) $args['show_category'] ) ), array( 'yes', 'true', '1' ), true );
+		} else {
+			$show_category = ! empty( $settings['show_category'] );
+		}
+
+		$show_reading_time = false;
+		if ( isset( $args['show_reading_time'] ) && '' !== $args['show_reading_time'] ) {
+			$show_reading_time = in_array( strtolower( trim( (string) $args['show_reading_time'] ) ), array( 'yes', 'true', '1' ), true );
+		} else {
+			$show_reading_time = ! empty( $settings['show_reading_time'] );
+		}
+
 		$layout_class = 'list' === $layout ? ' mlpicks-layout-list' : ' mlpicks-layout-grid';
 		$output       = '<section class="mlpicks-related-container mlpicks-discovery-container' . esc_attr( $layout_class ) . '" data-discovery-type="most_read" aria-label="' . esc_attr( $heading ) . '">';
 		$output      .= '<h3 id="' . esc_attr( $heading_id ) . '" class="mlpicks-heading">' . esc_html( $heading ) . '</h3>';
@@ -1120,9 +1340,11 @@ class MLPicks_Display {
 				'heading_id'   => $heading_id,
 				'layout'       => $layout,
 				'card_options' => array(
-					'extra_card_class' => 'mlpicks-card-most-read',
-					'track_related'    => false,
-					'show_date'        => $show_date,
+					'extra_card_class'  => 'mlpicks-card-most-read',
+					'track_related'     => false,
+					'show_date'         => $show_date,
+					'show_category'     => $show_category,
+					'show_reading_time' => $show_reading_time,
 				),
 			)
 		);
@@ -1272,16 +1494,61 @@ class MLPicks_Display {
 			return $content;
 		}
 
-		// If post content already manually includes any MLPicks shortcode, do not duplicate.
-		if (
+		$raw_content = (string) get_post_field( 'post_content', $post_id );
+
+		// If post content already manually includes any MLPicks related shortcode or block, do not duplicate.
+		$has_explicit_related = (
 			has_shortcode( $content, 'mlpicks' )
+			|| has_shortcode( $content, 'mlpicks_related_articles' )
+			|| has_shortcode( $content, 'mlpicks_recommendations' )
+			|| has_shortcode( $content, 'mlpicks_most_read' )
+			|| has_shortcode( $content, 'mlpicks_recent_articles' )
+			|| has_shortcode( $content, 'mlpicks_comparison' )
+			|| has_shortcode( $content, 'dearcontentica' )
 			|| has_shortcode( $content, 'dearcontentica_related_articles' )
 			|| has_shortcode( $content, 'dearcontentica_recommendations' )
 			|| has_shortcode( $content, 'dearcontentica_most_read' )
 			|| has_shortcode( $content, 'dearcontentica_recent_articles' )
 			|| has_shortcode( $content, 'dearcontentica_comparison' )
-		) {
+			|| ( function_exists( 'has_block' ) && ( has_block( 'mlpicks/related', $post_id ) || has_block( 'mlpicks/block', $post_id ) ) )
+			|| ( false !== strpos( $raw_content, '<!-- wp:mlpicks/related' ) )
+			|| ( false !== strpos( $raw_content, '<!-- wp:mlpicks/block' ) )
+		);
+
+		if ( $has_explicit_related ) {
 			return $content;
+		}
+
+		// Optional: Mid-article inline recommendation injection (CTR Booster).
+		$has_explicit_inline = (
+			has_shortcode( $content, 'mlpicks_inline' )
+			|| has_shortcode( $content, 'dearcontentica_inline' )
+			|| ( function_exists( 'has_block' ) && has_block( 'mlpicks/inline', $post_id ) )
+			|| ( false !== strpos( $raw_content, '<!-- wp:mlpicks/inline' ) )
+			|| ! empty( self::$rendered_inline_posts[ $post_id ] )
+		);
+
+		if ( ! empty( $settings['enable_inline'] ) && ! $has_explicit_inline ) {
+			$target_p  = max( 1, min( 20, (int) ( $settings['inline_paragraph'] ?? 3 ) ) );
+			$closing_p = '</p>';
+			$parts     = explode( $closing_p, $content );
+			if ( count( $parts ) >= ( $target_p + 2 ) ) {
+				$inline_box = self::get_inline_related_html( $post_id, array( 'heading' => $settings['inline_heading'] ?? '' ) );
+				if ( '' !== $inline_box ) {
+					$new_content = '';
+					$total_parts = count( $parts );
+					foreach ( $parts as $idx => $part ) {
+						$new_content .= $part;
+						if ( $idx < $total_parts - 1 ) {
+							$new_content .= $closing_p;
+						}
+						if ( $idx === ( $target_p - 1 ) ) {
+							$new_content .= "\n" . $inline_box . "\n";
+						}
+					}
+					$content = $new_content;
+				}
+			}
 		}
 
 		self::mark_rendered( $post_id );
@@ -1291,7 +1558,7 @@ class MLPicks_Display {
 	/**
 	 * Retrieve qualifying most-read post IDs for a given time window.
 	 *
-	 * @param int   $period       Window in days (2 for trending, 7, 30, 0 for all-time).
+	 * @param int   $period       Window in days (7, 30, 90, 0 for all-time).
 	 * @param int   $limit        Maximum post IDs to return.
 	 * @param int[] $category_ids Optional category filter IDs.
 	 * @param int[] $exclude_ids  Optional post IDs to exclude.
@@ -1302,64 +1569,88 @@ class MLPicks_Display {
 		$table_views = $wpdb->prefix . 'mlpicks_views';
 		$limit       = max( 1, min( 50, $limit ) );
 
-		if ( 0 === $period ) {
-			// All-time query.
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-			$rows = $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT post_id, SUM(views) AS total_views 
-					FROM %i 
-					GROUP BY post_id 
-					ORDER BY total_views DESC 
-					LIMIT 50',
-					$table_views
-				),
-				ARRAY_A
-			);
-		} else {
-			$cutoff = gmdate( 'Y-m-d', strtotime( "-{$period} days" ) );
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-			$rows = $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT post_id, SUM(views) AS total_views 
-					FROM %i 
-					WHERE day >= %s 
-					GROUP BY post_id 
-					ORDER BY total_views DESC 
-					LIMIT 50',
-					$table_views,
-					$cutoff
-				),
-				ARRAY_A
-			);
-		}
-
-		if ( empty( $rows ) ) {
-			return array();
+		// Align supported periods: 7, 30, 90, 0 (all-time).
+		if ( ! in_array( $period, array( 7, 30, 90, 0 ), true ) ) {
+			if ( $period > 0 && $period <= 7 ) {
+				$period = 7;
+			} elseif ( $period > 7 && $period <= 30 ) {
+				$period = 30;
+			} elseif ( $period > 30 && $period <= 90 ) {
+				$period = 90;
+			} else {
+				$period = 0;
+			}
 		}
 
 		$settings          = mlpicks_get_settings();
 		$excluded_cats     = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
 		$excluded_post_ids = ! empty( $settings['excluded_post_ids'] ) ? array_map( 'intval', $settings['excluded_post_ids'] ) : array();
-		$all_excluded_pids = array_flip( array_merge( $excluded_post_ids, $exclude_ids ) );
+		$all_excluded_pids = array_values( array_unique( array_merge( $excluded_post_ids, $exclude_ids ) ) );
+
+		$where_clauses = array(
+			"p.post_status = 'publish'",
+			"p.post_password = ''",
+			"TRIM(REPLACE(p.post_title, '\xc2\xa0', '')) != ''",
+		);
+		$join_clauses  = array(
+			"INNER JOIN {$wpdb->posts} p ON p.ID = v.post_id",
+		);
+		$query_params  = array();
+
+		if ( 0 !== $period ) {
+			$cutoff          = gmdate( 'Y-m-d', strtotime( "-{$period} days" ) );
+			$where_clauses[] = 'v.day >= %s';
+			$query_params[]  = $cutoff;
+		}
+
+		if ( ! empty( $all_excluded_pids ) ) {
+			$ex_placeholders = implode( ',', array_fill( 0, count( $all_excluded_pids ), '%d' ) );
+			$where_clauses[] = "v.post_id NOT IN ({$ex_placeholders})";
+			$query_params    = array_merge( $query_params, $all_excluded_pids );
+		}
+
+		if ( ! empty( $category_ids ) ) {
+			$cat_placeholders = implode( ',', array_fill( 0, count( $category_ids ), '%d' ) );
+			$join_clauses[]   = "INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = v.post_id";
+			$join_clauses[]   = "INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'category'";
+			$where_clauses[]  = "tt.term_id IN ({$cat_placeholders})";
+			$query_params     = array_merge( $query_params, $category_ids );
+		}
+
+		$where_sql = implode( ' AND ', $where_clauses );
+		$join_sql  = implode( ' ', $join_clauses );
+		$fetch_qty = max( $limit * 2, 20 );
+
+		$query_params[] = $fetch_qty;
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$sql = $wpdb->prepare(
+			"SELECT v.post_id, SUM(v.views) AS total_views
+			FROM {$table_views} v
+			{$join_sql}
+			WHERE {$where_sql}
+			GROUP BY v.post_id
+			ORDER BY total_views DESC, v.post_id DESC
+			LIMIT %d",
+			...$query_params
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+		$rows = $wpdb->get_results( $sql, ARRAY_A );
+
+		if ( empty( $rows ) ) {
+			return array();
+		}
 
 		$qualifying_ids = array();
 		foreach ( $rows as $row ) {
 			$cand_id = (int) $row['post_id'];
-			if ( isset( $all_excluded_pids[ $cand_id ] ) ) {
-				continue;
-			}
 			if ( ! mlpicks_is_suggestable_post( $cand_id ) ) {
 				continue;
 			}
-			if ( ! empty( $excluded_cats ) || ! empty( $category_ids ) ) {
-				$post_cats = wp_get_post_categories( $cand_id );
-				if ( ! empty( $excluded_cats ) && ! empty( array_intersect( $post_cats, $excluded_cats ) ) ) {
-					continue;
-				}
-				if ( ! empty( $category_ids ) && empty( array_intersect( $post_cats, $category_ids ) ) ) {
-					continue;
-				}
+			if ( ! empty( $excluded_cats ) && self::is_post_in_excluded_categories( $cand_id, $excluded_cats ) ) {
+				continue;
 			}
 
 			$qualifying_ids[] = $cand_id;
@@ -1397,9 +1688,17 @@ class MLPicks_Display {
 			'count'           => 4,
 			'heading'         => __( 'Recommended for you', 'mlpicks' ),
 			'exclude_current' => 'yes',
+			'layout'          => '',
 		);
 
 		$parsed = shortcode_atts( $defaults, $args, 'mlpicks_recommendations' );
+
+		$settings = mlpicks_get_settings();
+		$layout   = ! empty( $parsed['layout'] ) ? sanitize_key( (string) $parsed['layout'] ) : ( $settings['display_layout'] ?? 'grid' );
+		if ( ! in_array( $layout, array( 'grid', 'list' ), true ) ) {
+			$layout = 'grid';
+		}
+		$layout_class = 'list' === $layout ? ' mlpicks-layout-list' : ' mlpicks-layout-grid';
 
 		$count           = max( 1, min( 12, absint( $parsed['count'] ) ) );
 		$heading         = sanitize_text_field( $parsed['heading'] );
@@ -1408,6 +1707,7 @@ class MLPicks_Display {
 		$exclude_id      = ( $exclude_current && $current_post_id > 0 ) ? $current_post_id : 0;
 
 		$sanitized_sig = (string) wp_json_encode( array( $count, $heading, $exclude_id ) );
+		$sanitized_sig = (string) wp_json_encode( array( $count, $heading, $exclude_id, $layout ) );
 		$dedup_key     = 'recommendations_' . $current_post_id . '_' . md5( $sanitized_sig );
 		if ( isset( self::$rendered_discovery_shortcodes[ $dedup_key ] ) ) {
 			return '';
@@ -1420,9 +1720,10 @@ class MLPicks_Display {
 		$endpoint   = rest_url( 'mlpicks/v1/recommendations' );
 		$heading_id = 'mlpicks-rec-heading-' . ( $current_post_id > 0 ? $current_post_id : 'global' ) . '-' . substr( md5( $sanitized_sig ), 0, 6 );
 
-		$output  = '<section class="mlpicks-related-container mlpicks-discovery-container mlpicks-recommendations-container" data-discovery-type="personalized" data-endpoint="' . esc_url( $endpoint ) . '" data-count="' . (int) $count . '" data-exclude="' . (int) $exclude_id . '" aria-label="' . esc_attr( $heading ) . '">';
-		$output .= '<h3 id="' . esc_attr( $heading_id ) . '" class="mlpicks-heading">' . esc_html( $heading ) . '</h3>';
-		$output .= '<ul class="mlpicks-grid mlpicks-recommendations-grid" aria-labelledby="' . esc_attr( $heading_id ) . '">';
+		$list_class  = 'list' === $layout ? 'mlpicks-list mlpicks-recommendations-list' : 'mlpicks-grid mlpicks-recommendations-grid';
+		$output      = '<section class="mlpicks-related-container mlpicks-discovery-container mlpicks-recommendations-container' . esc_attr( $layout_class ) . '" data-discovery-type="personalized" data-endpoint="' . esc_url( $endpoint ) . '" data-count="' . (int) $count . '" data-exclude="' . (int) $exclude_id . '" aria-label="' . esc_attr( $heading ) . '">';
+		$output     .= '<h3 id="' . esc_attr( $heading_id ) . '" class="mlpicks-heading">' . esc_html( $heading ) . '</h3>';
+		$output     .= '<ul class="' . esc_attr( $list_class ) . '" aria-labelledby="' . esc_attr( $heading_id ) . '">';
 
 		// Zero-CLS skeleton placeholder cards with identical dimensions and styles.
 		for ( $i = 0; $i < $count; $i++ ) {
@@ -1490,14 +1791,19 @@ class MLPicks_Display {
 			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Shortcode attribute definition, not a database query.
 			'meta_key'   => '',
 			'show_date'  => 'no',
+			'layout'     => 'side-by-side',
 		);
 
 		$parsed = shortcode_atts( $defaults, $atts, 'mlpicks_comparison' );
 
-		$count     = max( 1, min( 6, absint( $parsed['count'] ) ) );
-		$heading   = sanitize_text_field( $parsed['heading'] );
-		$meta_key  = sanitize_key( trim( (string) $parsed['meta_key'] ) );
-		$show_date = in_array( strtolower( trim( (string) $parsed['show_date'] ) ), array( 'yes', 'true', '1' ), true );
+		$count        = max( 1, min( 6, absint( $parsed['count'] ) ) );
+		$heading      = sanitize_text_field( $parsed['heading'] );
+		$raw_meta_key = sanitize_key( trim( (string) $parsed['meta_key'] ) );
+		$meta_key     = ( '' !== $raw_meta_key && function_exists( 'mlpicks_is_allowed_comparison_meta_key' ) && mlpicks_is_allowed_comparison_meta_key( $raw_meta_key ) )
+			? $raw_meta_key
+			: '';
+		$show_date    = in_array( strtolower( trim( (string) $parsed['show_date'] ) ), array( 'yes', 'true', '1' ), true );
+		$layout       = ( ! empty( $parsed['layout'] ) && 'stacked' === sanitize_key( (string) $parsed['layout'] ) ) ? 'stacked' : 'side-by-side';
 
 		$settings      = mlpicks_get_settings();
 		$excluded_pids = ! empty( $settings['excluded_post_ids'] ) ? array_map( 'intval', $settings['excluded_post_ids'] ) : array();
@@ -1579,15 +1885,15 @@ class MLPicks_Display {
 				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name and placeholders constructed dynamically.
 				// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Dynamic parameter array unpacked.
 				$sql = $wpdb->prepare(
-					"SELECT r.related_post_id 
-					FROM {$table} r 
-					INNER JOIN {$wpdb->posts} p ON p.ID = r.related_post_id 
-					WHERE r.post_id = %d 
-					AND p.post_status = 'publish' 
-					AND p.post_password = '' 
+					"SELECT r.related_post_id
+					FROM {$table} r
+					INNER JOIN {$wpdb->posts} p ON p.ID = r.related_post_id
+					WHERE r.post_id = %d
+					AND p.post_status = 'publish'
+					AND p.post_password = ''
 					AND TRIM(REPLACE(p.post_title, '\xc2\xa0', '')) != ''
-					AND r.related_post_id NOT IN ($placeholders) 
-					ORDER BY r.score DESC 
+					AND r.related_post_id NOT IN ($placeholders)
+					ORDER BY r.score DESC
 					LIMIT %d",
 					...$params
 				);
@@ -1608,10 +1914,11 @@ class MLPicks_Display {
 				}
 			}
 
-			// 3. Fallback top-up: find relevant or latest published posts of enabled post types (only if NO competitor found at all).
+			// 3. Fallback top-up: find relevant posts sharing category with current post (only if NO competitor found at all).
 			if ( empty( $competitor_ids ) ) {
 				$needed      = $count - count( $competitor_ids );
 				$exclude_all = array_unique( array_merge( array( $current_post_id ), $competitor_ids, $excluded_pids ) );
+				$source_cats = wp_get_post_categories( $current_post_id );
 				$fallback_q  = array(
 					'post_type'      => mlpicks_get_enabled_post_types(),
 					'post_status'    => 'publish',
@@ -1621,6 +1928,9 @@ class MLPicks_Display {
 					'orderby'        => 'date',
 					'order'          => 'DESC',
 				);
+				if ( ! empty( $source_cats ) ) {
+					$fallback_q['category__in'] = $source_cats;
+				}
 				if ( ! empty( $excluded_cats ) ) {
 					// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Fallback tax query for excluded categories.
 					$fallback_q['tax_query'] = array(
@@ -1667,15 +1977,19 @@ class MLPicks_Display {
 
 		$endpoint        = rest_url( 'mlpicks/v1/click' );
 		$impression_attr = '';
-		if ( ! empty( $settings['track_impressions'] ) ) {
+		$ignore_editors  = ! isset( $settings['ignore_editor_views'] ) || ! empty( $settings['ignore_editor_views'] );
+		$is_editor       = $ignore_editors && current_user_can( 'edit_posts' );
+
+		if ( ! empty( $settings['track_impressions'] ) && ! $is_editor ) {
 			$impression_attr = ' data-impression-endpoint="' . esc_url( rest_url( 'mlpicks/v1/impression' ) ) . '"';
 		}
 
 		$heading_id = 'mlpicks-comp-heading-' . $current_post_id . '-' . substr( md5( (string) wp_json_encode( $competitor_ids ) ), 0, 6 );
 
-		$output  = '<section class="mlpicks-related-container mlpicks-comparison-container" data-post-id="' . esc_attr( $current_post_id ) . '" data-endpoint="' . esc_url( $endpoint ) . '"' . $impression_attr . ' aria-label="' . esc_attr( $heading ) . '">';
-		$output .= '<h3 id="' . esc_attr( $heading_id ) . '" class="mlpicks-heading">' . esc_html( $heading ) . '</h3>';
-		$output .= '<div class="mlpicks-comparison-cards">';
+		$layout_class = 'stacked' === $layout ? ' mlpicks-comparison-stacked' : ' mlpicks-comparison-side-by-side';
+		$output       = '<section class="mlpicks-related-container mlpicks-comparison-container' . esc_attr( $layout_class ) . '" data-post-id="' . esc_attr( $current_post_id ) . '" data-endpoint="' . esc_url( $endpoint ) . '"' . $impression_attr . ' aria-label="' . esc_attr( $heading ) . '">';
+		$output      .= '<h3 id="' . esc_attr( $heading_id ) . '" class="mlpicks-heading">' . esc_html( $heading ) . '</h3>';
+		$output      .= '<div class="mlpicks-comparison-cards">';
 
 		foreach ( $competitor_ids as $comp_id ) {
 			$output .= '<div class="mlpicks-comparison-card">';
@@ -1728,7 +2042,7 @@ class MLPicks_Display {
 
 		// Meta line (price / custom field / date).
 		$meta_val = '';
-		if ( '' !== $meta_key ) {
+		if ( '' !== $meta_key && function_exists( 'mlpicks_is_allowed_comparison_meta_key' ) && mlpicks_is_allowed_comparison_meta_key( $meta_key ) ) {
 			$raw_meta = get_post_meta( $post_id, $meta_key, true );
 			if ( '' !== $raw_meta && is_scalar( $raw_meta ) ) {
 				$meta_val = (string) $raw_meta;
@@ -1753,6 +2067,291 @@ class MLPicks_Display {
 
 		$output .= '</a>';
 		return $output;
+	}
+
+	/**
+	 * Retrieve mid-article inline recommendation box markup.
+	 *
+	 * @param int                  $post_id Source post ID.
+	 * @param array<string, mixed> $args    Optional display arguments.
+	 * @return string Inline recommendation HTML or empty string.
+	 */
+	public static function get_inline_related_html( int $post_id, array $args = array() ): string {
+		$post_id = (int) $post_id;
+		if ( $post_id <= 0 ) {
+			return '';
+		}
+
+		// Obey per-post hide setting.
+		if ( '1' === (string) get_post_meta( $post_id, '_mlpicks_hide', true ) ) {
+			return '';
+		}
+
+		// Verify source post is suggestable.
+		if ( ! mlpicks_is_suggestable_post( $post_id ) ) {
+			return '';
+		}
+
+		$settings      = mlpicks_get_settings();
+		$excluded_pids = ! empty( $settings['excluded_post_ids'] ) ? array_map( 'intval', $settings['excluded_post_ids'] ) : array();
+		$excluded_cats = ! empty( $settings['excluded_categories'] ) ? array_map( 'intval', $settings['excluded_categories'] ) : array();
+		$heading       = ! empty( $args['heading'] ) ? sanitize_text_field( (string) $args['heading'] ) : ( $settings['inline_heading'] ?? __( 'Read next:', 'mlpicks' ) );
+
+		$target_id = 0;
+
+		// 1. Hand-picked suggestion takes highest priority.
+		$hand_picked = get_post_meta( $post_id, '_mlpicks_hand_picked', true );
+		if ( is_array( $hand_picked ) && ! empty( $hand_picked ) ) {
+			foreach ( $hand_picked as $h_id ) {
+				$h_id = (int) $h_id;
+				if ( $h_id > 0 && $h_id !== $post_id && ! in_array( $h_id, $excluded_pids, true ) && mlpicks_is_suggestable_post( $h_id ) && ! self::is_post_in_excluded_categories( $h_id, $excluded_cats ) ) {
+					$target_id = $h_id;
+					break;
+				}
+			}
+		}
+
+		// 2. Persisted precomputed related matches from database (no synchronous TF-IDF matching on request).
+		if ( $target_id <= 0 ) {
+			global $wpdb;
+			$table_related = $wpdb->prefix . 'mlpicks_related';
+			$exclude_all   = array_unique( array_merge( array( $post_id ), $excluded_pids ) );
+			$placeholders  = implode( ',', array_fill( 0, count( $exclude_all ), '%d' ) );
+			$params        = array_merge( array( $post_id ), $exclude_all, array( 10 ) );
+
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+			$sql = $wpdb->prepare(
+				"SELECT r.related_post_id FROM {$table_related} r
+				INNER JOIN {$wpdb->posts} p ON p.ID = r.related_post_id
+				WHERE r.post_id = %d
+				AND p.post_status = 'publish'
+				AND p.post_password = ''
+				AND r.related_post_id NOT IN ({$placeholders})
+				ORDER BY r.score DESC LIMIT %d",
+				...$params
+			);
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+			$cands = $wpdb->get_col( $sql );
+			if ( ! empty( $cands ) ) {
+				foreach ( $cands as $cand_id ) {
+					$cid = (int) $cand_id;
+					if ( $cid > 0 && $cid !== $post_id && mlpicks_is_suggestable_post( $cid ) && ! self::is_post_in_excluded_categories( $cid, $excluded_cats ) ) {
+						$target_id = $cid;
+						break;
+					}
+				}
+			}
+		}
+
+		// 3. Fallback: if 'latest' fallback mode is enabled, bounded query for latest published posts checking eligibility.
+		if ( $target_id <= 0 ) {
+			$fallback_mode = $settings['fallback_mode'] ?? 'hide';
+			if ( 'latest' === $fallback_mode ) {
+				$exclude_all  = array_unique( array_merge( array( $post_id ), $excluded_pids ) );
+				$latest_posts = get_posts(
+					array(
+						'post_type'      => get_post_type( $post_id ) ?: 'post',
+						'post_status'    => 'publish',
+						'posts_per_page' => 10,
+						'post__not_in'   => $exclude_all,
+						'has_password'   => false,
+						'fields'         => 'ids',
+						'no_found_rows'  => true,
+					)
+				);
+				if ( ! empty( $latest_posts ) ) {
+					foreach ( $latest_posts as $l_id ) {
+						$l_id = (int) $l_id;
+						if ( $l_id > 0 && $l_id !== $post_id && mlpicks_is_suggestable_post( $l_id ) && ! self::is_post_in_excluded_categories( $l_id, $excluded_cats ) ) {
+							$target_id = $l_id;
+							break;
+						}
+					}
+				}
+			}
+		}
+
+		if ( $target_id <= 0 ) {
+			return '';
+		}
+
+		wp_enqueue_style( 'mlpicks' );
+		wp_enqueue_script( 'mlpicks' );
+
+		self::$rendered_inline_posts[ $post_id ] = true;
+
+		$endpoint        = rest_url( 'mlpicks/v1/click' );
+		$impression_attr = '';
+		$ignore_editors  = ! isset( $settings['ignore_editor_views'] ) || ! empty( $settings['ignore_editor_views'] );
+		$is_editor       = $ignore_editors && current_user_can( 'edit_posts' );
+
+		if ( ! empty( $settings['track_impressions'] ) && ! $is_editor ) {
+			$impression_attr = ' data-impression-endpoint="' . esc_url( rest_url( 'mlpicks/v1/impression' ) ) . '"';
+		}
+
+		$title     = get_the_title( $target_id );
+		$permalink = get_permalink( $target_id );
+		$thumb     = self::get_post_card_thumbnail( $target_id, 'mlpicks-inline-thumb', 'thumbnail' );
+
+		$thumb_html = '';
+		if ( '' !== $thumb ) {
+			$thumb_html = '<span class="mlpicks-inline-thumb-wrap">' . $thumb . '</span>';
+		}
+
+		$output  = '<aside class="mlpicks-related-container mlpicks-inline-box" data-post-id="' . esc_attr( $post_id ) . '" data-endpoint="' . esc_url( $endpoint ) . '"' . $impression_attr . ' aria-label="' . esc_attr__( 'Related article', 'mlpicks' ) . '">';
+		$output .= '<a href="' . esc_url( $permalink ) . '" class="mlpicks-card mlpicks-inline-link" data-related-id="' . esc_attr( $target_id ) . '">';
+		if ( '' !== $thumb_html ) {
+			$output .= $thumb_html;
+		}
+		$output .= '<span class="mlpicks-inline-text">';
+		$output .= '<span class="mlpicks-inline-badge">' . esc_html( $heading ) . '</span> ';
+		$output .= '<span class="mlpicks-inline-title">' . esc_html( $title ) . '</span>';
+		$output .= '</span>';
+		$output .= '<span class="mlpicks-inline-arrow" aria-hidden="true">&rarr;</span>';
+		$output .= '</a>';
+		$output .= '</aside>';
+
+		return $output;
+	}
+
+	/**
+	 * Shortcode callback for [mlpicks_inline].
+	 *
+	 * Attributes:
+	 * - heading: string (default from settings: "Read next:").
+	 *
+	 * @param array<string, mixed> $atts Shortcode attributes.
+	 * @return string Rendered HTML.
+	 */
+	public static function inline_shortcode( array $atts = array() ): string {
+		$post_id = (int) get_the_ID();
+		if ( $post_id <= 0 && is_singular() ) {
+			$post_id = (int) get_queried_object_id();
+		}
+		if ( $post_id <= 0 ) {
+			return '';
+		}
+
+		// Obey per-post hide setting.
+		if ( '1' === (string) get_post_meta( $post_id, '_mlpicks_hide', true ) ) {
+			return '';
+		}
+
+		// Strictly one inline box per post per page.
+		if ( ! empty( self::$rendered_inline_posts[ $post_id ] ) ) {
+			return '';
+		}
+
+		$sanitized = shortcode_atts(
+			array(
+				'heading' => '',
+			),
+			is_array( $atts ) ? $atts : array(),
+			'mlpicks_inline'
+		);
+
+		return self::get_inline_related_html( $post_id, $sanitized );
+	}
+
+	/**
+	 * Register native Gutenberg block for MLPicks.
+	 *
+	 * @return void
+	 */
+	public static function register_gutenberg_block(): void {
+		if ( ! function_exists( 'register_block_type' ) ) {
+			return;
+		}
+
+		$js_file = dirname( __DIR__ ) . '/assets/js/mlpicks-block.js';
+		$ver     = file_exists( $js_file ) ? (string) filemtime( $js_file ) : MLPICKS_VERSION;
+
+		wp_register_script(
+			'mlpicks-block-editor',
+			plugins_url( 'assets/js/mlpicks-block.js', dirname( __DIR__ ) . '/mlpicks.php' ),
+			array( 'wp-blocks', 'wp-element', 'wp-components', 'wp-block-editor', 'wp-server-side-render', 'wp-i18n' ),
+			$ver,
+			true
+		);
+
+		register_block_type(
+			'mlpicks/recommendations',
+			array(
+				'api_version'     => 2,
+				'editor_script'   => 'mlpicks-block-editor',
+				'editor_style'    => 'mlpicks',
+				'render_callback' => array( __CLASS__, 'render_block' ),
+				'attributes'      => array(
+					'type'              => array(
+						'type'    => 'string',
+						'default' => 'related',
+					),
+					'count'             => array(
+						'type'    => 'number',
+						'default' => 4,
+					),
+					'layout'            => array(
+						'type'    => 'string',
+						'default' => 'grid',
+					),
+					'heading'           => array(
+						'type'    => 'string',
+						'default' => '',
+					),
+					'show_date'         => array(
+						'type'    => 'boolean',
+						'default' => false,
+					),
+					'show_category'     => array(
+						'type'    => 'boolean',
+						'default' => false,
+					),
+					'show_reading_time' => array(
+						'type'    => 'boolean',
+						'default' => false,
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Server-side render callback for the Gutenberg block.
+	 *
+	 * @param array<string, mixed> $attributes Block attributes.
+	 * @return string Rendered HTML markup.
+	 */
+	public static function render_block( array $attributes ): string {
+		$type = ! empty( $attributes['type'] ) ? sanitize_key( $attributes['type'] ) : 'related';
+		$args = array(
+			'count'             => ! empty( $attributes['count'] ) ? absint( $attributes['count'] ) : 4,
+			'layout'            => ! empty( $attributes['layout'] ) ? sanitize_key( $attributes['layout'] ) : 'grid',
+			'heading'           => ! empty( $attributes['heading'] ) ? sanitize_text_field( $attributes['heading'] ) : '',
+			'show_date'         => ! empty( $attributes['show_date'] ) ? 'yes' : 'no',
+			'show_category'     => ! empty( $attributes['show_category'] ) ? 'yes' : 'no',
+			'show_reading_time' => ! empty( $attributes['show_reading_time'] ) ? 'yes' : 'no',
+		);
+
+		$post_id = (int) get_the_ID();
+		if ( $post_id <= 0 && is_singular() ) {
+			$post_id = (int) get_queried_object_id();
+		}
+
+		switch ( $type ) {
+			case 'recent':
+				return self::render_recent_articles( $args );
+			case 'most_read':
+				return self::render_most_read( $args );
+			case 'recommendations':
+				return self::render_recommendations( $args );
+			case 'inline':
+				return self::get_inline_related_html( $post_id, $args );
+			case 'related':
+			default:
+				return self::get_related_html( $post_id, $args );
+		}
 	}
 }
 

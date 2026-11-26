@@ -34,6 +34,10 @@ class MLPicks_Matcher {
 			return array();
 		}
 
+		if ( function_exists( 'mlpicks_is_suggestable_post' ) && ! mlpicks_is_suggestable_post( $post ) ) {
+			return array();
+		}
+
 		$post_type = get_post_type( $post_id );
 		if ( ! $post_type ) {
 			return array();
@@ -310,11 +314,26 @@ class MLPicks_Matcher {
 			);
 		}
 
+		$default_cat   = (int) get_option( 'default_category', 0 );
+		$ignored_terms = $default_cat > 0 ? array( $default_cat ) : array();
+		/**
+		 * Filter taxonomy terms to ignore when querying candidate taxonomy overlap.
+		 *
+		 * @param int[] $ignored_terms Array of term IDs to ignore.
+		 * @param int   $post_id       Source post ID.
+		 */
+		$ignored_terms     = (array) apply_filters( 'mlpicks_matcher_ignored_terms', $ignored_terms, $post_id );
+		$ignored_terms_set = array_flip( array_map( 'intval', $ignored_terms ) );
+
 		$term_query_clause = array();
 		if ( ! empty( $source_terms ) && ! is_wp_error( $source_terms ) ) {
 			$grouped_terms = array();
 			foreach ( $source_terms as $term ) {
-				$grouped_terms[ $term->taxonomy ][] = (int) $term->term_id;
+				$tid = (int) $term->term_id;
+				if ( isset( $ignored_terms_set[ $tid ] ) ) {
+					continue;
+				}
+				$grouped_terms[ $term->taxonomy ][] = $tid;
 			}
 
 			if ( ! empty( $grouped_terms ) ) {
@@ -537,6 +556,11 @@ class MLPicks_Matcher {
 		$title_text   = (string) ( $record->post_title ?? '' );
 		$excerpt_text = (string) ( $record->post_excerpt ?? '' );
 		$raw_content  = (string) ( $record->post_content ?? '' );
+
+		// Strip shortcodes so shortcode tags, attributes, and values are never indexed as content.
+		if ( function_exists( 'strip_shortcodes' ) ) {
+			$raw_content = strip_shortcodes( $raw_content );
+		}
 
 		// Extract headings (h2, h3) before stripping tags.
 		$heading_text = '';

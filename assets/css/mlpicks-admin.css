@@ -14,6 +14,7 @@
 	cursor: help;
 	vertical-align: middle;
 }
+
 .mlpicks-tooltip-wrap .dashicons {
 	color: #2271b1;
 	font-size: 20px;
@@ -21,6 +22,7 @@
 	height: 20px;
 	line-height: 1;
 }
+
 .mlpicks-tooltip-wrap .mlpicks-tooltip-text {
 	visibility: hidden;
 	opacity: 0;
@@ -43,6 +45,7 @@
 	white-space: normal;
 	font-weight: normal;
 }
+
 .mlpicks-tooltip-wrap .mlpicks-tooltip-text::after {
 	content: '';
 	position: absolute;
@@ -53,6 +56,7 @@
 	border-style: solid;
 	border-color: #1d2327 transparent transparent transparent;
 }
+
 .mlpicks-tooltip-wrap:hover .mlpicks-tooltip-text,
 .mlpicks-tooltip-wrap:focus-within .mlpicks-tooltip-text {
 	visibility: visible;
@@ -65,6 +69,7 @@
 	right: 0;
 	transform: none;
 }
+
 .mlpicks-tooltip-wrap.mlpicks-tooltip-right .mlpicks-tooltip-text::after {
 	left: auto;
 	right: 10px;
@@ -95,6 +100,7 @@
 	white-space: normal;
 	font-weight: normal;
 }
+
 .mlpicks-meta-shortcode-box .mlpicks-tooltip-wrap .mlpicks-tooltip-text::after {
 	content: '';
 	position: absolute;
@@ -106,6 +112,7 @@
 	border-style: solid;
 	border-color: #1d2327 transparent transparent transparent;
 }
+
 .mlpicks-meta-shortcode-box .mlpicks-tooltip-wrap:hover .mlpicks-tooltip-text,
 .mlpicks-meta-shortcode-box .mlpicks-tooltip-wrap:focus-within .mlpicks-tooltip-text {
 	visibility: visible;
@@ -118,6 +125,7 @@
 	margin-right: 20px;
 	box-sizing: border-box;
 }
+
 .mlpicks-header-bar {
 	display: flex;
 	align-items: center;
@@ -126,6 +134,7 @@
 	gap: 16px;
 	margin: 20px 0 16px;
 }
+
 .mlpicks-header-left h1 {
 	margin: 0;
 	display: inline-flex;
@@ -136,6 +145,7 @@
 	line-height: 1.3;
 	color: #1d2327;
 }
+
 .mlpicks-header-report-btn {
 	display: inline-flex !important;
 	align-items: center !important;
@@ -152,12 +162,14 @@
 	transition: all 0.15s ease-in-out !important;
 	text-decoration: none !important;
 }
+
 .mlpicks-header-report-btn:hover,
 .mlpicks-header-report-btn:focus {
 	background: #f0f6fc !important;
 	color: #135e96 !important;
 	border-color: #135e96 !important;
 }
+
 .mlpicks-header-report-btn .dashicons {
 	font-size: 16px;
 	width: 16px;
@@ -167,11 +179,13 @@
 	align-items: center;
 	justify-content: center;
 }
+
 .mlpicks-header-right {
 	display: inline-flex;
 	align-items: center;
 	gap: 10px;
 }
+
 .mlpicks-top-save-btn {
 	font-size: 13.5px !important;
 	height: 36px !important;
@@ -184,6 +198,7 @@
 	cursor: pointer;
 	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08) !important;
 }
+
 .mlpicks-tabs-header-row {
 	display: flex;
 	align-items: center;
@@ -195,6 +210,7 @@
 	background: transparent;
 	padding: 0;
 }
+
 .mlpicks-tab-nav {
 	display: flex !important;
 	gap: 8px !important;
@@ -203,6 +219,7 @@
 	border: none !important;
 	background: transparent !important;
 }
+
 .mlpicks-tab-nav .nav-tab {
 	display: inline-flex !important;
 	align-items: center !important;
@@ -221,6 +238,7 @@
 	box-shadow: none !important;
 	outline: none !important;
 }
+
 .mlpicks-tab-nav .nav-tab .dashicons {
 	font-size: 18px;
 	width: 18px;
@@ -232,14 +250,17 @@
 	justify-content: center;
 	transition: color 0.15s ease;
 }
+
 .mlpicks-tab-nav .nav-tab:hover {
 	color: #1d2327 !important;
 	border-bottom-color: #c3c4c7 !important;
 	background: rgba(0, 0, 0, 0.02) !important;
 }
+
 .mlpicks-tab-nav .nav-tab:hover .dashicons {
 	color: #1d2327;
 }
+
 .mlpicks-tab-nav .nav-tab.nav-tab-active,
 .mlpicks-tab-nav .nav-tab.nav-tab-active:hover,
 .mlpicks-tab-nav .nav-tab.nav-tab-active:focus {
@@ -248,10 +269,12 @@
 	border-bottom: 3px solid #2271b1 !important;
 	background: transparent !important;
 }
+
 .mlpicks-tab-nav .nav-tab.nav-tab-active .dashicons,
 .mlpicks-tab-nav .nav-tab.nav-tab-active:hover .dashicons {
 	color: #2271b1 !important;
 }
+
 .mlpicks-tab-panel {
 	background: #ffffff;
 	border: 1px solid #c3c4c7;
@@ -262,6 +285,7 @@
 	box-sizing: border-box;
 	width: 100%;
 }
+
 .mlpicks-tab-intro {
 	margin: 0 0 22px;
 	padding-bottom: 16px;
@@ -270,11 +294,13 @@
 	font-size: 14.5px;
 	line-height: 1.55;
 }
+
 .mlpicks-tab-panel .form-table {
 	margin-top: 0;
 	width: 100%;
 	border-collapse: collapse;
 }
+
 .mlpicks-tab-panel .form-table th {
 	width: 240px;
 	padding: 18px 20px 18px 0;
@@ -284,23 +310,28 @@
 	vertical-align: top;
 	line-height: 1.4;
 }
+
 .mlpicks-tab-panel .form-table td {
 	padding: 16px 0;
 	font-size: 14px;
 	vertical-align: top;
 }
+
 .mlpicks-tab-panel .description {
 	font-size: 13.5px;
 	line-height: 1.5;
 	color: #646970;
 	margin-top: 6px;
 }
+
 .mlpicks-tab-panel .form-table tr {
 	border-bottom: 1px solid #f0f0f1;
 }
+
 .mlpicks-tab-panel .form-table tr:last-child {
 	border-bottom: none;
 }
+
 .mlpicks-cat-checklist {
 	max-height: 200px;
 	max-width: 440px;
@@ -312,20 +343,25 @@
 	box-sizing: border-box;
 	box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
 }
+
 .mlpicks-cat-checklist::-webkit-scrollbar {
 	width: 6px;
 }
+
 .mlpicks-cat-checklist::-webkit-scrollbar-track {
 	background: #f0f0f1;
 	border-radius: 3px;
 }
+
 .mlpicks-cat-checklist::-webkit-scrollbar-thumb {
 	background: #c3c4c7;
 	border-radius: 3px;
 }
+
 .mlpicks-cat-checklist::-webkit-scrollbar-thumb:hover {
 	background: #a7aaad;
 }
+
 .mlpicks-cat-row {
 	display: flex;
 	align-items: center;
@@ -339,21 +375,26 @@
 	margin-bottom: 2px;
 	user-select: none;
 }
+
 .mlpicks-cat-row:last-child {
 	margin-bottom: 0;
 }
+
 .mlpicks-cat-row:hover {
 	background: #f0f6fc;
 }
+
 .mlpicks-cat-row input[type="checkbox"] {
 	margin: 0;
 	cursor: pointer;
 }
+
 .mlpicks-shortcodes-panel {
 	max-width: 100%;
 	width: 100%;
 	margin-top: 4px;
 }
+
 .mlpicks-sc-card {
 	background: #ffffff;
 	border: 1px solid #c3c4c7;
@@ -366,14 +407,17 @@
 	box-sizing: border-box;
 	width: 100%;
 }
+
 .mlpicks-sc-card:hover {
 	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
 	border-color: #8c8f94;
 	border-left-color: #135e96;
 }
+
 .mlpicks-sc-card:last-child {
 	margin-bottom: 0;
 }
+
 .mlpicks-sc-header {
 	display: flex;
 	align-items: center;
@@ -382,6 +426,7 @@
 	gap: 12px;
 	margin-bottom: 16px;
 }
+
 .mlpicks-sc-title {
 	margin: 0;
 	font-size: 16px;
@@ -389,6 +434,7 @@
 	color: #1d2327;
 	line-height: 1.3;
 }
+
 .mlpicks-sc-pill {
 	display: inline-flex;
 	align-items: center;
@@ -402,6 +448,7 @@
 	font-weight: 500;
 	cursor: help;
 }
+
 .mlpicks-sc-pill .dashicons {
 	font-size: 15px;
 	width: 15px;
@@ -409,6 +456,7 @@
 	line-height: 1;
 	color: #646970;
 }
+
 .mlpicks-sc-snippets {
 	display: flex;
 	flex-direction: column;
@@ -416,12 +464,14 @@
 	margin-bottom: 6px;
 	width: 100%;
 }
+
 .mlpicks-sc-row {
 	display: flex;
 	align-items: center;
 	gap: 12px;
 	width: 100%;
 }
+
 .mlpicks-sc-input {
 	flex: 1 1 auto;
 	width: 100%;
@@ -437,12 +487,14 @@
 	box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
 	transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
+
 .mlpicks-sc-input:focus {
 	border-color: #2271b1 !important;
 	box-shadow: 0 0 0 1px #2271b1 !important;
 	background: #fff !important;
 	outline: none;
 }
+
 .mlpicks-copy-btn {
 	font-size: 14px !important;
 	height: 40px !important;
@@ -457,6 +509,7 @@
 	flex-shrink: 0;
 	cursor: pointer;
 }
+
 .mlpicks-copy-btn .dashicons {
 	font-size: 17px;
 	width: 17px;
@@ -468,6 +521,7 @@
 	margin: 0 !important;
 	vertical-align: middle !important;
 }
+
 .mlpicks-sc-attrs-bar {
 	display: flex;
 	align-items: center;
@@ -478,6 +532,7 @@
 	border-top: 1px dashed #dcdcde;
 	font-size: 13px;
 }
+
 .mlpicks-sc-attrs-label {
 	display: inline-flex;
 	align-items: center;
@@ -486,6 +541,7 @@
 	font-size: 13px;
 	font-weight: 600;
 }
+
 .mlpicks-sc-attrs-label .dashicons {
 	font-size: 16px;
 	width: 16px;
@@ -493,46 +549,112 @@
 	line-height: 1;
 	color: #646970;
 }
+
+.mlpicks-sc-attrs-hint {
+	font-weight: normal;
+	color: #646970;
+	font-size: 12px;
+	margin-left: 6px;
+}
+
 .mlpicks-sc-attrs-chips {
 	display: inline-flex;
 	align-items: center;
 	gap: 8px;
 	flex-wrap: wrap;
 }
+
 .mlpicks-attr-chip {
 	display: inline-flex;
 	align-items: center;
-	gap: 5px;
-	background: #f0f0f1;
+	gap: 6px;
+	background: #f6f7f7;
 	border: 1px solid #dcdcde;
 	border-radius: 14px;
-	padding: 4px 11px;
+	padding: 3px 10px;
 	font-size: 13px;
 	color: #1d2327;
-	cursor: help;
+	cursor: pointer;
+	user-select: none;
 	transition: all 0.15s ease;
 	outline: none;
+	position: relative;
 }
-.mlpicks-attr-chip code {
-	background: transparent;
-	padding: 0;
-	font-size: 13px;
-	font-weight: 600;
+
+.mlpicks-attr-chip:hover {
+	background: #f0f0f1;
+	border-color: #2271b1;
 	color: #2271b1;
 }
-.mlpicks-attr-chip .dashicons {
-	font-size: 15px;
+
+.mlpicks-attr-chip .mlpicks-chip-prefix {
+	font-weight: 700;
+	font-size: 13px;
+	color: #2271b1;
+	line-height: 1;
+}
+
+.mlpicks-attr-chip .mlpicks-chip-text {
+	background: transparent;
+	padding: 0;
+	font-size: 12.5px;
+	font-family: monospace;
+	font-weight: 600;
+	color: #1d2327;
+}
+
+/* Active State (Attribute is currently in the shortcode) */
+.mlpicks-attr-chip.is-active {
+	background: #eef6fc;
+	border-color: #2271b1;
+	box-shadow: 0 0 0 1px #2271b1;
+}
+
+.mlpicks-attr-chip.is-active .mlpicks-chip-prefix {
+	display: none;
+}
+
+.mlpicks-attr-chip.is-active .mlpicks-chip-text {
+	color: #0c5460;
+	font-weight: 700;
+}
+
+.mlpicks-attr-chip .mlpicks-chip-remove {
+	display: none;
+	align-items: center;
+	justify-content: center;
 	width: 15px;
 	height: 15px;
+	border-radius: 50%;
+	font-size: 13px;
 	line-height: 1;
-	color: #787c82;
+	color: #646970;
+	margin-left: 2px;
+	transition: all 0.15s ease;
+	cursor: pointer;
 }
+
+.mlpicks-attr-chip.is-active .mlpicks-chip-remove {
+	display: inline-flex;
+}
+
+.mlpicks-attr-chip .mlpicks-chip-remove:hover {
+	background: #d63638;
+	color: #ffffff;
+}
+
+.mlpicks-attr-chip.mlpicks-chip-pulsed {
+	transform: scale(0.96);
+	background: #dbeafe;
+}
+
 .mlpicks-attr-chip .mlpicks-tooltip-text {
 	width: 270px;
 	font-size: 13px;
 	line-height: 1.45;
 	font-weight: normal;
 }
+
 .mlpicks-attr-chip .mlpicks-tooltip-text strong {
 	color: #72aee6;
 	font-family: monospace;

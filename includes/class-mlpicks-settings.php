@@ -22,6 +22,11 @@ function mlpicks_get_settings(): array {
 		'fallback_mode'        => 'hide',
 		'display_layout'       => 'grid',
 		'show_date'            => 0,
+		'show_category'        => 0,
+		'show_reading_time'    => 0,
+		'enable_inline'        => 0,
+		'inline_paragraph'     => 3,
+		'inline_heading'       => __( 'Read next:', 'mlpicks' ),
 		'fallback_first_image' => 1,
 		'track_impressions'    => 1,
 		'ignore_editor_views'  => 1,
@@ -51,6 +56,11 @@ function mlpicks_get_settings(): array {
 	$merged['fallback_mode']        = ( isset( $merged['fallback_mode'] ) && 'latest' === $merged['fallback_mode'] ) ? 'latest' : 'hide';
 	$merged['display_layout']       = ( isset( $merged['display_layout'] ) && 'list' === $merged['display_layout'] ) ? 'list' : 'grid';
 	$merged['show_date']            = ! empty( $merged['show_date'] ) ? 1 : 0;
+	$merged['show_category']        = ! empty( $merged['show_category'] ) ? 1 : 0;
+	$merged['show_reading_time']    = ! empty( $merged['show_reading_time'] ) ? 1 : 0;
+	$merged['enable_inline']        = ! empty( $merged['enable_inline'] ) ? 1 : 0;
+	$merged['inline_paragraph']     = max( 1, min( 20, (int) ( $merged['inline_paragraph'] ?? 3 ) ) );
+	$merged['inline_heading']       = ! empty( $merged['inline_heading'] ) ? (string) $merged['inline_heading'] : __( 'Read next:', 'mlpicks' );
 	$merged['fallback_first_image'] = ! empty( $merged['fallback_first_image'] ) ? 1 : 0;
 	$merged['track_impressions']    = ! empty( $merged['track_impressions'] ) ? 1 : 0;
 	$merged['ignore_editor_views']  = ! empty( $merged['ignore_editor_views'] ) ? 1 : 0;
@@ -183,6 +193,47 @@ function mlpicks_is_suggestable_post( $post ): bool {
 }
 
 /**
+ * Validate whether a custom field meta_key is permitted for comparison display and feature extraction.
+ *
+ * Enforces an administrator-controlled allowlist to prevent arbitrary internal/private post meta disclosure.
+ *
+ * @param string $meta_key Custom field key to test.
+ * @return bool True if permitted, false otherwise.
+ */
+function mlpicks_is_allowed_comparison_meta_key( string $meta_key ): bool {
+	$meta_key = sanitize_key( trim( $meta_key ) );
+	if ( '' === $meta_key ) {
+		return false;
+	}
+
+	$default_allowed = array(
+		'price',
+		'_price',
+		'regular_price',
+		'_regular_price',
+		'sale_price',
+		'_sale_price',
+		'rating',
+		'_rating',
+		'score',
+		'brand',
+		'model',
+		'sku',
+		'_sku',
+	);
+
+	/**
+	 * Filter allowed comparison custom field meta keys.
+	 *
+	 * @param string[] $default_allowed Array of allowed meta keys.
+	 */
+	$allowed = (array) apply_filters( 'mlpicks_allowed_comparison_meta_keys', $default_allowed );
+	$allowed = array_map( 'sanitize_key', $allowed );
+
+	return in_array( $meta_key, $allowed, true );
+}
+
+/**
  * Register MLPicks settings and fields via Settings API.
  *
  * @return void
@@ -247,6 +298,46 @@ function mlpicks_register_settings(): void {
 		'mlpicks_show_date',
 		__( 'Show publish date', 'mlpicks' ),
 		'mlpicks_render_show_date_field',
+		'mlpicks_display',
+		'mlpicks_display_section'
+	);
+
+	add_settings_field(
+		'mlpicks_show_category',
+		__( 'Show category badge', 'mlpicks' ),
+		'mlpicks_render_show_category_field',
+		'mlpicks_display',
+		'mlpicks_display_section'
+	);
+
+	add_settings_field(
+		'mlpicks_show_reading_time',
+		__( 'Show reading time', 'mlpicks' ),
+		'mlpicks_render_show_reading_time_field',
+		'mlpicks_display',
+		'mlpicks_display_section'
+	);
+
+	add_settings_field(
+		'mlpicks_enable_inline',
+		__( 'Mid-article inline box', 'mlpicks' ),
+		'mlpicks_render_enable_inline_field',
+		'mlpicks_display',
+		'mlpicks_display_section'
+	);
+
+	add_settings_field(
+		'mlpicks_inline_paragraph',
+		__( 'Inline injection position', 'mlpicks' ),
+		'mlpicks_render_inline_paragraph_field',
+		'mlpicks_display',
+		'mlpicks_display_section'
+	);
+
+	add_settings_field(
+		'mlpicks_inline_heading',
+		__( 'Inline heading text', 'mlpicks' ),
+		'mlpicks_render_inline_heading_field',
 		'mlpicks_display',
 		'mlpicks_display_section'
 	);
@@ -356,7 +447,7 @@ function mlpicks_sanitize_settings( $input ): array {
 
 	// 2. Enabled post types.
 	$all_post_types  = get_post_types( array( 'public' => true ), 'names' );
-	$submitted_types = isset( $input['enabled_post_types'] ) && is_array( $input['enabled_post_types'] ) ? $input['enabled_post_types'] : array( 'post' );
+	$submitted_types = isset( $input['enabled_post_types'] ) && is_array( $input['enabled_post_types'] ) ? $input['enabled_post_types'] : array();
 	$valid_types     = array();
 	foreach ( $submitted_types as $type ) {
 		$clean_type = sanitize_key( $type );
@@ -364,7 +455,16 @@ function mlpicks_sanitize_settings( $input ): array {
 			$valid_types[] = $clean_type;
 		}
 	}
-	$sanitized['enabled_post_types'] = ! empty( $valid_types ) ? array_values( array_unique( $valid_types ) ) : array( 'post' );
+	if ( empty( $valid_types ) ) {
+		$valid_types = array( 'post' );
+		add_settings_error(
+			'mlpicks_settings',
+			'mlpicks_empty_post_types',
+			__( 'At least one public post type must be enabled. Restored default "post" type.', 'mlpicks' ),
+			'warning'
+		);
+	}
+	$sanitized['enabled_post_types'] = array_values( array_unique( $valid_types ) );
 
 	// 3. Auto placement.
 	$sanitized['auto_placement'] = ! empty( $input['auto_placement'] ) ? 1 : 0;
@@ -379,6 +479,16 @@ function mlpicks_sanitize_settings( $input ): array {
 
 	// 6. Show publish date toggle.
 	$sanitized['show_date'] = ! empty( $input['show_date'] ) ? 1 : 0;
+
+	// Show category badge and reading time.
+	$sanitized['show_category']     = ! empty( $input['show_category'] ) ? 1 : 0;
+	$sanitized['show_reading_time'] = ! empty( $input['show_reading_time'] ) ? 1 : 0;
+
+	// Mid-article inline recommendation settings.
+	$sanitized['enable_inline']    = ! empty( $input['enable_inline'] ) ? 1 : 0;
+	$sanitized['inline_paragraph'] = isset( $input['inline_paragraph'] ) ? max( 1, min( 20, absint( $input['inline_paragraph'] ) ) ) : 3;
+	$inline_hd                     = isset( $input['inline_heading'] ) ? sanitize_text_field( wp_unslash( $input['inline_heading'] ) ) : '';
+	$sanitized['inline_heading']   = '' !== $inline_hd ? $inline_hd : __( 'Read next:', 'mlpicks' );
 
 	// 7. Fallback to first image in post content.
 	$sanitized['fallback_first_image'] = ! empty( $input['fallback_first_image'] ) ? 1 : 0;
@@ -720,7 +830,7 @@ function mlpicks_render_post_types_field(): void {
 		<?php
 	}
 	?>
-	<p class="description"><?php echo esc_html__( 'Post types eligible for related content matching and auto-placement.', 'mlpicks' ); ?></p>
+	<p class="description"><?php echo esc_html__( 'Post types eligible for related content matching and auto-placement. If all types are deselected, "Posts" will automatically remain active as the required fallback.', 'mlpicks' ); ?></p>
 	<?php
 }
 
@@ -1171,6 +1281,41 @@ function mlpicks_render_shortcode_field(): void {
 						<span class="mlpicks-tooltip-text" role="tooltip">
 							<strong>show_date</strong><br>
 							<?php echo esc_html__( 'Display publish date if no price meta exists: "yes" or "no".', 'mlpicks' ); ?>
+							<?php echo esc_html__( 'Display publish date: "yes" or "no".', 'mlpicks' ); ?>
+						</span>
+					</span>
+				</div>
+			</div>
+		</div>
+
+		<!-- 6. Mid-Article Inline Callout -->
+		<div class="mlpicks-sc-card">
+			<div class="mlpicks-sc-header">
+				<h4 class="mlpicks-sc-title"><?php echo esc_html__( 'Mid-Article Inline Callout', 'mlpicks' ); ?></h4>
+				<span class="mlpicks-sc-pill mlpicks-tooltip-wrap" tabindex="0" role="button">
+					<span class="dashicons dashicons-align-center" aria-hidden="true"></span>
+					<?php echo esc_html__( 'CTR Booster', 'mlpicks' ); ?>
+					<span class="mlpicks-tooltip-text" role="tooltip" style="width: 260px;">
+						<strong><?php echo esc_html__( 'CTR Booster', 'mlpicks' ); ?></strong><br>
+						<?php echo esc_html__( 'Inserts a high-converting, single-story recommendation callout box right inside the article text.', 'mlpicks' ); ?>
+					</span>
+				</span>
+			</div>
+			<div class="mlpicks-sc-snippets">
+				<div class="mlpicks-sc-row">
+					<input type="text" value="[mlpicks_inline]" id="mlpicks-shortcode-inline" class="regular-text mlpicks-sc-input" data-default="[mlpicks_inline]" spellcheck="false" title="<?php esc_attr_e( 'Click or edit shortcode', 'mlpicks' ); ?>" />
+					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_inline]');">
+						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
+					</button>
+				</div>
+				<div class="mlpicks-attr-tags">
+					<span class="mlpicks-attr-label"><?php echo esc_html__( 'Click attribute to add:', 'mlpicks' ); ?></span>
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="heading" data-default-val="Read next:" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'heading attribute info', 'mlpicks' ); ?>">
+						<code>heading</code>
+						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
+						<span class="mlpicks-tooltip-text" role="tooltip">
+							<strong>heading</strong><br>
+							<?php echo esc_html__( 'Custom inline prefix (default: "Read next:").', 'mlpicks' ); ?>
 						</span>
 					</span>
 				</div>
@@ -1217,6 +1362,77 @@ function mlpicks_render_show_date_field(): void {
 		<input type="checkbox" name="mlpicks_settings[show_date]" id="mlpicks_show_date" value="1" <?php checked( 1, $settings['show_date'] ); ?> />
 		<?php echo esc_html__( 'Display article publication date below the title.', 'mlpicks' ); ?>
 	</label>
+	<?php
+}
+
+/**
+ * Renders the show category badge setting field.
+ *
+ * @return void
+ */
+function mlpicks_render_show_category_field(): void {
+	$settings = mlpicks_get_settings();
+	?>
+	<label for="mlpicks_show_category">
+		<input type="checkbox" name="mlpicks_settings[show_category]" id="mlpicks_show_category" value="1" <?php checked( 1, $settings['show_category'] ); ?> />
+		<?php echo esc_html__( 'Display the primary category badge/pill on card thumbnails.', 'mlpicks' ); ?>
+	</label>
+	<?php
+}
+
+/**
+ * Renders the show estimated reading time setting field.
+ *
+ * @return void
+ */
+function mlpicks_render_show_reading_time_field(): void {
+	$settings = mlpicks_get_settings();
+	?>
+	<label for="mlpicks_show_reading_time">
+		<input type="checkbox" name="mlpicks_settings[show_reading_time]" id="mlpicks_show_reading_time" value="1" <?php checked( 1, $settings['show_reading_time'] ); ?> />
+		<?php echo esc_html__( 'Display estimated reading time (e.g. "3 min read") in article metadata.', 'mlpicks' ); ?>
+	</label>
+	<?php
+}
+
+/**
+ * Renders the enable inline mid-article recommendations field.
+ *
+ * @return void
+ */
+function mlpicks_render_enable_inline_field(): void {
+	$settings = mlpicks_get_settings();
+	?>
+	<label for="mlpicks_enable_inline">
+		<input type="checkbox" name="mlpicks_settings[enable_inline]" id="mlpicks_enable_inline" value="1" <?php checked( 1, $settings['enable_inline'] ); ?> />
+		<?php echo esc_html__( 'Automatically inject a sleek recommendation callout box inside long articles to maximize CTR.', 'mlpicks' ); ?>
+	</label>
+	<?php
+}
+
+/**
+ * Renders the inline injection position field.
+ *
+ * @return void
+ */
+function mlpicks_render_inline_paragraph_field(): void {
+	$settings = mlpicks_get_settings();
+	?>
+	<input type="number" name="mlpicks_settings[inline_paragraph]" id="mlpicks_inline_paragraph" value="<?php echo esc_attr( $settings['inline_paragraph'] ); ?>" min="1" max="20" class="small-text" />
+	<p class="description"><?php echo esc_html__( 'Paragraph number after which the inline box is inserted (default: 3). Only applies if the article has enough paragraphs.', 'mlpicks' ); ?></p>
+	<?php
+}
+
+/**
+ * Renders the inline heading text field.
+ *
+ * @return void
+ */
+function mlpicks_render_inline_heading_field(): void {
+	$settings = mlpicks_get_settings();
+	?>
+	<input type="text" name="mlpicks_settings[inline_heading]" id="mlpicks_inline_heading" value="<?php echo esc_attr( $settings['inline_heading'] ); ?>" class="regular-text" />
+	<p class="description"><?php echo esc_html__( 'Label displayed inside the mid-article inline box (default: "Read next:").', 'mlpicks' ); ?></p>
 	<?php
 }
 
