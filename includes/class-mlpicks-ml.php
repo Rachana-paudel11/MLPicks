@@ -219,12 +219,24 @@ class MLPicks_ML {
 			}
 		}
 
-		// 2. Feature x2: Transition probability from most recent post in history.
+		// 2. Feature x2: Multi-step recency-weighted Markov transition probability (up to 3 most recent history posts).
 		$x2 = 0.0;
 		if ( ! empty( $history ) ) {
-			$last_post_id = absint( $history[0]['id'] ?? 0 );
-			if ( $last_post_id > 0 && $last_post_id !== $candidate_id ) {
-				$x2 = (float) mlpicks_get_transition_probability( $last_post_id, $candidate_id );
+			$step_weights = array( 1.0, 0.5, 0.25 );
+			$weighted_sum = 0.0;
+			$weight_norm  = 0.0;
+			$max_steps    = min( 3, count( $history ) );
+			for ( $step = 0; $step < $max_steps; $step++ ) {
+				$h_pid = absint( $history[ $step ]['id'] ?? 0 );
+				if ( $h_pid <= 0 || $h_pid === $candidate_id ) {
+					continue;
+				}
+				$sw            = $step_weights[ $step ];
+				$weighted_sum += $sw * (float) mlpicks_get_transition_probability( $h_pid, $candidate_id );
+				$weight_norm  += $sw;
+			}
+			if ( $weight_norm > 0.0 ) {
+				$x2 = $weighted_sum / $weight_norm;
 			}
 		}
 
@@ -599,13 +611,14 @@ class MLPicks_ML {
 		};
 
 		// 2. Build train and time-based holdout datasets without target leakage or serving mismatch.
-		$train_data     = array();
-		$val_data       = array();
-		$holdout_groups = array();
+		$train_data      = array();
+		$train_bpr_pairs = array();
+		$val_data        = array();
+		$holdout_groups  = array();
 
 		foreach ( $train_pairs as $tr ) {
-			$from_id = (int) $tr['from_post_id'];
-			$to_id   = (int) $tr['to_post_id'];
+			$from_id  = (int) $tr['from_post_id'];
+			$to_id    = (int) $tr['to_post_id'];
 			$from_map = $hist_transition_map[ $from_id ] ?? array();
 
 			// Positive example: leave-one-out interaction adjustment (subtract 1.0 unit interaction, not full aggregated edge weight)
@@ -617,13 +630,21 @@ class MLPicks_ML {
 				'y'        => 1.0,
 			);
 
-			$negative_ids = mlpicks_get_negative_samples( $from_id, $to_id, 3 );
+			// Combine same-pool hard negatives (from related matches) with general negatives for pairwise BPR ranking.
+			$pool_negs    = self::get_candidate_pool( array( array( 'id' => $from_id ) ), array( $from_id, $to_id ), 6 );
+			$rand_negs    = mlpicks_get_negative_samples( $from_id, $to_id, 3 );
+			$negative_ids = array_slice( array_values( array_unique( array_merge( $pool_negs, $rand_negs ) ) ), 0, 5 );
+
 			foreach ( $negative_ids as $neg_id ) {
 				$neg_features       = self::extract_features( $neg_id, array( array( 'id' => $from_id ) ) );
 				$neg_features['x2'] = $compute_x2( $from_map, (int) $neg_id, 0.0 );
 				$train_data[]       = array(
 					'features' => $neg_features,
 					'y'        => 0.0,
+				);
+				$train_bpr_pairs[]  = array(
+					'pos' => $pos_features,
+					'neg' => $neg_features,
 				);
 			}
 		}
@@ -780,15 +801,15 @@ class MLPicks_ML {
 
 		$final_loss = 0.0;
 
-		// 4. Mini-batch Stochastic Gradient Descent on train set.
+		// 4. Hybrid Mini-batch SGD: Pairwise BPR ranking loss on (pos, neg) pairs + light pointwise bias calibration.
 		for ( $epoch = 0; $epoch < $epochs; $epoch++ ) {
+			shuffle( $train_bpr_pairs );
 			shuffle( $train_data );
 
 			$epoch_loss = 0.0;
-			$batches    = array_chunk( $train_data, max( 1, $batch_size ) );
+			$bpr_batches = array_chunk( $train_bpr_pairs, max( 1, $batch_size ) );
 
-			foreach ( $batches as $batch ) {
-				$grad_w0 = 0.0;
+			foreach ( $bpr_batches as $batch ) {
 				$grad_w1 = 0.0;
 				$grad_w2 = 0.0;
 				$grad_w3 = 0.0;
@@ -796,12 +817,45 @@ class MLPicks_ML {
 				$grad_w5 = 0.0;
 				$b_size  = count( $batch );
 
-				foreach ( $batch as $sample ) {
-					$f = $sample['features'];
-					$y = (float) $sample['y'];
+				foreach ( $batch as $pair ) {
+					$pf = $pair['pos'];
+					$nf = $pair['neg'];
 
-					$pred = self::predict_score(
-						$f,
+					$dx1 = (float) $pf['x1'] - (float) $nf['x1'];
+					$dx2 = (float) $pf['x2'] - (float) $nf['x2'];
+					$dx3 = (float) $pf['x3'] - (float) $nf['x3'];
+					$dx4 = (float) ( $pf['x4'] ?? 0.0 ) - (float) ( $nf['x4'] ?? 0.0 );
+					$dx5 = (float) ( $pf['x5'] ?? 0.0 ) - (float) ( $nf['x5'] ?? 0.0 );
+
+					$margin = ( $w1 * $dx1 ) + ( $w2 * $dx2 ) + ( $w3 * $dx3 ) + ( $w4 * $dx4 ) + ( $w5 * $dx5 );
+					$prob   = self::sigmoid( $margin );
+					$err    = $prob - 1.0; // gradient of -ln(sigmoid(margin)) w.r.t. margin
+
+					$grad_w1 += $err * $dx1;
+					$grad_w2 += $err * $dx2;
+					$grad_w3 += $err * $dx3;
+					$grad_w4 += $err * $dx4;
+					$grad_w5 += $err * $dx5;
+
+					$p_clamped   = min( 0.9999, max( 0.0001, $prob ) );
+					$epoch_loss -= log( $p_clamped );
+				}
+
+				$w1 = max( 0.0, $w1 - $learning_rate * ( ( $grad_w1 / $b_size ) + ( $lambda * $w1 ) ) );
+				$w2 = max( 0.0, $w2 - $learning_rate * ( ( $grad_w2 / $b_size ) + ( $lambda * $w2 ) ) );
+				$w3 = max( 0.0, $w3 - $learning_rate * ( ( $grad_w3 / $b_size ) + ( $lambda * $w3 ) ) );
+				$w4 = max( 0.0, $w4 - $learning_rate * ( ( $grad_w4 / $b_size ) + ( $lambda * $w4 ) ) );
+				$w5 = max( 0.0, $w5 - $learning_rate * ( ( $grad_w5 / $b_size ) + ( $lambda * $w5 ) ) );
+			}
+
+			// Lightly calibrate bias w0 using pointwise predictions while keeping ranking weights intact.
+			$pt_batches = array_chunk( $train_data, max( 1, $batch_size ) );
+			foreach ( $pt_batches as $pt_batch ) {
+				$grad_w0 = 0.0;
+				$pt_size = count( $pt_batch );
+				foreach ( $pt_batch as $sample ) {
+					$pred     = self::predict_score(
+						$sample['features'],
 						array(
 							'w0' => $w0,
 							'w1' => $w1,
@@ -811,29 +865,13 @@ class MLPicks_ML {
 							'w5' => $w5,
 						)
 					);
-					$err  = $pred - $y;
-
-					$grad_w0 += $err;
-					$grad_w1 += $err * (float) $f['x1'];
-					$grad_w2 += $err * (float) $f['x2'];
-					$grad_w3 += $err * (float) $f['x3'];
-					$grad_w4 += $err * (float) ( $f['x4'] ?? 0.0 );
-					$grad_w5 += $err * (float) ( $f['x5'] ?? 0.0 );
-
-					$p_clamped   = min( 0.9999, max( 0.0001, $pred ) );
-					$epoch_loss -= ( $y * log( $p_clamped ) ) + ( ( 1.0 - $y ) * log( 1.0 - $p_clamped ) );
+					$grad_w0 += ( $pred - (float) $sample['y'] );
 				}
-
-				$w0 -= $learning_rate * ( $grad_w0 / $b_size );
-				$w1  = max( 0.0, $w1 - $learning_rate * ( ( $grad_w1 / $b_size ) + ( $lambda * $w1 ) ) );
-				$w2  = max( 0.0, $w2 - $learning_rate * ( ( $grad_w2 / $b_size ) + ( $lambda * $w2 ) ) );
-				$w3  = max( 0.0, $w3 - $learning_rate * ( ( $grad_w3 / $b_size ) + ( $lambda * $w3 ) ) );
-				$w4  = max( 0.0, $w4 - $learning_rate * ( ( $grad_w4 / $b_size ) + ( $lambda * $w4 ) ) );
-				$w5  = max( 0.0, $w5 - $learning_rate * ( ( $grad_w5 / $b_size ) + ( $lambda * $w5 ) ) );
+				$w0 -= ( 0.5 * $learning_rate ) * ( $grad_w0 / $pt_size );
 			}
 
 			$l2_penalty = 0.5 * $lambda * ( ( $w1 * $w1 ) + ( $w2 * $w2 ) + ( $w3 * $w3 ) + ( $w4 * $w4 ) + ( $w5 * $w5 ) );
-			$final_loss = ( $epoch_loss / $train_size ) + $l2_penalty;
+			$final_loss = ( $epoch_loss / max( 1, count( $train_bpr_pairs ) ) ) + $l2_penalty;
 		}
 
 		$updated_weights = array(
@@ -988,7 +1026,43 @@ class MLPicks_ML {
 
 		arsort( $scored, SORT_NUMERIC );
 		$sorted_ids = array_keys( $scored );
-		$top_ids    = array_slice( $sorted_ids, 0, $count );
+
+		// MMR (Maximal Marginal Relevance) diversity re-ranking over the top 24 candidates using cached vectors.
+		$mmr_lambda = (float) apply_filters( 'mlpicks_mmr_lambda', 0.85 );
+		$mmr_lambda = min( 1.0, max( 0.5, $mmr_lambda ) );
+		$mmr_pool   = array_slice( $sorted_ids, 0, min( 24, count( $sorted_ids ) ) );
+		$top_ids    = array();
+
+		if ( ! empty( $mmr_pool ) ) {
+			$top_ids[] = array_shift( $mmr_pool );
+			while ( count( $top_ids ) < $count && ! empty( $mmr_pool ) ) {
+				$best_idx = 0;
+				$best_mmr = -INF;
+				foreach ( $mmr_pool as $idx => $cid ) {
+					$rel     = (float) $scored[ $cid ];
+					$max_sim = 0.0;
+					$c_vec   = $vector_cache[ $cid ] ?? null;
+					if ( ! empty( $c_vec ) ) {
+						foreach ( $top_ids as $sel_id ) {
+							$s_vec = $vector_cache[ $sel_id ] ?? null;
+							if ( ! empty( $s_vec ) ) {
+								$sim = (float) mlpicks_vector_cosine_similarity( $c_vec, $s_vec );
+								if ( $sim > $max_sim ) {
+									$max_sim = $sim;
+								}
+							}
+						}
+					}
+					$mmr_val = ( $mmr_lambda * $rel ) - ( ( 1.0 - $mmr_lambda ) * $max_sim );
+					if ( $mmr_val > $best_mmr ) {
+						$best_mmr = $mmr_val;
+						$best_idx = $idx;
+					}
+				}
+				$top_ids[] = $mmr_pool[ $best_idx ];
+				array_splice( $mmr_pool, $best_idx, 1 );
+			}
+		}
 
 		// Epsilon-Greedy Exploration (10% exploration chance on the last slot for cold-start / discovery).
 		if ( $count >= 3 && count( $sorted_ids ) > $count && wp_rand( 1, 100 ) <= 10 ) {

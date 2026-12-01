@@ -874,6 +874,7 @@ assert_contains( 'I8 minimum 20 transitions sample guard', '20', $ml_src );
 // Validation loss variable name used in ml.php.
 assert_contains( 'I8 val_loss gate present',              'val_loss',           $ml_src );
 assert_contains( 'I8 ML training cron hook',              'mlpicks_cron_train_model', $bg_src );
+assert_equals( 'Scheduled training keeps active weights during the release pause', [ 'status' => 'paused', 'promoted' => false ], mlpicks_cron_train_ml_model() );
 assert_true( 'I8 mlpicks_cron_train_ml_model callable',  function_exists( 'mlpicks_cron_train_ml_model' ) );
 
 // ===========================================================================
@@ -1113,6 +1114,23 @@ foreach ( $node_out as $line ) {
 	echo '  ' . $line . "\n";
 }
 assert_equals( 'HYDRATE Node.js DOM hydration test passes for both grid and list', 0, $node_exit );
+
+// ===========================================================================
+// REGRESSION — Shortcode heading normalization & matcher relevance guard
+// ===========================================================================
+echo "\n=== Regression: Shortcode Heading & Matcher Relevance ===\n";
+
+assert_contains( 'SHORTCODE normalize_shortcode_atts helper present', 'normalize_shortcode_atts', $display_src );
+assert_contains( 'SHORTCODE title alias supported for heading', "\$normalized['title']", $display_src );
+assert_contains( 'MATCHER filter_corpus_stopwords called in get_related', 'filter_corpus_stopwords(', $matcher_src );
+assert_contains( 'MATCHER zero-taxonomy text_sim threshold enforced', 'text_sim < 0.08', $matcher_src );
+
+$norm_ref = new ReflectionMethod( 'MLPicks_Display', 'normalize_shortcode_atts' );
+$norm_ref->setAccessible( true );
+$recovered = $norm_ref->invoke( null, [ 'count="4"', 'heading=&#8221;Related', 'stories&#8221;' ] );
+assert_equals( 'SHORTCODE recovers heading from curly/entity-encoded positional atts', 'Related stories', $recovered['heading'] ?? '' );
+$title_alias = $norm_ref->invoke( null, [ 'title' => 'Custom Stories' ] );
+assert_equals( 'SHORTCODE maps title attribute to heading', 'Custom Stories', $title_alias['heading'] ?? '' );
 
 // ===========================================================================
 // Summary

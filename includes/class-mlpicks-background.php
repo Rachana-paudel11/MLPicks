@@ -431,29 +431,20 @@ add_action( 'mlpicks_compute_vector', 'mlpicks_cron_compute_vector' );
  * @return array<string, mixed> Training summary.
  */
 function mlpicks_cron_train_ml_model(): array {
-	if ( get_transient( 'mlpicks_training_lock' ) ) {
-		return array( 'status' => 'locked' );
-	}
-	set_transient( 'mlpicks_training_lock', 1, 300 );
-
-	if ( ! class_exists( 'MLPicks_ML' ) ) {
-		require_once plugin_dir_path( __FILE__ ) . 'class-mlpicks-ml.php';
-	}
-	$result = MLPicks_ML::train_model();
-	delete_transient( 'mlpicks_training_lock' );
-	return $result;
+	// Existing events can still run after an upgrade. Keep the active weights until historical evaluation is reliable.
+	return array( 'status' => 'paused', 'promoted' => false );
 }
 add_action( 'mlpicks_train_ml_model', 'mlpicks_cron_train_ml_model' );
 add_action( 'mlpicks_cron_train_model', 'mlpicks_cron_train_ml_model' );
 
 /**
- * Schedule recurring training cron if not already scheduled.
+ * Remove the recurring training event left by earlier versions.
  *
  * @return void
  */
 function mlpicks_schedule_training_cron(): void {
-	if ( ! wp_next_scheduled( 'mlpicks_cron_train_model' ) ) {
-		wp_schedule_event( time(), 'daily', 'mlpicks_cron_train_model' );
+	if ( wp_next_scheduled( 'mlpicks_cron_train_model' ) ) {
+		wp_clear_scheduled_hook( 'mlpicks_cron_train_model' );
 	}
 }
 add_action( 'init', 'mlpicks_schedule_training_cron' );

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       MLPicks
  * Description:       Related content manager for WordPress.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Rachana Paudel
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 if ( ! defined( 'MLPICKS_VERSION' ) ) {
-	define( 'MLPICKS_VERSION', '1.0.0' );
+	define( 'MLPICKS_VERSION', '1.0.1' );
 }
 
 // Load classes and background processing.

@@ -1225,6 +1225,53 @@ class MLPicks_Display {
 	}
 
 	/**
+	 * Normalize shortcode attributes, recovering keys/values from curly or entity-encoded quotes
+	 * and supporting common aliases like `title` for `heading`.
+	 *
+	 * @param array<string|int, mixed>|string $atts Raw shortcode attributes.
+	 * @return array<string, mixed> Normalized associative attributes.
+	 */
+	private static function normalize_shortcode_atts( $atts ): array {
+		if ( ! is_array( $atts ) || empty( $atts ) ) {
+			return array();
+		}
+
+		$normalized   = array();
+		$numeric_bits = array();
+
+		foreach ( $atts as $key => $value ) {
+			if ( is_int( $key ) ) {
+				$numeric_bits[] = (string) $value;
+			} else {
+				$clean_val = html_entity_decode( (string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+				$clean_val = trim( $clean_val, " \t\n\r\0\x0B\"'\u{201C}\u{201D}\u{2018}\u{2019}" );
+				$normalized[ strtolower( trim( (string) $key ) ) ] = $clean_val;
+			}
+		}
+
+		if ( ! empty( $numeric_bits ) ) {
+			$joined = html_entity_decode( implode( ' ', $numeric_bits ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+			$joined = str_replace( array( "\u{201C}", "\u{201D}", "\u{2033}" ), '"', $joined );
+			$joined = str_replace( array( "\u{2018}", "\u{2019}", "\u{2032}" ), "'", $joined );
+			if ( preg_match_all( '/([a-zA-Z0-9_-]+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s]+))/', $joined, $matches, PREG_SET_ORDER ) ) {
+				foreach ( $matches as $m ) {
+					$k = strtolower( $m[1] );
+					$v = $m[2] !== '' ? $m[2] : ( isset( $m[3] ) && $m[3] !== '' ? $m[3] : ( $m[4] ?? '' ) );
+					if ( ! isset( $normalized[ $k ] ) || '' === $normalized[ $k ] ) {
+						$normalized[ $k ] = trim( $v );
+					}
+				}
+			}
+		}
+
+		if ( empty( $normalized['heading'] ) && ! empty( $normalized['title'] ) ) {
+			$normalized['heading'] = $normalized['title'];
+		}
+
+		return $normalized;
+	}
+
+	/**
 	 * Shortcode [mlpicks] to render the Read Next box.
 	 *
 	 * Attributes:
@@ -1263,12 +1310,12 @@ class MLPicks_Display {
 				'show_category' => '',
 				'show_reading_time' => '',
 			),
-			is_array( $atts ) ? $atts : array(),
+			self::normalize_shortcode_atts( $atts ),
 			'mlpicks'
 		);
 
 		$html = self::get_related_html( $post_id, $sanitized_atts );
-		if ( '' !== $html ) {
+		if ( '' !== $html && ! doing_action( 'wp_head' ) ) {
 			self::mark_rendered( $post_id );
 		}
 		return $html;
@@ -1315,12 +1362,12 @@ class MLPicks_Display {
 				'show_category' => '',
 				'show_reading_time' => '',
 			),
-			is_array( $atts ) ? $atts : array(),
+			self::normalize_shortcode_atts( $atts ),
 			'mlpicks_related_articles'
 		);
 
 		$html = self::get_related_html( $post_id, $sanitized_atts );
-		if ( '' !== $html ) {
+		if ( '' !== $html && ! doing_action( 'wp_head' ) ) {
 			self::mark_rendered( $post_id );
 		}
 		return $html;

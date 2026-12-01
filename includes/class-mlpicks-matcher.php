@@ -102,15 +102,18 @@ class MLPicks_Matcher {
 
 		$candidate_term_sets = $this->fetch_candidate_term_sets( $candidate_ids, $taxonomies );
 
-		// 4. Tokenize texts with Unicode and CJK bigram support.
-		$all_tokenized = array();
+		// 4. Tokenize texts with Unicode and CJK bigram support, then filter corpus stopwords.
+		$candidate_tokens = array();
 		foreach ( $candidate_ids as $cid ) {
 			if ( isset( $post_records[ $cid ] ) ) {
-				$all_tokenized[ $cid ] = $this->tokenize_post( $post_records[ $cid ] );
+				$candidate_tokens[ $cid ] = $this->tokenize_post( $post_records[ $cid ] );
 			}
 		}
-		$source_tokens             = $this->tokenize_post( $source_record );
-		$all_tokenized[ $post_id ] = $source_tokens;
+		$source_tokens = $this->tokenize_post( $source_record );
+		$all_tokenized   = $this->filter_corpus_stopwords( $candidate_tokens, $source_tokens );
+		$source_filtered = $all_tokenized['__source__'] ?? $source_tokens;
+		unset( $all_tokenized['__source__'] );
+		$all_tokenized[ $post_id ] = $source_filtered;
 
 		// 5. Document frequency (DF) across candidate pool plus source post.
 		$corpus_size = count( $all_tokenized );
@@ -240,7 +243,9 @@ class MLPicks_Matcher {
 			$relevance = $term_score + $text_score;
 
 			// Drop candidates whose relevance is below minimum threshold.
-			if ( $relevance < $min_relevance ) {
+			// When there is zero shared taxonomy overlap, require stronger text similarity (>= 0.08 cosine)
+			// so unrelated posts sharing a few generic words are not marked as related.
+			if ( $relevance < $min_relevance || ( $term_score <= 0.0 && $text_sim < 0.08 ) ) {
 				continue;
 			}
 
@@ -522,6 +527,23 @@ class MLPicks_Matcher {
 			return array();
 		}
 
+		static $stopwords = array(
+			'the' => true, 'and' => true, 'for' => true, 'with' => true, 'that' => true,
+			'this' => true, 'from' => true, 'are' => true, 'was' => true, 'were' => true,
+			'been' => true, 'being' => true, 'have' => true, 'has' => true, 'had' => true,
+			'will' => true, 'would' => true, 'could' => true, 'should' => true, 'can' => true,
+			'not' => true, 'but' => true, 'our' => true, 'your' => true, 'you' => true,
+			'his' => true, 'her' => true, 'him' => true, 'she' => true, 'they' => true,
+			'them' => true, 'their' => true, 'its' => true, 'one' => true, 'two' => true,
+			'all' => true, 'any' => true, 'some' => true, 'more' => true, 'most' => true,
+			'just' => true, 'like' => true, 'into' => true, 'over' => true, 'also' => true,
+			'only' => true, 'even' => true, 'very' => true, 'than' => true, 'then' => true,
+			'there' => true, 'here' => true, 'these' => true, 'those' => true, 'what' => true,
+			'when' => true, 'where' => true, 'which' => true, 'who' => true, 'why' => true,
+			'how' => true, 'about' => true, 'after' => true, 'before' => true, 'because' => true,
+			'way' => true, 'such' => true, 'may' => true, 'might' => true, 'must' => true,
+		);
+
 		$tokens = array();
 		foreach ( $raw_tokens as $token ) {
 			// Check if token contains CJK characters (Han, Hiragana, Katakana, Hangul).
@@ -534,8 +556,8 @@ class MLPicks_Matcher {
 						$tokens[] = mb_substr( $token, $i, 2, 'UTF-8' );
 					}
 				}
-			} elseif ( mb_strlen( $token, 'UTF-8' ) >= 3 ) {
-				// Non-CJK: ignore tokens with length < 3.
+			} elseif ( mb_strlen( $token, 'UTF-8' ) >= 3 && ! isset( $stopwords[ $token ] ) ) {
+				// Non-CJK: ignore tokens with length < 3 and common stopwords.
 				$tokens[] = $token;
 			}
 		}
@@ -575,11 +597,26 @@ class MLPicks_Matcher {
 		$excerpt_tokens = $this->extract_normalized_tokens( $excerpt_text );
 		$body_tokens    = $this->extract_normalized_tokens( $body_text );
 
+		// Add 2-word phrase bigrams from titles and headings (e.g., "plastic_pollution", "sea_turtle")
+		// to improve topical precision on multi-word concepts without inflating body vocabulary.
+		$phrase_bigrams = array();
+		foreach ( array( $title_tokens, $heading_tokens ) as $zone_tokens ) {
+			$z_count = count( $zone_tokens );
+			for ( $i = 0; $i < $z_count - 1; $i++ ) {
+				if ( preg_match( '/^[a-z0-9]{3,}$/', $zone_tokens[ $i ] ) && preg_match( '/^[a-z0-9]{3,}$/', $zone_tokens[ $i + 1 ] ) ) {
+					$phrase_bigrams[] = $zone_tokens[ $i ] . '_' . $zone_tokens[ $i + 1 ];
+				}
+			}
+		}
+
 		$tokens = array();
 
-		// Structural weighting: Title (3x).
+		// Structural weighting: Title (3x) + phrase bigrams (2x).
 		if ( ! empty( $title_tokens ) ) {
 			$tokens = array_merge( $tokens, $title_tokens, $title_tokens, $title_tokens );
+		}
+		if ( ! empty( $phrase_bigrams ) ) {
+			$tokens = array_merge( $tokens, $phrase_bigrams, $phrase_bigrams );
 		}
 
 		// Headings (2x).
