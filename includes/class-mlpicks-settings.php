@@ -262,19 +262,66 @@ function mlpicks_register_settings(): void {
 		)
 	);
 
-	// Tab 1: Display & Placement section.
+	// Tab 1: Display & Placement — split into 3 clean sub-tabs (Placement, Card Appearance, Fallbacks).
+	add_settings_section(
+		'mlpicks_display_placement_section',
+		'',
+		'__return_null',
+		'mlpicks_display_placement'
+	);
+
+	add_settings_field(
+		'mlpicks_auto_placement',
+		__( 'Automatic placement', 'mlpicks' ),
+		'mlpicks_render_auto_placement_field',
+		'mlpicks_display_placement',
+		'mlpicks_display_placement_section'
+	);
+
+	add_settings_field(
+		'mlpicks_enabled_post_types',
+		__( 'Enabled post types', 'mlpicks' ),
+		'mlpicks_render_post_types_field',
+		'mlpicks_display_placement',
+		'mlpicks_display_placement_section'
+	);
+
+	add_settings_field(
+		'mlpicks_enable_inline',
+		__( 'Mid-article inline box', 'mlpicks' ),
+		'mlpicks_render_enable_inline_field',
+		'mlpicks_display_placement',
+		'mlpicks_display_placement_section'
+	);
+
+	add_settings_field(
+		'mlpicks_inline_paragraph',
+		__( 'Inline injection position', 'mlpicks' ),
+		'mlpicks_render_inline_paragraph_field',
+		'mlpicks_display_placement',
+		'mlpicks_display_placement_section'
+	);
+
+	add_settings_field(
+		'mlpicks_inline_heading',
+		__( 'Inline heading text', 'mlpicks' ),
+		'mlpicks_render_inline_heading_field',
+		'mlpicks_display_placement',
+		'mlpicks_display_placement_section'
+	);
+
 	add_settings_section(
 		'mlpicks_display_section',
 		'',
 		'__return_null',
-		'mlpicks_display'
+		'mlpicks_display_appearance'
 	);
 
 	add_settings_field(
 		'mlpicks_heading_text',
 		__( 'Heading text', 'mlpicks' ),
 		'mlpicks_render_heading_text_field',
-		'mlpicks_display',
+		'mlpicks_display_appearance',
 		'mlpicks_display_section'
 	);
 
@@ -282,7 +329,7 @@ function mlpicks_register_settings(): void {
 		'mlpicks_suggestion_count',
 		__( 'Number of suggestions', 'mlpicks' ),
 		'mlpicks_render_suggestion_count_field',
-		'mlpicks_display',
+		'mlpicks_display_appearance',
 		'mlpicks_display_section'
 	);
 
@@ -290,7 +337,7 @@ function mlpicks_register_settings(): void {
 		'mlpicks_display_layout',
 		__( 'Display layout', 'mlpicks' ),
 		'mlpicks_render_display_layout_field',
-		'mlpicks_display',
+		'mlpicks_display_appearance',
 		'mlpicks_display_section'
 	);
 
@@ -298,7 +345,7 @@ function mlpicks_register_settings(): void {
 		'mlpicks_show_date',
 		__( 'Show publish date', 'mlpicks' ),
 		'mlpicks_render_show_date_field',
-		'mlpicks_display',
+		'mlpicks_display_appearance',
 		'mlpicks_display_section'
 	);
 
@@ -306,7 +353,7 @@ function mlpicks_register_settings(): void {
 		'mlpicks_show_category',
 		__( 'Show category badge', 'mlpicks' ),
 		'mlpicks_render_show_category_field',
-		'mlpicks_display',
+		'mlpicks_display_appearance',
 		'mlpicks_display_section'
 	);
 
@@ -314,64 +361,31 @@ function mlpicks_register_settings(): void {
 		'mlpicks_show_reading_time',
 		__( 'Show reading time', 'mlpicks' ),
 		'mlpicks_render_show_reading_time_field',
-		'mlpicks_display',
+		'mlpicks_display_appearance',
 		'mlpicks_display_section'
 	);
 
-	add_settings_field(
-		'mlpicks_enable_inline',
-		__( 'Mid-article inline box', 'mlpicks' ),
-		'mlpicks_render_enable_inline_field',
-		'mlpicks_display',
-		'mlpicks_display_section'
-	);
-
-	add_settings_field(
-		'mlpicks_inline_paragraph',
-		__( 'Inline injection position', 'mlpicks' ),
-		'mlpicks_render_inline_paragraph_field',
-		'mlpicks_display',
-		'mlpicks_display_section'
-	);
-
-	add_settings_field(
-		'mlpicks_inline_heading',
-		__( 'Inline heading text', 'mlpicks' ),
-		'mlpicks_render_inline_heading_field',
-		'mlpicks_display',
-		'mlpicks_display_section'
+	add_settings_section(
+		'mlpicks_display_fallbacks_section',
+		'',
+		'__return_null',
+		'mlpicks_display_fallbacks'
 	);
 
 	add_settings_field(
 		'mlpicks_fallback_first_image',
 		__( 'Fallback image', 'mlpicks' ),
 		'mlpicks_render_fallback_first_image_field',
-		'mlpicks_display',
-		'mlpicks_display_section'
+		'mlpicks_display_fallbacks',
+		'mlpicks_display_fallbacks_section'
 	);
 
 	add_settings_field(
 		'mlpicks_fallback_mode',
 		__( 'If not enough related posts', 'mlpicks' ),
 		'mlpicks_render_fallback_mode_field',
-		'mlpicks_display',
-		'mlpicks_display_section'
-	);
-
-	add_settings_field(
-		'mlpicks_auto_placement',
-		__( 'Automatic placement', 'mlpicks' ),
-		'mlpicks_render_auto_placement_field',
-		'mlpicks_display',
-		'mlpicks_display_section'
-	);
-
-	add_settings_field(
-		'mlpicks_enabled_post_types',
-		__( 'Enabled post types', 'mlpicks' ),
-		'mlpicks_render_post_types_field',
-		'mlpicks_display',
-		'mlpicks_display_section'
+		'mlpicks_display_fallbacks',
+		'mlpicks_display_fallbacks_section'
 	);
 
 	// Tab 2: Exclusions & Privacy section.
@@ -755,9 +769,28 @@ function mlpicks_render_settings_page(): void {
 			<!-- Tab 1: Display & Placement -->
 			<div id="mlpicks-tab-display" class="mlpicks-tab-panel is-active">
 				<p class="mlpicks-tab-intro">
-					<?php echo esc_html__( 'Configure the recommendation box appearance, suggestion limits, fallback behavior, and eligible post types.', 'mlpicks' ); ?>
+					<?php echo esc_html__( 'Configure where recommendations appear, how cards look, and how fallbacks behave.', 'mlpicks' ); ?>
 				</p>
-				<?php do_settings_sections( 'mlpicks_display' ); ?>
+				<div class="mlpicks-subtab-nav" role="tablist" aria-label="<?php esc_attr_e( 'Display sections', 'mlpicks' ); ?>">
+					<button type="button" class="mlpicks-subtab-btn is-active" data-subtab="mlpicks-subtab-placement" role="tab" aria-selected="true">
+						<?php echo esc_html__( 'Placement & Inline', 'mlpicks' ); ?>
+					</button>
+					<button type="button" class="mlpicks-subtab-btn" data-subtab="mlpicks-subtab-appearance" role="tab" aria-selected="false">
+						<?php echo esc_html__( 'Card Appearance', 'mlpicks' ); ?>
+					</button>
+					<button type="button" class="mlpicks-subtab-btn" data-subtab="mlpicks-subtab-fallbacks" role="tab" aria-selected="false">
+						<?php echo esc_html__( 'Fallbacks', 'mlpicks' ); ?>
+					</button>
+				</div>
+				<div id="mlpicks-subtab-placement" class="mlpicks-subtab-panel is-active" role="tabpanel">
+					<?php do_settings_sections( 'mlpicks_display_placement' ); ?>
+				</div>
+				<div id="mlpicks-subtab-appearance" class="mlpicks-subtab-panel" role="tabpanel" hidden>
+					<?php do_settings_sections( 'mlpicks_display_appearance' ); ?>
+				</div>
+				<div id="mlpicks-subtab-fallbacks" class="mlpicks-subtab-panel" role="tabpanel" hidden>
+					<?php do_settings_sections( 'mlpicks_display_fallbacks' ); ?>
+				</div>
 				<?php do_settings_sections( 'mlpicks' ); ?>
 			</div>
 
@@ -1364,12 +1397,30 @@ function mlpicks_render_show_reading_time_field(): void {
  * @return void
  */
 function mlpicks_render_enable_inline_field(): void {
-	$settings = mlpicks_get_settings();
+	$settings       = mlpicks_get_settings();
+	$target_p       = max( 1, min( 20, (int) ( $settings['inline_paragraph'] ?? 3 ) ) );
+	$auto_disabled  = ! empty( $settings['enable_inline'] ) && empty( $settings['auto_placement'] );
 	?>
 	<label for="mlpicks_enable_inline">
 		<input type="checkbox" name="mlpicks_settings[enable_inline]" id="mlpicks_enable_inline" value="1" <?php checked( 1, $settings['enable_inline'] ); ?> />
-		<?php echo esc_html__( 'Automatically inject a sleek recommendation callout box inside long articles to maximize CTR.', 'mlpicks' ); ?>
+		<?php echo esc_html__( 'Automatically insert a single-article callout inside longer posts.', 'mlpicks' ); ?>
 	</label>
+	<p class="description">
+		<?php
+		echo esc_html(
+			sprintf(
+				/* translators: %d: minimum paragraph count required for automatic inline insertion */
+				__( 'Requires Automatic placement to be enabled and at least %d top-level paragraphs (at least one paragraph after the callout). For shorter posts or manual placement, use [mlpicks_inline].', 'mlpicks' ),
+				$target_p + 1
+			)
+		);
+		?>
+	</p>
+	<?php if ( $auto_disabled ) : ?>
+		<p class="description" style="color: #996800; font-weight: 500;">
+			<?php echo esc_html__( 'Note: Automatic placement is currently off, so inline boxes will only appear where [mlpicks_inline] is placed manually.', 'mlpicks' ); ?>
+		</p>
+	<?php endif; ?>
 	<?php
 }
 

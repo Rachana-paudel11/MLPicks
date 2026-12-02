@@ -347,6 +347,82 @@
 
 	/**
 	 * Initialize settings tab switching and state restoration.
+	/**
+	 * Show the "Inline injection position" row only when "Mid-article inline box" is checked.
+	 */
+	function initInlinePositionToggle() {
+		var inlineCheckbox = document.getElementById('mlpicks_enable_inline');
+		var posInput       = document.getElementById('mlpicks_inline_paragraph');
+		if (!inlineCheckbox || !posInput) {
+			return;
+		}
+		var posRow = posInput.closest('tr');
+		if (!posRow) {
+			return;
+		}
+
+		function syncPositionRow() {
+			posRow.style.display = inlineCheckbox.checked ? '' : 'none';
+		}
+
+		syncPositionRow();
+		inlineCheckbox.addEventListener('change', syncPositionRow);
+	}
+
+	/**
+	 * Initialize Display & Placement sub-tabs (Placement, Card Appearance, Fallbacks).
+	 */
+	function initDisplaySubtabs() {
+		var buttons = document.querySelectorAll('.mlpicks-subtab-btn');
+		var panels  = document.querySelectorAll('.mlpicks-subtab-panel');
+		if (!buttons.length || !panels.length) {
+			return;
+		}
+
+		function activateSubtab(subtabId) {
+			if (!subtabId) {
+				return;
+			}
+			var target = document.getElementById(subtabId);
+			if (!target) {
+				return;
+			}
+			buttons.forEach(function (b) {
+				var active = b.getAttribute('data-subtab') === subtabId;
+				b.classList.toggle('is-active', active);
+				b.setAttribute('aria-selected', active ? 'true' : 'false');
+			});
+			panels.forEach(function (p) {
+				if (p.id === subtabId) {
+					p.removeAttribute('hidden');
+					p.classList.add('is-active');
+				} else {
+					p.setAttribute('hidden', 'hidden');
+					p.classList.remove('is-active');
+				}
+			});
+			try {
+				localStorage.setItem('mlpicks_active_subtab', subtabId);
+			} catch (e) { }
+		}
+
+		buttons.forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				activateSubtab(btn.getAttribute('data-subtab'));
+			});
+		});
+
+		var savedSubtab = null;
+		try {
+			savedSubtab = localStorage.getItem('mlpicks_active_subtab');
+		} catch (e) { }
+		if (savedSubtab && document.getElementById(savedSubtab)) {
+			activateSubtab(savedSubtab);
+		}
+	}
+
+	/**
+	 * Initialize settings page tabs and restore active tab from URL hash or localStorage.
 	 */
 	document.addEventListener('DOMContentLoaded', function () {
 		var tabs = document.querySelectorAll('.mlpicks-tab-nav .nav-tab');
@@ -426,5 +502,7 @@
 		}
 
 		initShortcodeBuilder();
+		initInlinePositionToggle();
+		initDisplaySubtabs();
 	});
 })();
