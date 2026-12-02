@@ -1410,7 +1410,7 @@ class MLPicks_Display {
 		}
 
 		$settings = mlpicks_get_settings();
-		if ( empty( $settings['auto_placement'] ) ) {
+		if ( empty( $settings['auto_placement'] ) && empty( $settings['enable_inline'] ) ) {
 			return $content;
 		}
 
@@ -1465,7 +1465,7 @@ class MLPicks_Display {
 			}
 		}
 
-		if ( ! $has_explicit_related ) {
+		if ( ! empty( $settings['auto_placement'] ) && ! $has_explicit_related ) {
 			$html = self::get_related_html( $post_id );
 			if ( '' !== $html ) {
 				self::mark_rendered( $post_id );
@@ -2157,12 +2157,12 @@ class MLPicks_Display {
 			}
 		}
 
-		// 3. Fallback: if 'latest' fallback mode is enabled and still fewer than limit, top up with newest published posts.
+		// 3. Fallback: if 'latest' fallback mode is enabled and no real matches were found, show newest published posts.
 		$filler_ids = array();
-		if ( 'latest' === $fallback_mode && count( $real_ids ) < $limit ) {
+		if ( 'latest' === $fallback_mode && empty( $real_ids ) ) {
 			$post = get_post( $post_id );
 			if ( $post ) {
-				$needed           = $limit - count( $real_ids );
+				$needed           = $limit;
 				$fallback_exclude = array_unique( array_merge( array( $post_id ), $real_ids, $excluded_pids ) );
 
 				$args = array(
@@ -2336,14 +2336,31 @@ class MLPicks_Display {
 			$thumb_html = '<span class="mlpicks-inline-thumb-wrap">' . $thumb . '</span>';
 		}
 
+		$meta_parts = array();
+		if ( ! empty( $settings['show_category'] ) ) {
+			$categories = get_the_category( $target_id );
+			if ( ! empty( $categories[0]->name ) ) {
+				$meta_parts[] = esc_html( $categories[0]->name );
+			}
+		}
+		if ( ! empty( $settings['show_reading_time'] ) ) {
+			$raw_c      = get_post_field( 'post_content', $target_id );
+			$clean_text = wp_strip_all_tags( strip_shortcodes( (string) $raw_c ) );
+			$words      = str_word_count( $clean_text );
+			$minutes    = max( 1, (int) ceil( $words / 200 ) );
+			/* translators: %d: estimated reading time in minutes */
+			$meta_parts[] = esc_html( sprintf( _n( '%d min read', '%d min read', $minutes, 'mlpicks' ), $minutes ) );
+		}
+
 		$output  = '<aside class="mlpicks-related-container mlpicks-inline-box" data-post-id="' . esc_attr( $post_id ) . '" data-endpoint="' . esc_url( $endpoint ) . '"' . $impression_attr . ' aria-label="' . esc_attr__( 'Related article', 'mlpicks' ) . '">';
 		$output .= '<a href="' . esc_url( $permalink ) . '" class="mlpicks-card mlpicks-inline-link" data-related-id="' . esc_attr( $target_id ) . '">';
-		if ( '' !== $thumb_html ) {
-			$output .= $thumb_html;
-		}
+		$output .= $thumb_html;
 		$output .= '<span class="mlpicks-inline-text">';
 		$output .= '<span class="mlpicks-inline-badge">' . esc_html( $heading ) . '</span> ';
 		$output .= '<span class="mlpicks-inline-title">' . esc_html( $title ) . '</span>';
+		if ( ! empty( $meta_parts ) ) {
+			$output .= '<span class="mlpicks-inline-meta">' . implode( ' &middot; ', $meta_parts ) . '</span>';
+		}
 		$output .= '</span>';
 		$output .= '<span class="mlpicks-inline-arrow" aria-hidden="true">&rarr;</span>';
 		$output .= '</a>';

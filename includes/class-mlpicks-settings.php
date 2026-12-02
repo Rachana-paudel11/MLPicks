@@ -771,24 +771,24 @@ function mlpicks_render_settings_page(): void {
 					<?php echo esc_html__( 'Configure where recommendations appear, how cards look, and how fallbacks behave.', 'mlpicks' ); ?>
 				</p>
 				<div class="mlpicks-subtab-nav" role="tablist" aria-label="<?php esc_attr_e( 'Display sections', 'mlpicks' ); ?>">
-					<button type="button" class="mlpicks-subtab-btn is-active" data-subtab="mlpicks-subtab-appearance" role="tab" aria-selected="true">
+					<button type="button" class="mlpicks-subtab-btn is-active" data-subtab="mlpicks-subtab-placement" role="tab" aria-selected="true">
+						<?php echo esc_html__( 'Placement & Inline', 'mlpicks' ); ?>
+					</button>
+					<button type="button" class="mlpicks-subtab-btn" data-subtab="mlpicks-subtab-appearance" role="tab" aria-selected="false">
 						<?php echo esc_html__( 'Card Appearance', 'mlpicks' ); ?>
 					</button>
 					<button type="button" class="mlpicks-subtab-btn" data-subtab="mlpicks-subtab-fallbacks" role="tab" aria-selected="false">
 						<?php echo esc_html__( 'Fallbacks', 'mlpicks' ); ?>
 					</button>
-					<button type="button" class="mlpicks-subtab-btn" data-subtab="mlpicks-subtab-placement" role="tab" aria-selected="false">
-						<?php echo esc_html__( 'Placement & Inline', 'mlpicks' ); ?>
-					</button>
 				</div>
-				<div id="mlpicks-subtab-appearance" class="mlpicks-subtab-panel is-active" role="tabpanel">
+				<div id="mlpicks-subtab-placement" class="mlpicks-subtab-panel is-active" role="tabpanel">
+					<?php do_settings_sections( 'mlpicks_display_placement' ); ?>
+				</div>
+				<div id="mlpicks-subtab-appearance" class="mlpicks-subtab-panel" role="tabpanel" hidden>
 					<?php do_settings_sections( 'mlpicks_display_appearance' ); ?>
 				</div>
 				<div id="mlpicks-subtab-fallbacks" class="mlpicks-subtab-panel" role="tabpanel" hidden>
 					<?php do_settings_sections( 'mlpicks_display_fallbacks' ); ?>
-				</div>
-				<div id="mlpicks-subtab-placement" class="mlpicks-subtab-panel" role="tabpanel" hidden>
-					<?php do_settings_sections( 'mlpicks_display_placement' ); ?>
 				</div>
 				<?php do_settings_sections( 'mlpicks' ); ?>
 			</div>
@@ -874,12 +874,18 @@ function mlpicks_render_post_types_field(): void {
  * @return void
  */
 function mlpicks_render_auto_placement_field(): void {
-	$settings = mlpicks_get_settings();
+	$settings          = mlpicks_get_settings();
+	$real_matches_only = ! empty( $settings['auto_placement'] ) && ( empty( $settings['fallback_mode'] ) || 'none' === $settings['fallback_mode'] );
 	?>
-	<label>
-		<input type="checkbox" name="mlpicks_settings[auto_placement]" value="1" <?php checked( 1, $settings['auto_placement'] ); ?> />
+	<label for="mlpicks_auto_placement">
+		<input type="checkbox" name="mlpicks_settings[auto_placement]" id="mlpicks_auto_placement" value="1" <?php checked( 1, $settings['auto_placement'] ); ?> />
 		<?php echo esc_html__( 'Automatically append the Read next box at the end of post content.', 'mlpicks' ); ?>
 	</label>
+	<?php if ( $real_matches_only ) : ?>
+		<p class="description" style="color: #996800; font-weight: 500;">
+			<?php echo esc_html__( 'Note: Fallbacks is set to "Show only real matches", so posts without related articles will stay hidden unless you switch it to "Show latest posts when no matches exist".', 'mlpicks' ); ?>
+		</p>
+	<?php endif; ?>
 	<?php
 }
 
@@ -1398,9 +1404,8 @@ function mlpicks_render_show_reading_time_field(): void {
  * @return void
  */
 function mlpicks_render_enable_inline_field(): void {
-	$settings       = mlpicks_get_settings();
-	$target_p       = max( 1, min( 20, (int) ( $settings['inline_paragraph'] ?? 3 ) ) );
-	$auto_disabled  = ! empty( $settings['enable_inline'] ) && empty( $settings['auto_placement'] );
+	$settings = mlpicks_get_settings();
+	$target_p = max( 1, min( 20, (int) ( $settings['inline_paragraph'] ?? 3 ) ) );
 	?>
 	<label for="mlpicks_enable_inline">
 		<input type="checkbox" name="mlpicks_settings[enable_inline]" id="mlpicks_enable_inline" value="1" <?php checked( 1, $settings['enable_inline'] ); ?> />
@@ -1411,17 +1416,12 @@ function mlpicks_render_enable_inline_field(): void {
 		echo esc_html(
 			sprintf(
 				/* translators: %d: minimum paragraph count required for automatic inline insertion */
-				__( 'Requires Automatic placement to be enabled and at least %d top-level paragraphs (at least one paragraph after the callout). For shorter posts or manual placement, use [mlpicks_inline].', 'mlpicks' ),
+				__( 'Requires at least %d top-level paragraphs (at least one paragraph after the callout). For shorter posts or manual placement, use [mlpicks_inline].', 'mlpicks' ),
 				$target_p + 1
 			)
 		);
 		?>
 	</p>
-	<?php if ( $auto_disabled ) : ?>
-		<p class="description" style="color: #996800; font-weight: 500;">
-			<?php echo esc_html__( 'Note: Automatic placement is currently off, so inline boxes will only appear where [mlpicks_inline] is placed manually.', 'mlpicks' ); ?>
-		</p>
-	<?php endif; ?>
 	<?php
 }
 
@@ -1434,7 +1434,7 @@ function mlpicks_render_inline_paragraph_field(): void {
 	$settings = mlpicks_get_settings();
 	?>
 	<input type="number" name="mlpicks_settings[inline_paragraph]" id="mlpicks_inline_paragraph" value="<?php echo esc_attr( $settings['inline_paragraph'] ); ?>" min="1" max="20" class="small-text" />
-	<p class="description"><?php echo esc_html__( 'With automatic placement enabled, insert after this many top-level paragraphs (default: 3). The article must have another top-level paragraph after the callout.', 'mlpicks' ); ?></p>
+	<p class="description"><?php echo esc_html__( 'Insert after this many top-level paragraphs (default: 3). The article must have another top-level paragraph after the callout.', 'mlpicks' ); ?></p>
 	<?php
 }
 
@@ -1484,8 +1484,8 @@ function mlpicks_render_fallback_mode_field(): void {
 		</label>
 		<label style="display: block;">
 			<input type="radio" name="mlpicks_settings[fallback_mode]" value="latest" <?php checked( 'latest', $mode ); ?> />
-			<strong><?php echo esc_html__( 'Fill empty spots with latest posts', 'mlpicks' ); ?></strong>
-			<span class="description" style="display: block; margin-left: 24px;"><?php echo esc_html__( 'Shows close matches first, then tops up remaining cards with newest posts under a "Latest posts" heading. Filler posts do not record analytics.', 'mlpicks' ); ?></span>
+			<strong><?php echo esc_html__( 'Show latest posts when no matches exist', 'mlpicks' ); ?></strong>
+			<span class="description" style="display: block; margin-left: 24px;"><?php echo esc_html__( 'If at least one close match exists, only real matches are shown. When a post has no related matches at all, newest posts are shown under a "Latest posts" heading (filler posts do not record analytics).', 'mlpicks' ); ?></span>
 		</label>
 	</fieldset>
 	<?php

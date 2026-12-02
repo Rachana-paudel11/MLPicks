@@ -446,8 +446,8 @@
 	margin-bottom: 0.35rem;
 	background-color: color-mix(in srgb, currentColor 8%, transparent);
 	color: inherit;
-	border-radius: 4px;
-	padding: 0.2rem 0.4rem;
+	border-radius: 9999px;
+	padding: 0.25rem 0.5rem;
 }
 
 /* Reading Time */
@@ -458,39 +458,46 @@
 
 /* Mid-Article Inline Recommendation Box (CTR Booster) */
 .mlpicks-inline-box {
-	margin: 2rem 0;
+	margin: 24px 0;
 	clear: both;
 }
 
 .mlpicks-inline-link {
 	display: flex;
 	align-items: center;
-	gap: 1rem;
-	padding: 0.875rem 1.125rem;
+	gap: 16px;
+	padding: 16px 20px;
 	text-decoration: none;
 	color: inherit;
-	background-color: color-mix(in srgb, currentColor 3%, transparent);
-	border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
-	border-left: 4px solid #2271b1;
-	border-radius: 6px;
-	transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+	background-color: color-mix(in srgb, currentColor 2%, transparent);
+	border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+	border-radius: 14px;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.03);
+	transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
 }
 
-.mlpicks-inline-link:hover,
+.mlpicks-inline-link:hover {
+	background-color: color-mix(in srgb, currentColor 3.5%, transparent);
+	border-color: color-mix(in srgb, currentColor 24%, transparent);
+	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06), 0 8px 20px rgba(0, 0, 0, 0.05);
+	transform: translateY(-1px);
+}
+
 .mlpicks-inline-link:focus-visible {
-	background-color: color-mix(in srgb, currentColor 6%, transparent);
-	border-color: color-mix(in srgb, currentColor 28%, transparent);
-	border-left-color: #135e96;
-	outline: none;
+	background-color: color-mix(in srgb, currentColor 3.5%, transparent);
+	border-color: #2271b1;
+	outline: 2px solid #2271b1;
+	outline-offset: 2px;
 }
 
 .mlpicks-inline-thumb-wrap {
 	flex-shrink: 0;
-	width: 52px;
-	height: 52px;
+	width: 64px;
+	height: 64px;
 	overflow: hidden;
-	border-radius: 4px;
+	border-radius: 10px;
 	background-color: color-mix(in srgb, currentColor 6%, transparent);
+	box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
 }
 
 .mlpicks-inline-thumb {
@@ -503,37 +510,57 @@
 .mlpicks-inline-text {
 	flex: 1 1 auto;
 	min-width: 0;
-	font-size: 0.95rem;
-	line-height: 1.4;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
 }
 
 .mlpicks-inline-badge {
-	font-weight: 700;
+	font-size: 12px;
+	line-height: 1.3;
+	font-weight: 500;
 	color: #2271b1;
-	margin-right: 0.35rem;
+	margin: 0;
 }
 
 .mlpicks-inline-title {
-	font-weight: 600;
+	font-size: 16px;
+	line-height: 1.35;
+	font-weight: 500;
 	color: inherit;
-	transition: color 0.15s ease;
+	transition: color 0.16s ease;
+}
+
+.mlpicks-inline-meta {
+	font-size: 12px;
+	line-height: 1.3;
+	color: color-mix(in srgb, currentColor 58%, transparent);
+	font-variant-numeric: tabular-nums;
 }
 
 .mlpicks-inline-link:hover .mlpicks-inline-title {
 	color: #2271b1;
-	text-decoration: underline;
 }
 
 .mlpicks-inline-arrow {
 	flex-shrink: 0;
-	font-size: 1.15rem;
-	color: color-mix(in srgb, currentColor 40%, transparent);
-	transition: transform 0.18s ease, color 0.18s ease;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 10px;
+	background-color: color-mix(in srgb, currentColor 5%, transparent);
+	font-size: 16px;
+	line-height: 1;
+	color: color-mix(in srgb, currentColor 55%, transparent);
+	transition: background-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
 }
 
 .mlpicks-inline-link:hover .mlpicks-inline-arrow {
-	transform: translateX(3px);
-	color: #2271b1;
+	background-color: #2271b1;
+	color: #ffffff;
+	transform: translateX(2px);
 }
 
 /* Block Editor Canvas Wrapper */
