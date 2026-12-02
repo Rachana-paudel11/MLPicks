@@ -857,68 +857,49 @@ function mlpicks_render_auto_placement_field(): void {
 function mlpicks_render_shortcode_field(): void {
 	?>
 	<div class="mlpicks-shortcodes-panel">
-		<!-- Quick Guidance Banner with Tooltips -->
-		<div class="mlpicks-sc-card" style="background: #f6f7f7; border: 1px solid #dcdcde; border-left: 4px solid #2271b1; padding: 16px 20px; margin-bottom: 20px; border-radius: 6px;">
-			<div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
-				<div>
-					<strong style="color: #1d2327; font-size: 14.5px;"><?php echo esc_html__( 'Quick Choice Guide: Which shortcode should I use?', 'mlpicks' ); ?></strong>
-					<div style="font-size: 13px; color: #50575e; margin-top: 4px;">
-						<?php echo esc_html__( 'Hover over the badges below to see how each one chooses articles:', 'mlpicks' ); ?>
-					</div>
-				</div>
-				<div style="display: flex; gap: 8px; flex-wrap: wrap;">
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button">
-						<code>[mlpicks]</code>
-						<span class="dashicons dashicons-info" aria-hidden="true"></span>
-						<span class="mlpicks-tooltip-text" role="tooltip" style="width: 280px;">
-							<strong>[mlpicks]</strong><br>
-							<?php echo esc_html__( 'Matches this article: Shows stories on the same topic as the page being read. Best placed at the bottom of blog posts.', 'mlpicks' ); ?>
-						</span>
-					</span>
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" tabindex="0" role="button">
-						<code>[mlpicks_recommendations]</code>
-						<span class="dashicons dashicons-info" aria-hidden="true"></span>
-						<span class="mlpicks-tooltip-text" role="tooltip" style="width: 280px;">
-							<strong>[mlpicks_recommendations]</strong><br>
-							<?php echo esc_html__( 'Matches reader\'s taste: Shows stories based on what this person has been reading on your site.', 'mlpicks' ); ?>
-						</span>
-					</span>
-				</div>
+		<!-- Shortcode Type Selector -->
+		<div class="mlpicks-sc-card mlpicks-sc-selector">
+			<div class="mlpicks-sc-selector-row">
+				<label for="mlpicks-sc-type-select" class="mlpicks-sc-selector-label">
+					<?php echo esc_html__( 'Recommendation type', 'mlpicks' ); ?>
+				</label>
+				<select id="mlpicks-sc-type-select" class="mlpicks-sc-select">
+					<option value="related" selected><?php echo esc_html__( 'Related Articles', 'mlpicks' ); ?></option>
+					<option value="recent"><?php echo esc_html__( 'Recent Articles', 'mlpicks' ); ?></option>
+					<option value="most_read"><?php echo esc_html__( 'Most Read & Trending', 'mlpicks' ); ?></option>
+					<option value="recommendations"><?php echo esc_html__( 'Personalized Recommendations', 'mlpicks' ); ?></option>
+					<option value="comparison"><?php echo esc_html__( 'Related Comparison (VS Cards)', 'mlpicks' ); ?></option>
+					<option value="inline"><?php echo esc_html__( 'Mid-Article Inline Callout', 'mlpicks' ); ?></option>
+				</select>
 			</div>
+			<p id="mlpicks-sc-type-hint" class="mlpicks-sc-selector-hint">
+				<?php echo esc_html__( 'Matches the topic and categories of the current article.', 'mlpicks' ); ?>
+			</p>
 		</div>
 
 		<!-- 1. Related Articles -->
-		<div class="mlpicks-sc-card">
+		<div class="mlpicks-sc-card" data-sc-type="related">
 			<div class="mlpicks-sc-header">
 				<h4 class="mlpicks-sc-title"><?php echo esc_html__( 'Related Articles', 'mlpicks' ); ?></h4>
-				<span class="mlpicks-sc-pill mlpicks-tooltip-wrap" tabindex="0" role="button">
-					<span class="dashicons dashicons-media-document" aria-hidden="true"></span>
-					<?php echo esc_html__( 'Based on This Post', 'mlpicks' ); ?>
-					<span class="mlpicks-tooltip-text" role="tooltip" style="width: 260px;">
-						<strong><?php echo esc_html__( 'Based on This Post', 'mlpicks' ); ?></strong><br>
-						<?php echo esc_html__( 'Shows stories that match the topic and category of the current article. (For example, a tech post shows other tech posts).', 'mlpicks' ); ?>
-					</span>
-				</span>
 			</div>
 			<div class="mlpicks-sc-snippets">
 				<div class="mlpicks-sc-row">
 					<input type="text" value="[mlpicks]" id="mlpicks-shortcode-code" class="regular-text mlpicks-sc-input" data-default="[mlpicks]" spellcheck="false" title="<?php esc_attr_e( 'Click or edit shortcode', 'mlpicks' ); ?>" />
 					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks]');">
-						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
+						<?php echo esc_html__( 'Copy', 'mlpicks' ); ?>
 					</button>
 				</div>
 				<div class="mlpicks-sc-row">
 					<input type="text" value='[mlpicks_related_articles count="4" heading="Related stories"]' class="regular-text mlpicks-sc-input" data-default='[mlpicks_related_articles count="4" heading="Related stories"]' spellcheck="false" title="<?php esc_attr_e( 'Click or edit shortcode', 'mlpicks' ); ?>" />
 					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_related_articles count=&quot;4&quot; heading=&quot;Related stories&quot;]');">
-						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
+						<?php echo esc_html__( 'Copy', 'mlpicks' ); ?>
 					</button>
 				</div>
 			</div>
 			<div class="mlpicks-sc-attrs-bar">
 				<span class="mlpicks-sc-attrs-label">
-					<span class="dashicons dashicons-tag" aria-hidden="true"></span>
-					<strong><?php echo esc_html__( 'Supported attributes:', 'mlpicks' ); ?></strong>
-					<span class="mlpicks-sc-attrs-hint"><?php echo esc_html__( '(Click any attribute to insert or customize)', 'mlpicks' ); ?></span>
+					<?php echo esc_html__( 'Attributes', 'mlpicks' ); ?>
+					<span class="mlpicks-sc-attrs-hint"><?php echo esc_html__( 'Click to toggle', 'mlpicks' ); ?></span>
 				</span>
 				<div class="mlpicks-sc-attrs-chips">
 					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="count" data-default-val="4" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'count attribute info', 'mlpicks' ); ?>">
@@ -961,36 +942,41 @@ function mlpicks_render_shortcode_field(): void {
 							<?php echo esc_html__( 'Display publication date: "yes" or "no" (default "no").', 'mlpicks' ); ?>
 						</span>
 					</span>
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="show_category" data-default-val="yes" data-options="yes,no" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'show_category attribute info', 'mlpicks' ); ?>">
+						<code>show_category</code>
+						<span class="mlpicks-tooltip-text" role="tooltip">
+							<strong>show_category</strong><br>
+							<?php echo esc_html__( 'Display category badge: "yes" or "no".', 'mlpicks' ); ?>
+						</span>
+					</span>
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="show_reading_time" data-default-val="yes" data-options="yes,no" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'show_reading_time attribute info', 'mlpicks' ); ?>">
+						<code>show_reading_time</code>
+						<span class="mlpicks-tooltip-text" role="tooltip">
+							<strong>show_reading_time</strong><br>
+							<?php echo esc_html__( 'Display estimated reading time: "yes" or "no".', 'mlpicks' ); ?>
+						</span>
+					</span>
 				</div>
 			</div>
 		</div>
 
 		<!-- 2. Recent Articles -->
-		<div class="mlpicks-sc-card">
+		<div class="mlpicks-sc-card" data-sc-type="recent" hidden>
 			<div class="mlpicks-sc-header">
 				<h4 class="mlpicks-sc-title"><?php echo esc_html__( 'Recent Articles', 'mlpicks' ); ?></h4>
-				<span class="mlpicks-sc-pill mlpicks-tooltip-wrap" tabindex="0" role="button">
-					<span class="dashicons dashicons-clock" aria-hidden="true"></span>
-					<?php echo esc_html__( 'Newest First', 'mlpicks' ); ?>
-					<span class="mlpicks-tooltip-text" role="tooltip" style="width: 250px;">
-						<strong><?php echo esc_html__( 'Newest First', 'mlpicks' ); ?></strong><br>
-						<?php echo esc_html__( 'Shows the most recently published articles on your site.', 'mlpicks' ); ?>
-					</span>
-				</span>
 			</div>
 			<div class="mlpicks-sc-snippets">
 				<div class="mlpicks-sc-row">
 					<input type="text" value='[mlpicks_recent_articles count="4"]' class="regular-text mlpicks-sc-input" data-default='[mlpicks_recent_articles count="4"]' spellcheck="false" title="<?php esc_attr_e( 'Click or edit shortcode', 'mlpicks' ); ?>" />
 					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_recent_articles count=&quot;4&quot;]');">
-						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
+						<?php echo esc_html__( 'Copy', 'mlpicks' ); ?>
 					</button>
 				</div>
 			</div>
 			<div class="mlpicks-sc-attrs-bar">
 				<span class="mlpicks-sc-attrs-label">
-					<span class="dashicons dashicons-tag" aria-hidden="true"></span>
-					<strong><?php echo esc_html__( 'Supported attributes:', 'mlpicks' ); ?></strong>
-					<span class="mlpicks-sc-attrs-hint"><?php echo esc_html__( '(Click any attribute to insert or customize)', 'mlpicks' ); ?></span>
+					<?php echo esc_html__( 'Attributes', 'mlpicks' ); ?>
+					<span class="mlpicks-sc-attrs-hint"><?php echo esc_html__( 'Click to toggle', 'mlpicks' ); ?></span>
 				</span>
 				<div class="mlpicks-sc-attrs-chips">
 					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="count" data-default-val="4" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'count attribute info', 'mlpicks' ); ?>">
@@ -1054,37 +1040,28 @@ function mlpicks_render_shortcode_field(): void {
 		</div>
 
 		<!-- 3. Most Read & Trending -->
-		<div class="mlpicks-sc-card">
+		<div class="mlpicks-sc-card" data-sc-type="most_read" hidden>
 			<div class="mlpicks-sc-header">
 				<h4 class="mlpicks-sc-title"><?php echo esc_html__( 'Most Read & Trending', 'mlpicks' ); ?></h4>
-				<span class="mlpicks-sc-pill mlpicks-tooltip-wrap" tabindex="0" role="button">
-					<span class="dashicons dashicons-chart-bar" aria-hidden="true"></span>
-					<?php echo esc_html__( 'Most Popular', 'mlpicks' ); ?>
-					<span class="mlpicks-tooltip-text" role="tooltip" style="width: 250px;">
-						<strong><?php echo esc_html__( 'Most Popular', 'mlpicks' ); ?></strong><br>
-						<?php echo esc_html__( 'Shows articles with the highest view counts over the last 2 days (trending), week, or month.', 'mlpicks' ); ?>
-					</span>
-				</span>
 			</div>
 			<div class="mlpicks-sc-snippets">
 				<div class="mlpicks-sc-row">
 					<input type="text" value='[mlpicks_most_read period="2" count="4" heading="Trending stories"]' class="regular-text mlpicks-sc-input" data-default='[mlpicks_most_read period="2" count="4" heading="Trending stories"]' spellcheck="false" title="<?php esc_attr_e( 'Click or edit shortcode', 'mlpicks' ); ?>" />
 					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_most_read period=&quot;2&quot; count=&quot;4&quot; heading=&quot;Trending stories&quot;]');">
-						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
+						<?php echo esc_html__( 'Copy', 'mlpicks' ); ?>
 					</button>
 				</div>
 				<div class="mlpicks-sc-row">
 					<input type="text" value='[mlpicks_most_read period="30" count="4"]' class="regular-text mlpicks-sc-input" data-default='[mlpicks_most_read period="30" count="4"]' spellcheck="false" title="<?php esc_attr_e( 'Click or edit shortcode', 'mlpicks' ); ?>" />
 					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_most_read period=&quot;30&quot; count=&quot;4&quot;]');">
-						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
+						<?php echo esc_html__( 'Copy', 'mlpicks' ); ?>
 					</button>
 				</div>
 			</div>
 			<div class="mlpicks-sc-attrs-bar">
 				<span class="mlpicks-sc-attrs-label">
-					<span class="dashicons dashicons-tag" aria-hidden="true"></span>
-					<strong><?php echo esc_html__( 'Supported attributes:', 'mlpicks' ); ?></strong>
-					<span class="mlpicks-sc-attrs-hint"><?php echo esc_html__( '(Click any attribute to insert or customize)', 'mlpicks' ); ?></span>
+					<?php echo esc_html__( 'Attributes', 'mlpicks' ); ?>
+					<span class="mlpicks-sc-attrs-hint"><?php echo esc_html__( 'Click to toggle', 'mlpicks' ); ?></span>
 				</span>
 				<div class="mlpicks-sc-attrs-chips">
 					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="period" data-default-val="30" data-options="2,7,30,90,all" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'period attribute info', 'mlpicks' ); ?>">
@@ -1148,37 +1125,28 @@ function mlpicks_render_shortcode_field(): void {
 		</div>
 
 		<!-- 4. Personalized Recommendations -->
-		<div class="mlpicks-sc-card">
+		<div class="mlpicks-sc-card" data-sc-type="recommendations" hidden>
 			<div class="mlpicks-sc-header">
 				<h4 class="mlpicks-sc-title"><?php echo esc_html__( 'Personalized Recommendations', 'mlpicks' ); ?></h4>
-				<span class="mlpicks-sc-pill mlpicks-tooltip-wrap" tabindex="0" role="button">
-					<span class="dashicons dashicons-randomize" aria-hidden="true"></span>
-					<?php echo esc_html__( 'Tailored to the Reader', 'mlpicks' ); ?>
-					<span class="mlpicks-tooltip-text" role="tooltip" style="width: 270px;">
-						<strong><?php echo esc_html__( 'Tailored to the Reader', 'mlpicks' ); ?></strong><br>
-						<?php echo esc_html__( 'Learns what each visitor likes to read and suggests articles matching their interests across your site.', 'mlpicks' ); ?>
-					</span>
-				</span>
 			</div>
 			<div class="mlpicks-sc-snippets">
 				<div class="mlpicks-sc-row">
 					<input type="text" value="[mlpicks_recommendations]" class="regular-text mlpicks-sc-input" data-default="[mlpicks_recommendations]" spellcheck="false" title="<?php esc_attr_e( 'Click or edit shortcode', 'mlpicks' ); ?>" />
 					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_recommendations]');">
-						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
+						<?php echo esc_html__( 'Copy', 'mlpicks' ); ?>
 					</button>
 				</div>
 				<div class="mlpicks-sc-row">
 					<input type="text" value='[mlpicks_recommendations count="4" heading="Recommended for you"]' class="regular-text mlpicks-sc-input" data-default='[mlpicks_recommendations count="4" heading="Recommended for you"]' spellcheck="false" title="<?php esc_attr_e( 'Click or edit shortcode', 'mlpicks' ); ?>" />
 					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_recommendations count=&quot;4&quot; heading=&quot;Recommended for you&quot;]');">
-						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
+						<?php echo esc_html__( 'Copy', 'mlpicks' ); ?>
 					</button>
 				</div>
 			</div>
 			<div class="mlpicks-sc-attrs-bar">
 				<span class="mlpicks-sc-attrs-label">
-					<span class="dashicons dashicons-tag" aria-hidden="true"></span>
-					<strong><?php echo esc_html__( 'Supported attributes:', 'mlpicks' ); ?></strong>
-					<span class="mlpicks-sc-attrs-hint"><?php echo esc_html__( '(Click any attribute to insert or customize)', 'mlpicks' ); ?></span>
+					<?php echo esc_html__( 'Attributes', 'mlpicks' ); ?>
+					<span class="mlpicks-sc-attrs-hint"><?php echo esc_html__( 'Click to toggle', 'mlpicks' ); ?></span>
 				</span>
 				<div class="mlpicks-sc-attrs-chips">
 					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="count" data-default-val="4" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'count attribute info', 'mlpicks' ); ?>">
@@ -1214,37 +1182,28 @@ function mlpicks_render_shortcode_field(): void {
 		</div>
 
 		<!-- 5. Related Comparison (VS Cards) -->
-		<div class="mlpicks-sc-card">
+		<div class="mlpicks-sc-card" data-sc-type="comparison" hidden>
 			<div class="mlpicks-sc-header">
 				<h4 class="mlpicks-sc-title"><?php echo esc_html__( 'Related Comparison (VS Cards)', 'mlpicks' ); ?></h4>
-				<span class="mlpicks-sc-pill mlpicks-tooltip-wrap" tabindex="0" role="button">
-					<span class="dashicons dashicons-forms" aria-hidden="true"></span>
-					<?php echo esc_html__( 'Side-by-Side VS', 'mlpicks' ); ?>
-					<span class="mlpicks-tooltip-text" role="tooltip" style="width: 270px;">
-						<strong><?php echo esc_html__( 'Side-by-Side VS', 'mlpicks' ); ?></strong><br>
-						<?php echo esc_html__( 'Displays the current article side-by-side with related competitors in an attractive VS card, with optional prices and specs.', 'mlpicks' ); ?>
-					</span>
-				</span>
 			</div>
 			<div class="mlpicks-sc-snippets">
 				<div class="mlpicks-sc-row">
 					<input type="text" value="[mlpicks_comparison]" class="regular-text mlpicks-sc-input" data-default="[mlpicks_comparison]" spellcheck="false" title="<?php esc_attr_e( 'Click or edit shortcode', 'mlpicks' ); ?>" />
 					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_comparison]');">
-						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
+						<?php echo esc_html__( 'Copy', 'mlpicks' ); ?>
 					</button>
 				</div>
 				<div class="mlpicks-sc-row">
 					<input type="text" value='[mlpicks_comparison count="2" heading="Related Comparison"]' class="regular-text mlpicks-sc-input" data-default='[mlpicks_comparison count="2" heading="Related Comparison"]' spellcheck="false" title="<?php esc_attr_e( 'Click or edit shortcode', 'mlpicks' ); ?>" />
 					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_comparison count=&quot;2&quot; heading=&quot;Related Comparison&quot;]');">
-						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
+						<?php echo esc_html__( 'Copy', 'mlpicks' ); ?>
 					</button>
 				</div>
 			</div>
 			<div class="mlpicks-sc-attrs-bar">
 				<span class="mlpicks-sc-attrs-label">
-					<span class="dashicons dashicons-tag" aria-hidden="true"></span>
-					<strong><?php echo esc_html__( 'Supported attributes:', 'mlpicks' ); ?></strong>
-					<span class="mlpicks-sc-attrs-hint"><?php echo esc_html__( '(Click any attribute to insert or customize)', 'mlpicks' ); ?></span>
+					<?php echo esc_html__( 'Attributes', 'mlpicks' ); ?>
+					<span class="mlpicks-sc-attrs-hint"><?php echo esc_html__( 'Click to toggle', 'mlpicks' ); ?></span>
 				</span>
 				<div class="mlpicks-sc-attrs-chips">
 					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="count" data-default-val="2" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'count attribute info', 'mlpicks' ); ?>">
@@ -1288,7 +1247,6 @@ function mlpicks_render_shortcode_field(): void {
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
 							<strong>show_date</strong><br>
-							<?php echo esc_html__( 'Display publish date if no price meta exists: "yes" or "no".', 'mlpicks' ); ?>
 							<?php echo esc_html__( 'Display publish date: "yes" or "no".', 'mlpicks' ); ?>
 						</span>
 					</span>
@@ -1297,26 +1255,24 @@ function mlpicks_render_shortcode_field(): void {
 		</div>
 
 		<!-- 6. Mid-Article Inline Callout -->
-		<div class="mlpicks-sc-card">
+		<div class="mlpicks-sc-card" data-sc-type="inline" hidden>
 			<div class="mlpicks-sc-header">
 				<h4 class="mlpicks-sc-title"><?php echo esc_html__( 'Mid-Article Inline Callout', 'mlpicks' ); ?></h4>
-				<span class="mlpicks-sc-pill mlpicks-tooltip-wrap" tabindex="0" role="button">
-					<span class="dashicons dashicons-align-center" aria-hidden="true"></span>
-					<?php echo esc_html__( 'Inline recommendation', 'mlpicks' ); ?>
-					<span class="mlpicks-tooltip-text" role="tooltip" style="width: 260px;">
-						<?php echo esc_html__( 'Place one recommended article at this exact spot. This shortcode works with automatic placement turned off.', 'mlpicks' ); ?>
-					</span>
-				</span>
 			</div>
 			<div class="mlpicks-sc-snippets">
 				<div class="mlpicks-sc-row">
 					<input type="text" value="[mlpicks_inline]" id="mlpicks-shortcode-inline" class="regular-text mlpicks-sc-input" data-default="[mlpicks_inline]" spellcheck="false" title="<?php esc_attr_e( 'Click or edit shortcode', 'mlpicks' ); ?>" />
 					<button type="button" class="button button-secondary mlpicks-copy-btn" onclick="mlpicksCopyShortcode(this, '[mlpicks_inline]');">
-						<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php echo esc_html__( 'Copy Shortcode', 'mlpicks' ); ?>
+						<?php echo esc_html__( 'Copy', 'mlpicks' ); ?>
 					</button>
 				</div>
-				<div class="mlpicks-attr-tags">
-					<span class="mlpicks-attr-label"><?php echo esc_html__( 'Click attribute to add:', 'mlpicks' ); ?></span>
+			</div>
+			<div class="mlpicks-sc-attrs-bar">
+				<span class="mlpicks-sc-attrs-label">
+					<?php echo esc_html__( 'Attributes', 'mlpicks' ); ?>
+					<span class="mlpicks-sc-attrs-hint"><?php echo esc_html__( 'Click to toggle', 'mlpicks' ); ?></span>
+				</span>
+				<div class="mlpicks-sc-attrs-chips">
 					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="heading" data-default-val="Read next:" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'heading attribute info', 'mlpicks' ); ?>">
 						<code>heading</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>

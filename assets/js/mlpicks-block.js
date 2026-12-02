@@ -26,8 +26,8 @@
 
 	registerBlockType('mlpicks/recommendations', {
 		title: __('MLPicks Recommendations', 'mlpicks'),
-		description: __('Display ML-powered related posts, recent articles, or recommendations with real-time preview.', 'mlpicks'),
-		icon: 'star-filled',
+		description: __('Display related posts, recent articles, or personalized recommendations.', 'mlpicks'),
+		icon: 'grid-view',
 		category: 'widgets',
 		keywords: [
 			__('related posts', 'mlpicks'),
@@ -78,7 +78,7 @@
 						label: __('Content Type', 'mlpicks'),
 						value: attributes.type,
 						options: [
-							{ label: __('Related Articles (Machine Learning)', 'mlpicks'), value: 'related' },
+							{ label: __('Related Articles (Automatic)', 'mlpicks'), value: 'related' },
 							{ label: __('Recent Articles', 'mlpicks'), value: 'recent' },
 							{ label: __('Most Read Articles', 'mlpicks'), value: 'most_read' },
 							{ label: __('Personalized Recommendations', 'mlpicks'), value: 'recommendations' },
@@ -92,8 +92,8 @@
 						label: __('Display Layout', 'mlpicks'),
 						value: attributes.layout,
 						options: [
-							{ label: __('Responsive Card Grid', 'mlpicks'), value: 'grid' },
-							{ label: __('Horizontal News List', 'mlpicks'), value: 'list' }
+							{ label: __('Card Grid', 'mlpicks'), value: 'grid' },
+							{ label: __('Compact List', 'mlpicks'), value: 'list' }
 						],
 						onChange: function (val) {
 							setAttributes({ layout: val });
@@ -111,8 +111,21 @@
 					el(TextControl, {
 						label: __('Custom Heading', 'mlpicks'),
 						value: attributes.heading,
-						placeholder: attributes.type === 'inline' ? __('Read next:', 'mlpicks') : __('Read next', 'mlpicks'),
-						help: __('Leave blank to use global default.', 'mlpicks'),
+						placeholder: (function () {
+							switch (attributes.type) {
+								case 'recommendations':
+									return __('Recommended for you', 'mlpicks');
+								case 'most_read':
+									return __('Trending Now', 'mlpicks');
+								case 'recent':
+									return __('Recent articles', 'mlpicks');
+								case 'inline':
+									return __('Read next:', 'mlpicks');
+								default:
+									return __('Read next', 'mlpicks');
+							}
+						})(),
+						help: __('Leave blank to use default heading', 'mlpicks'),
 						onChange: function (val) {
 							setAttributes({ heading: val });
 						}
@@ -145,12 +158,28 @@
 				)
 			);
 
-			var preview = serverSideRender
-				? el(serverSideRender, {
-					block: 'mlpicks/recommendations',
-					attributes: attributes
-				})
-				: el('div', { className: 'mlpicks-block-placeholder' }, __('MLPicks Recommendations (Save/preview post to view)', 'mlpicks'));
+			var preview = attributes.type === 'recommendations'
+				? el(
+					'div',
+					{
+						className: 'mlpicks-block-placeholder',
+						style: {
+							padding: '16px 20px',
+							background: '#f6f7f7',
+							border: '1px solid #dcdcde',
+							borderRadius: '4px',
+							color: '#1d2327'
+						}
+					},
+					el('strong', { style: { display: 'block', marginBottom: '4px' } }, attributes.heading || __('Recommended for you', 'mlpicks')),
+					el('span', { style: { fontSize: '13px', color: '#50575e' } }, __('Personalized cards populate per visitor on the live page (' + attributes.count + ' items, ' + attributes.layout + ' layout).', 'mlpicks'))
+				)
+				: (serverSideRender
+					? el(serverSideRender, {
+						block: 'mlpicks/recommendations',
+						attributes: attributes
+					})
+					: el('div', { className: 'mlpicks-block-placeholder' }, __('MLPicks Recommendations (Save or preview post to view)', 'mlpicks')));
 
 			return el(
 				'div',

@@ -34,13 +34,16 @@
 		function showStatus(success) {
 			var orig = btn.innerHTML;
 			var statusText = success
-				? ((typeof wp !== 'undefined' && wp.i18n && wp.i18n.__) ? wp.i18n.__('Copied!', 'mlpicks') : 'Copied!')
-				: ((typeof wp !== 'undefined' && wp.i18n && wp.i18n.__) ? wp.i18n.__('Failed to copy', 'mlpicks') : 'Failed to copy');
+				? ((typeof wp !== 'undefined' && wp.i18n && wp.i18n.__) ? wp.i18n.__('Copied', 'mlpicks') : 'Copied')
+				: ((typeof wp !== 'undefined' && wp.i18n && wp.i18n.__) ? wp.i18n.__('Copy failed', 'mlpicks') : 'Copy failed');
 			var iconClass = success ? 'dashicons-yes-alt' : 'dashicons-warning';
 
-			btn.innerHTML = '<span class="dashicons ' + iconClass + '" style="vertical-align: text-top; font-size: 16px; width: 16px; height: 16px; margin-right: 4px;"></span>' + statusText;
+			btn.classList.remove('is-copied', 'is-copy-error');
+			btn.classList.add(success ? 'is-copied' : 'is-copy-error');
+			btn.innerHTML = '<span class="dashicons ' + iconClass + '" aria-hidden="true"></span>' + statusText;
 
 			setTimeout(function () {
+				btn.classList.remove('is-copied', 'is-copy-error');
 				btn.innerHTML = orig;
 			}, 2000);
 		}
@@ -86,6 +89,40 @@
 	 */
 	function initShortcodeBuilder() {
 		var lastFocusedInputByCard = new WeakMap();
+
+		// Dropdown switcher: show only the selected shortcode card.
+		var typeSelect = document.getElementById('mlpicks-sc-type-select');
+		var typeHint   = document.getElementById('mlpicks-sc-type-hint');
+		var typeDescriptions = {
+			related: 'Matches the topic and categories of the current article.',
+			recent: 'Shows the newest published articles on your site.',
+			most_read: 'Shows articles with the highest view counts over your chosen window.',
+			recommendations: 'Personalizes suggestions per visitor from their recent reading history.',
+			comparison: 'Pairs the current article side-by-side with comparable alternatives.',
+			inline: 'Places a single recommended article link mid-content.'
+		};
+
+		if (typeSelect) {
+			var syncSelectedShortcodeCard = function () {
+				var selected = typeSelect.value;
+				var scCards  = document.querySelectorAll('.mlpicks-sc-card[data-sc-type]');
+				scCards.forEach(function (card) {
+					if (card.getAttribute('data-sc-type') === selected) {
+						card.removeAttribute('hidden');
+						var firstInput = card.querySelector('.mlpicks-sc-input');
+						if (firstInput) {
+							highlightActiveChips(card, firstInput);
+						}
+					} else {
+						card.setAttribute('hidden', 'hidden');
+					}
+				});
+				if (typeHint && typeDescriptions[selected]) {
+					typeHint.textContent = typeDescriptions[selected];
+				}
+			};
+			typeSelect.addEventListener('change', syncSelectedShortcodeCard);
+		}
 
 		// Track focused input per shortcode card so chips know which snippet to edit.
 		var allInputs = document.querySelectorAll('.mlpicks-sc-input');

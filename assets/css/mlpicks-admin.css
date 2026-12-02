@@ -395,80 +395,123 @@
 	margin-top: 4px;
 }
 
+.mlpicks-shortcodes-panel {
+	width: 100%;
+	background: #ffffff;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	overflow: hidden;
+	box-sizing: border-box;
+}
+
 .mlpicks-sc-card {
 	background: #ffffff;
-	border: 1px solid #c3c4c7;
-	border-left: 4px solid #2271b1;
-	border-radius: 6px;
-	padding: 22px 26px;
-	margin-bottom: 20px;
-	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
-	transition: box-shadow 0.15s ease, border-color 0.15s ease;
+	border: 0;
+	border-radius: 0;
+	padding: 20px;
+	margin: 0;
+	box-shadow: none;
 	box-sizing: border-box;
 	width: 100%;
 }
 
-.mlpicks-sc-card:hover {
-	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
-	border-color: #8c8f94;
-	border-left-color: #135e96;
+.mlpicks-sc-card[hidden] {
+	display: none !important;
 }
 
-.mlpicks-sc-card:last-child {
-	margin-bottom: 0;
+.mlpicks-sc-card.mlpicks-sc-selector {
+	background: #f6f7f7;
+	border-bottom: 1px solid #dcdcde;
+	padding: 16px 20px;
+}
+
+.mlpicks-sc-selector-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+
+.mlpicks-sc-selector-label {
+	font-size: 13px;
+	font-weight: 600;
+	color: #1d2327;
+}
+
+.mlpicks-sc-select {
+	min-width: 260px;
+	max-width: 100%;
+	height: 36px;
+	padding: 0 28px 0 12px;
+	font-size: 13px;
+	font-weight: 500;
+	color: #1d2327;
+	background-color: #ffffff;
+	border: 1px solid #8c8f94;
+	border-radius: 4px;
+	cursor: pointer;
+	transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mlpicks-sc-select:hover {
+	border-color: #2271b1;
+}
+
+.mlpicks-sc-select:focus {
+	border-color: #2271b1;
+	box-shadow: 0 0 0 1px #2271b1;
+	outline: none;
+}
+
+.mlpicks-sc-selector-hint {
+	margin: 8px 0 0;
+	font-size: 13px;
+	color: #50575e;
 }
 
 .mlpicks-sc-header {
 	display: flex;
-	align-items: center;
+	align-items: baseline;
 	justify-content: space-between;
 	flex-wrap: wrap;
-	gap: 12px;
-	margin-bottom: 16px;
+	gap: 8px;
+	margin-bottom: 12px;
 }
 
 .mlpicks-sc-title {
 	margin: 0;
-	font-size: 16px;
+	font-size: 14px;
 	font-weight: 600;
 	color: #1d2327;
-	line-height: 1.3;
+	line-height: 1.4;
 }
 
 .mlpicks-sc-pill {
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
-	padding: 4px 10px;
+	gap: 4px;
+	padding: 4px 8px;
 	border-radius: 4px;
 	border: 1px solid #dcdcde;
-	background: #f0f0f1;
+	background: #f6f7f7;
 	color: #50575e;
-	font-size: 12.5px;
+	font-size: 12px;
 	font-weight: 500;
 	cursor: help;
-}
-
-.mlpicks-sc-pill .dashicons {
-	font-size: 15px;
-	width: 15px;
-	height: 15px;
-	line-height: 1;
-	color: #646970;
 }
 
 .mlpicks-sc-snippets {
 	display: flex;
 	flex-direction: column;
-	gap: 12px;
-	margin-bottom: 6px;
+	gap: 8px;
+	margin-bottom: 4px;
 	width: 100%;
 }
 
 .mlpicks-sc-row {
 	display: flex;
 	align-items: center;
-	gap: 12px;
+	gap: 8px;
 	width: 100%;
 }
 
@@ -477,84 +520,89 @@
 	width: 100%;
 	max-width: none;
 	font-family: monospace;
-	font-size: 14.5px;
-	padding: 9px 14px;
-	height: auto;
-	background: #fdfdfd !important;
-	cursor: pointer;
-	border: 1px solid #8c8f94;
+	font-size: 13px;
+	padding: 8px 12px;
+	height: 36px;
+	background: #fcfcfc !important;
+	cursor: text;
+	border: 1px solid #c3c4c7;
 	border-radius: 4px;
-	box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
-	transition: border-color 0.15s ease, box-shadow 0.15s ease;
+	box-shadow: none;
+	transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
 
 .mlpicks-sc-input:focus {
 	border-color: #2271b1 !important;
 	box-shadow: 0 0 0 1px #2271b1 !important;
-	background: #fff !important;
+	background: #ffffff !important;
 	outline: none;
 }
 
 .mlpicks-copy-btn {
-	font-size: 14px !important;
-	height: 40px !important;
+	font-size: 13px !important;
+	height: 36px !important;
 	line-height: 1 !important;
-	padding: 0 16px !important;
+	padding: 0 12px !important;
 	white-space: nowrap;
 	display: inline-flex !important;
 	align-items: center !important;
 	justify-content: center !important;
-	gap: 6px !important;
-	font-weight: 600 !important;
+	gap: 4px !important;
+	font-weight: 500 !important;
+	border-radius: 4px !important;
 	flex-shrink: 0;
 	cursor: pointer;
+	transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.mlpicks-copy-btn.is-copied {
+	border-color: #00a32a !important;
+	color: #007017 !important;
+	background: #f0f6f0 !important;
+}
+
+.mlpicks-copy-btn.is-copy-error {
+	border-color: #d63638 !important;
+	color: #b32d2e !important;
+	background: #fcf0f1 !important;
 }
 
 .mlpicks-copy-btn .dashicons {
-	font-size: 17px;
-	width: 17px;
-	height: 17px;
+	font-size: 16px;
+	width: 16px;
+	height: 16px;
 	line-height: 1;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	margin: 0 !important;
-	vertical-align: middle !important;
 }
 
 .mlpicks-sc-attrs-bar {
 	display: flex;
 	align-items: center;
-	gap: 10px;
+	gap: 8px;
 	flex-wrap: wrap;
 	margin-top: 16px;
-	padding-top: 14px;
-	border-top: 1px dashed #dcdcde;
+	padding-top: 12px;
+	border-top: 1px solid #eceef0;
 	font-size: 13px;
 }
 
 .mlpicks-sc-attrs-label {
 	display: inline-flex;
 	align-items: center;
-	gap: 5px;
+	gap: 4px;
 	color: #50575e;
 	font-size: 13px;
-	font-weight: 600;
-}
-
-.mlpicks-sc-attrs-label .dashicons {
-	font-size: 16px;
-	width: 16px;
-	height: 16px;
-	line-height: 1;
-	color: #646970;
+	font-weight: 500;
 }
 
 .mlpicks-sc-attrs-hint {
-	font-weight: normal;
+	font-weight: 400;
 	color: #646970;
 	font-size: 12px;
-	margin-left: 6px;
+	margin-left: 4px;
 }
 
 .mlpicks-sc-attrs-chips {
@@ -567,29 +615,30 @@
 .mlpicks-attr-chip {
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
+	gap: 4px;
 	background: #f6f7f7;
 	border: 1px solid #dcdcde;
-	border-radius: 14px;
-	padding: 3px 10px;
-	font-size: 13px;
+	border-radius: 4px;
+	padding: 4px 10px;
+	font-size: 12px;
 	color: #1d2327;
 	cursor: pointer;
 	user-select: none;
-	transition: all 0.15s ease;
+	transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 	outline: none;
 	position: relative;
 }
 
-.mlpicks-attr-chip:hover {
+.mlpicks-attr-chip:hover,
+.mlpicks-attr-chip:focus-visible {
 	background: #f0f0f1;
 	border-color: #2271b1;
 	color: #2271b1;
 }
 
 .mlpicks-attr-chip .mlpicks-chip-prefix {
-	font-weight: 700;
-	font-size: 13px;
+	font-weight: 600;
+	font-size: 12px;
 	color: #2271b1;
 	line-height: 1;
 }
@@ -597,17 +646,18 @@
 .mlpicks-attr-chip .mlpicks-chip-text {
 	background: transparent;
 	padding: 0;
-	font-size: 12.5px;
+	font-size: 12px;
 	font-family: monospace;
-	font-weight: 600;
+	font-weight: 500;
 	color: #1d2327;
 }
 
 /* Active State (Attribute is currently in the shortcode) */
 .mlpicks-attr-chip.is-active {
-	background: #eef6fc;
+	background: #f0f6fc;
 	border-color: #2271b1;
-	box-shadow: 0 0 0 1px #2271b1;
+	color: #1d2327;
+	box-shadow: none;
 }
 
 .mlpicks-attr-chip.is-active .mlpicks-chip-prefix {
@@ -615,22 +665,22 @@
 }
 
 .mlpicks-attr-chip.is-active .mlpicks-chip-text {
-	color: #0c5460;
-	font-weight: 700;
+	color: #135e96;
+	font-weight: 600;
 }
 
 .mlpicks-attr-chip .mlpicks-chip-remove {
 	display: none;
 	align-items: center;
 	justify-content: center;
-	width: 15px;
-	height: 15px;
-	border-radius: 50%;
+	width: 16px;
+	height: 16px;
+	border-radius: 4px;
 	font-size: 13px;
 	line-height: 1;
 	color: #646970;
 	margin-left: 2px;
-	transition: all 0.15s ease;
+	transition: background-color 0.15s ease, color 0.15s ease;
 	cursor: pointer;
 }
 
