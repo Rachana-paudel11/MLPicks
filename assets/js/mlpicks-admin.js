@@ -468,7 +468,7 @@
 					submitWrap.style.display = 'block';
 				}
 				if (topSaveBtn) {
-					topSaveBtn.style.display = 'inline-block';
+					topSaveBtn.style.display = '';
 				}
 			}
 

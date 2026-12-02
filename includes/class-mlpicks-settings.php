@@ -712,6 +712,8 @@ function mlpicks_render_settings_page(): void {
 	}
 	?>
 	<div class="wrap mlpicks-settings-wrap">
+		<form action="options.php" method="post" id="mlpicks-settings-form">
+			<?php settings_fields( 'mlpicks_settings_group' ); ?>
 		<div class="mlpicks-header-bar">
 			<div class="mlpicks-header-left">
 				<h1>
@@ -723,7 +725,7 @@ function mlpicks_render_settings_page(): void {
 				</h1>
 			</div>
 			<div class="mlpicks-header-right">
-				<button type="submit" form="mlpicks-settings-form" class="button button-primary button-large mlpicks-top-save-btn">
+				<button type="submit" class="button button-primary button-large mlpicks-save-btn mlpicks-top-save-btn">
 					<?php esc_html_e( 'Save Changes', 'mlpicks' ); ?>
 				</button>
 			</div>
@@ -745,9 +747,6 @@ function mlpicks_render_settings_page(): void {
 				</p>
 			</div>
 		<?php endif; ?>
-
-		<form action="options.php" method="post" id="mlpicks-settings-form">
-			<?php settings_fields( 'mlpicks_settings_group' ); ?>
 
 			<div class="mlpicks-tabs-header-row">
 				<nav class="nav-tab-wrapper mlpicks-tab-nav" aria-label="<?php esc_attr_e( 'Settings Tabs', 'mlpicks' ); ?>">
@@ -826,7 +825,9 @@ function mlpicks_render_settings_page(): void {
 			</div>
 
 			<div class="mlpicks-submit-wrap" style="margin-top: 20px;">
-				<?php submit_button(); ?>
+				<button type="submit" class="button button-primary button-large mlpicks-save-btn">
+					<?php esc_html_e( 'Save Changes', 'mlpicks' ); ?>
+				</button>
 			</div>
 		</form>
 	</div>
