@@ -120,7 +120,19 @@
 				if (typeHint && typeDescriptions[selected]) {
 					typeHint.textContent = typeDescriptions[selected];
 				}
+				try {
+					localStorage.setItem('mlpicks_active_sc_type', selected);
+				} catch (e) { }
 			};
+
+			try {
+				var savedType = localStorage.getItem('mlpicks_active_sc_type');
+				if (savedType && typeSelect.querySelector('option[value="' + savedType + '"]')) {
+					typeSelect.value = savedType;
+				}
+			} catch (e) { }
+			syncSelectedShortcodeCard();
+
 			typeSelect.addEventListener('change', syncSelectedShortcodeCard);
 		}
 

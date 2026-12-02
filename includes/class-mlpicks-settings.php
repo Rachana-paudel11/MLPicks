@@ -26,7 +26,7 @@ function mlpicks_get_settings(): array {
 		'show_reading_time'    => 0,
 		'enable_inline'        => 0,
 		'inline_paragraph'     => 3,
-		'inline_heading'       => __( 'Read next:', 'mlpicks' ),
+		'inline_heading'       => __( 'Also read:', 'mlpicks' ),
 		'fallback_first_image' => 1,
 		'track_impressions'    => 1,
 		'ignore_editor_views'  => 1,
@@ -60,7 +60,7 @@ function mlpicks_get_settings(): array {
 	$merged['show_reading_time']    = ! empty( $merged['show_reading_time'] ) ? 1 : 0;
 	$merged['enable_inline']        = ! empty( $merged['enable_inline'] ) ? 1 : 0;
 	$merged['inline_paragraph']     = max( 1, min( 20, (int) ( $merged['inline_paragraph'] ?? 3 ) ) );
-	$merged['inline_heading']       = ! empty( $merged['inline_heading'] ) ? (string) $merged['inline_heading'] : __( 'Read next:', 'mlpicks' );
+	$merged['inline_heading']       = ! empty( $merged['inline_heading'] ) ? (string) $merged['inline_heading'] : __( 'Also read:', 'mlpicks' );
 	$merged['fallback_first_image'] = ! empty( $merged['fallback_first_image'] ) ? 1 : 0;
 	$merged['track_impressions']    = ! empty( $merged['track_impressions'] ) ? 1 : 0;
 	$merged['ignore_editor_views']  = ! empty( $merged['ignore_editor_views'] ) ? 1 : 0;
@@ -502,7 +502,7 @@ function mlpicks_sanitize_settings( $input ): array {
 	$sanitized['enable_inline']    = ! empty( $input['enable_inline'] ) ? 1 : 0;
 	$sanitized['inline_paragraph'] = isset( $input['inline_paragraph'] ) ? max( 1, min( 20, absint( $input['inline_paragraph'] ) ) ) : 3;
 	$inline_hd                     = isset( $input['inline_heading'] ) ? sanitize_text_field( wp_unslash( $input['inline_heading'] ) ) : '';
-	$sanitized['inline_heading']   = '' !== $inline_hd ? $inline_hd : __( 'Read next:', 'mlpicks' );
+	$sanitized['inline_heading']   = '' !== $inline_hd ? $inline_hd : __( 'Also read:', 'mlpicks' );
 
 	// 7. Fallback to first image in post content.
 	$sanitized['fallback_first_image'] = ! empty( $input['fallback_first_image'] ) ? 1 : 0;
@@ -754,13 +754,13 @@ function mlpicks_render_settings_page(): void {
 						<span class="dashicons dashicons-admin-appearance"></span>
 						<?php echo esc_html__( 'Display & Placement', 'mlpicks' ); ?>
 					</a>
-					<a href="#shortcodes" class="nav-tab" data-tab="mlpicks-tab-shortcodes">
-						<span class="dashicons dashicons-shortcode"></span>
-						<?php echo esc_html__( 'Shortcode', 'mlpicks' ); ?>
-					</a>
 					<a href="#exclusions" class="nav-tab" data-tab="mlpicks-tab-exclusions">
 						<span class="dashicons dashicons-shield"></span>
 						<?php echo esc_html__( 'Exclusions & Privacy', 'mlpicks' ); ?>
+					</a>
+					<a href="#shortcodes" class="nav-tab" data-tab="mlpicks-tab-shortcodes">
+						<span class="dashicons dashicons-shortcode"></span>
+						<?php echo esc_html__( 'Shortcode', 'mlpicks' ); ?>
 					</a>
 				</nav>
 			</div>
@@ -1313,12 +1313,12 @@ function mlpicks_render_shortcode_field(): void {
 					<span class="mlpicks-sc-attrs-hint"><?php echo esc_html__( 'Click to toggle', 'mlpicks' ); ?></span>
 				</span>
 				<div class="mlpicks-sc-attrs-chips">
-					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="heading" data-default-val="Read next:" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'heading attribute info', 'mlpicks' ); ?>">
+					<span class="mlpicks-attr-chip mlpicks-tooltip-wrap" data-attribute="heading" data-default-val="Also read:" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'heading attribute info', 'mlpicks' ); ?>">
 						<code>heading</code>
 						<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 						<span class="mlpicks-tooltip-text" role="tooltip">
 							<strong>heading</strong><br>
-							<?php echo esc_html__( 'Custom inline prefix (default: "Read next:").', 'mlpicks' ); ?>
+							<?php echo esc_html__( 'Custom inline prefix (default: "Also read:").', 'mlpicks' ); ?>
 						</span>
 					</span>
 				</div>
@@ -1447,7 +1447,7 @@ function mlpicks_render_inline_heading_field(): void {
 	$settings = mlpicks_get_settings();
 	?>
 	<input type="text" name="mlpicks_settings[inline_heading]" id="mlpicks_inline_heading" value="<?php echo esc_attr( $settings['inline_heading'] ); ?>" class="regular-text" />
-	<p class="description"><?php echo esc_html__( 'Label displayed inside the mid-article inline box (default: "Read next:").', 'mlpicks' ); ?></p>
+	<p class="description"><?php echo esc_html__( 'Label displayed inside the mid-article inline box (default: "Also read:").', 'mlpicks' ); ?></p>
 	<?php
 }
 

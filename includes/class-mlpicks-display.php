@@ -2043,7 +2043,7 @@ class MLPicks_Display {
 
 		$target_id = $selection['id'];
 		$settings  = mlpicks_get_settings();
-		$heading   = ! empty( $args['heading'] ) ? sanitize_text_field( (string) $args['heading'] ) : ( $settings['inline_heading'] ?? __( 'Read next:', 'mlpicks' ) );
+		$heading   = ! empty( $args['heading'] ) ? sanitize_text_field( (string) $args['heading'] ) : ( $settings['inline_heading'] ?? __( 'Also read:', 'mlpicks' ) );
 
 		return self::render_inline_card( $post_id, $target_id, $heading, $settings );
 	}
@@ -2373,7 +2373,7 @@ class MLPicks_Display {
 	 * Shortcode callback for [mlpicks_inline].
 	 *
 	 * Attributes:
-	 * - heading: string (default from settings: "Read next:").
+	 * - heading: string (default from settings: "Also read:").
 	 *
 	 * @param array<string, mixed> $atts Shortcode attributes.
 	 * @return string Rendered HTML.
