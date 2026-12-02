@@ -1132,6 +1132,14 @@ assert_equals( 'SHORTCODE recovers heading from curly/entity-encoded positional 
 $title_alias = $norm_ref->invoke( null, [ 'title' => 'Custom Stories' ] );
 assert_equals( 'SHORTCODE maps title attribute to heading', 'Custom Stories', $title_alias['heading'] ?? '' );
 
+// Layout override resolution (horizontal/vertical aliases + Display & Placement fallback).
+$layout_ref = new ReflectionMethod( 'MLPicks_Display', 'resolve_layout' );
+$layout_ref->setAccessible( true );
+assert_equals( 'LAYOUT horizontal overrides global grid', 'list', $layout_ref->invoke( null, 'horizontal', [ 'display_layout' => 'grid' ] ) );
+assert_equals( 'LAYOUT vertical overrides global list', 'grid', $layout_ref->invoke( null, 'vertical', [ 'display_layout' => 'list' ] ) );
+assert_equals( 'LAYOUT empty falls back to global list', 'list', $layout_ref->invoke( null, '', [ 'display_layout' => 'list' ] ) );
+assert_contains( 'LIST-BADGE places inline category badge in text body', 'mlpicks-cat-pill-inline', $display_src );
+
 // ===========================================================================
 // Summary
 // ===========================================================================

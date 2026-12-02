@@ -248,10 +248,7 @@ class MLPicks_Display {
 			$impression_attr = ' data-impression-endpoint="' . esc_url( rest_url( 'mlpicks/v1/impression' ) ) . '"';
 		}
 
-		$layout = ! empty( $args['layout'] ) ? sanitize_key( (string) $args['layout'] ) : ( $settings['display_layout'] ?? 'grid' );
-		if ( ! in_array( $layout, array( 'grid', 'list' ), true ) ) {
-			$layout = 'grid';
-		}
+		$layout = self::resolve_layout( (string) ( $args['layout'] ?? '' ), $settings );
 
 		$show_date = false;
 		if ( isset( $args['show_date'] ) && '' !== $args['show_date'] ) {
@@ -516,6 +513,8 @@ class MLPicks_Display {
 			$classes[] = sanitize_html_class( $options['extra_card_class'] );
 		}
 
+		$layout_opt = isset( $options['layout'] ) && 'list' === $options['layout'] ? 'list' : 'grid';
+
 		$cat_pill_html = '';
 		if ( ! empty( $options['show_category'] ) ) {
 			$categories = get_the_category( $post_id );
@@ -524,15 +523,22 @@ class MLPicks_Display {
 			}
 		}
 
-		$thumb_html = '';
-		$thumb      = self::get_post_card_thumbnail( $post_id, 'mlpicks-thumb', 'medium' );
+		$thumb_html         = '';
+		$inline_cat_pill    = '';
+		$thumb              = self::get_post_card_thumbnail( $post_id, 'mlpicks-thumb', 'medium' );
 		if ( '' !== $thumb ) {
-			$classes[]  = 'mlpicks-card-has-thumb';
-			$thumb_html = '<span class="mlpicks-thumb-wrap">' . $thumb . $cat_pill_html . '</span>';
+			$classes[] = 'mlpicks-card-has-thumb';
+			if ( 'list' === $layout_opt && '' !== $cat_pill_html ) {
+				// In horizontal list layout, keep the small thumbnail unobstructed and place the badge in the text body.
+				$inline_cat_pill = '<span class="mlpicks-cat-pill mlpicks-cat-pill-inline">' . esc_html( $categories[0]->name ) . '</span>';
+				$thumb_html      = '<span class="mlpicks-thumb-wrap">' . $thumb . '</span>';
+			} else {
+				$thumb_html = '<span class="mlpicks-thumb-wrap">' . $thumb . $cat_pill_html . '</span>';
+			}
 		} else {
 			$classes[] = 'mlpicks-card-no-thumb';
 			if ( '' !== $cat_pill_html ) {
-				$cat_pill_html = '<span class="mlpicks-cat-pill mlpicks-cat-pill-inline">' . esc_html( $categories[0]->name ) . '</span>';
+				$inline_cat_pill = '<span class="mlpicks-cat-pill mlpicks-cat-pill-inline">' . esc_html( $categories[0]->name ) . '</span>';
 			}
 		}
 
@@ -575,8 +581,8 @@ class MLPicks_Display {
 		$output .= '<a href="' . esc_url( $permalink ) . '" ' . $a_attrs . '>';
 		$output .= $thumb_html;
 		$output .= '<span class="mlpicks-card-body">';
-		if ( '' === $thumb && '' !== $cat_pill_html ) {
-			$output .= $cat_pill_html;
+		if ( '' !== $inline_cat_pill ) {
+			$output .= $inline_cat_pill;
 		}
 		$output .= '<span class="mlpicks-card-title">' . esc_html( $title ) . '</span>';
 		if ( '' !== $excerpt_html ) {
@@ -610,9 +616,10 @@ class MLPicks_Display {
 			return '';
 		}
 
-		$heading_id   = ! empty( $args['heading_id'] ) ? (string) $args['heading_id'] : '';
-		$card_options = ! empty( $args['card_options'] ) && is_array( $args['card_options'] ) ? $args['card_options'] : array();
-		$layout       = ! empty( $args['layout'] ) && 'list' === $args['layout'] ? 'list' : 'grid';
+		$heading_id             = ! empty( $args['heading_id'] ) ? (string) $args['heading_id'] : '';
+		$card_options           = ! empty( $args['card_options'] ) && is_array( $args['card_options'] ) ? $args['card_options'] : array();
+		$layout                 = ! empty( $args['layout'] ) && 'list' === $args['layout'] ? 'list' : 'grid';
+		$card_options['layout'] = $layout;
 
 		$list_class = 'list' === $layout ? 'mlpicks-grid mlpicks-list' : 'mlpicks-grid';
 		$aria_attr  = $heading_id ? ' aria-labelledby="' . esc_attr( $heading_id ) . '"' : '';
@@ -634,7 +641,7 @@ class MLPicks_Display {
 	 * @return string Rendered recent articles HTML or empty string.
 	 */
 	public static function recent_articles_shortcode( $atts = array() ): string {
-		$parsed_atts = is_array( $atts ) ? $atts : array();
+		$parsed_atts = self::normalize_shortcode_atts( $atts );
 		return self::render_recent_articles( $parsed_atts );
 	}
 
@@ -700,10 +707,7 @@ class MLPicks_Display {
 		}
 
 		$settings = mlpicks_get_settings();
-		$layout   = ! empty( $parsed['layout'] ) ? sanitize_key( (string) $parsed['layout'] ) : ( $settings['display_layout'] ?? 'grid' );
-		if ( ! in_array( $layout, array( 'grid', 'list' ), true ) ) {
-			$layout = 'grid';
-		}
+		$layout   = self::resolve_layout( (string) ( $parsed['layout'] ?? '' ), $settings );
 
 		$show_date = false;
 		if ( isset( $parsed['show_date'] ) && '' !== $parsed['show_date'] ) {
@@ -867,10 +871,7 @@ class MLPicks_Display {
 		$heading_id = 'mlpicks-recent-heading-' . ( $current_post_id > 0 ? $current_post_id : 'global' ) . '-' . substr( md5( $sanitized_sig ), 0, 6 );
 
 		$settings = mlpicks_get_settings();
-		$layout   = ! empty( $parsed['layout'] ) ? sanitize_key( (string) $parsed['layout'] ) : ( $settings['display_layout'] ?? 'grid' );
-		if ( ! in_array( $layout, array( 'grid', 'list' ), true ) ) {
-			$layout = 'grid';
-		}
+		$layout   = self::resolve_layout( (string) ( $parsed['layout'] ?? '' ), $settings );
 
 		$show_date = false;
 		if ( isset( $parsed['show_date'] ) && '' !== $parsed['show_date'] ) {
@@ -946,7 +947,7 @@ class MLPicks_Display {
 				'show_category'     => '',
 				'show_reading_time' => '',
 			),
-			$atts,
+			self::normalize_shortcode_atts( $atts ),
 			'mlpicks_most_read'
 		);
 
@@ -974,10 +975,7 @@ class MLPicks_Display {
 		$exclude_current = ! isset( $args['exclude_current'] ) || in_array( strtolower( (string) $args['exclude_current'] ), array( 'yes', '1', 'true' ), true );
 
 		$settings = mlpicks_get_settings();
-		$layout   = ! empty( $args['layout'] ) ? sanitize_key( (string) $args['layout'] ) : ( $settings['display_layout'] ?? 'grid' );
-		if ( ! in_array( $layout, array( 'grid', 'list' ), true ) ) {
-			$layout = 'grid';
-		}
+		$layout   = self::resolve_layout( (string) ( $args['layout'] ?? '' ), $settings );
 
 		$show_date = false;
 		if ( isset( $args['show_date'] ) && '' !== $args['show_date'] ) {
@@ -1171,10 +1169,7 @@ class MLPicks_Display {
 		$heading_id = 'mlpicks-most-read-heading-' . ( $current_post_id > 0 ? $current_post_id : 'global' ) . '-' . substr( md5( $sanitized_sig ), 0, 6 );
 
 		$settings = mlpicks_get_settings();
-		$layout   = ! empty( $args['layout'] ) ? sanitize_key( (string) $args['layout'] ) : ( $settings['display_layout'] ?? 'grid' );
-		if ( ! in_array( $layout, array( 'grid', 'list' ), true ) ) {
-			$layout = 'grid';
-		}
+		$layout   = self::resolve_layout( (string) ( $args['layout'] ?? '' ), $settings );
 
 		$show_date = false;
 		if ( isset( $args['show_date'] ) && '' !== $args['show_date'] ) {
@@ -1222,6 +1217,35 @@ class MLPicks_Display {
 		set_transient( $transient_key, $output, 600 );
 
 		return $output;
+	}
+
+	/**
+	 * Normalize layout attribute (`horizontal`/`list` -> `list`, `vertical`/`grid` -> `grid`),
+	 * falling back to the global Display & Placement setting only when no explicit attribute is given.
+	 *
+	 * @param string               $raw_layout Raw shortcode or block layout attribute.
+	 * @param array<string, mixed> $settings   Plugin settings array.
+	 * @return string Normalized layout ('grid' or 'list').
+	 */
+	private static function resolve_layout( string $raw_layout, array $settings ): string {
+		$map = array(
+			'list'       => 'list',
+			'horizontal' => 'list',
+			'row'        => 'list',
+			'news'       => 'list',
+			'grid'       => 'grid',
+			'vertical'   => 'grid',
+			'card'       => 'grid',
+			'cards'      => 'grid',
+		);
+
+		$clean = sanitize_key( $raw_layout );
+		if ( '' !== $clean && isset( $map[ $clean ] ) ) {
+			return $map[ $clean ];
+		}
+
+		$default = sanitize_key( (string) ( $settings['display_layout'] ?? 'grid' ) );
+		return $map[ $default ] ?? 'grid';
 	}
 
 	/**
@@ -1606,8 +1630,8 @@ class MLPicks_Display {
 	 * @param array<string, mixed> $atts Shortcode attributes.
 	 * @return string Rendered HTML markup.
 	 */
-	public static function recommendations_shortcode( array $atts = array() ): string {
-		return self::render_recommendations( $atts );
+	public static function recommendations_shortcode( $atts = array() ): string {
+		return self::render_recommendations( self::normalize_shortcode_atts( $atts ) );
 	}
 
 	/**
@@ -1632,10 +1656,7 @@ class MLPicks_Display {
 		$parsed = shortcode_atts( $defaults, $args, 'mlpicks_recommendations' );
 
 		$settings = mlpicks_get_settings();
-		$layout   = ! empty( $parsed['layout'] ) ? sanitize_key( (string) $parsed['layout'] ) : ( $settings['display_layout'] ?? 'grid' );
-		if ( ! in_array( $layout, array( 'grid', 'list' ), true ) ) {
-			$layout = 'grid';
-		}
+		$layout   = self::resolve_layout( (string) ( $parsed['layout'] ?? '' ), $settings );
 		$layout_class = 'list' === $layout ? ' mlpicks-layout-list' : ' mlpicks-layout-grid';
 
 		$count           = max( 1, min( 12, absint( $parsed['count'] ) ) );

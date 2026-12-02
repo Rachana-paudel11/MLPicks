@@ -183,8 +183,12 @@
 	padding-top: 0.35rem;
 }
 
-/* In compact horizontal list layout, hide excerpt to keep rows sleek */
+/* In compact horizontal list layout, hide excerpt and keep category badges inline in text body */
 .mlpicks-list .mlpicks-card-excerpt {
+	display: none;
+}
+
+.mlpicks-list .mlpicks-thumb-wrap .mlpicks-cat-pill {
 	display: none;
 }
 
