@@ -771,24 +771,24 @@ function mlpicks_render_settings_page(): void {
 					<?php echo esc_html__( 'Configure where recommendations appear, how cards look, and how fallbacks behave.', 'mlpicks' ); ?>
 				</p>
 				<div class="mlpicks-subtab-nav" role="tablist" aria-label="<?php esc_attr_e( 'Display sections', 'mlpicks' ); ?>">
-					<button type="button" class="mlpicks-subtab-btn is-active" data-subtab="mlpicks-subtab-placement" role="tab" aria-selected="true">
-						<?php echo esc_html__( 'Placement & Inline', 'mlpicks' ); ?>
-					</button>
-					<button type="button" class="mlpicks-subtab-btn" data-subtab="mlpicks-subtab-appearance" role="tab" aria-selected="false">
+					<button type="button" class="mlpicks-subtab-btn is-active" data-subtab="mlpicks-subtab-appearance" role="tab" aria-selected="true">
 						<?php echo esc_html__( 'Card Appearance', 'mlpicks' ); ?>
 					</button>
 					<button type="button" class="mlpicks-subtab-btn" data-subtab="mlpicks-subtab-fallbacks" role="tab" aria-selected="false">
 						<?php echo esc_html__( 'Fallbacks', 'mlpicks' ); ?>
 					</button>
+					<button type="button" class="mlpicks-subtab-btn" data-subtab="mlpicks-subtab-placement" role="tab" aria-selected="false">
+						<?php echo esc_html__( 'Placement & Inline', 'mlpicks' ); ?>
+					</button>
 				</div>
-				<div id="mlpicks-subtab-placement" class="mlpicks-subtab-panel is-active" role="tabpanel">
-					<?php do_settings_sections( 'mlpicks_display_placement' ); ?>
-				</div>
-				<div id="mlpicks-subtab-appearance" class="mlpicks-subtab-panel" role="tabpanel" hidden>
+				<div id="mlpicks-subtab-appearance" class="mlpicks-subtab-panel is-active" role="tabpanel">
 					<?php do_settings_sections( 'mlpicks_display_appearance' ); ?>
 				</div>
 				<div id="mlpicks-subtab-fallbacks" class="mlpicks-subtab-panel" role="tabpanel" hidden>
 					<?php do_settings_sections( 'mlpicks_display_fallbacks' ); ?>
+				</div>
+				<div id="mlpicks-subtab-placement" class="mlpicks-subtab-panel" role="tabpanel" hidden>
+					<?php do_settings_sections( 'mlpicks_display_placement' ); ?>
 				</div>
 				<?php do_settings_sections( 'mlpicks' ); ?>
 			</div>
