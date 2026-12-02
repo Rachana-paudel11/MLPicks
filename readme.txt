@@ -4,7 +4,7 @@ Tags: related posts, related content, read next, internal links, recommendations
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -82,7 +82,7 @@ Yes. MLPicks does not use tracking cookies, does not log IP addresses, and never
 Yes. In the post editor, use the **MLPicks - Hand-Picked Suggestions** box to pin specific posts. Hand-picked posts always appear first, and automatic matches fill any remaining slots. You can also hide the box on individual posts with one click.
 
 = What happens if a new post has no close matches yet? =
-In **MLPicks > Settings**, you can choose to either **Hide Box** (recommended so off-topic posts are never shown as "related") or fill remaining slots with **Latest Posts** under a separate heading.
+In **MLPicks > Settings > Display & Placement > Fallbacks**, you can choose to either **Show only real matches** (recommended so off-topic posts are never shown as "related") or **Show latest posts when no matches exist** under a separate **Latest posts** heading.
 
 = Does it require an OpenAI API key or paid subscription? =
 No. Everything runs locally on your WordPress server in pure PHP with zero external API keys or recurring fees.
@@ -130,10 +130,18 @@ Displays your newest published posts.
 Displays side-by-side comparison cards for reviews and alternative guides.
 * `count` (int): Number of comparison cards to show (default: `2`).
 * `heading` (string): Custom heading (default: `Compare Alternatives`).
+* `compare_to` (string): Comma-separated post IDs to compare against.
+* `layout` (string): `grid` or `list`.
 * `meta_key` (string): Optional allowlisted custom field (such as `price` or `rating`).
 * `show_date` (string): `yes` or `no`.
 
 *Example:* `[mlpicks_comparison count="2" meta_key="price"]`
+
+= [mlpicks_inline] =
+Displays a single-article mid-content callout box.
+* `heading` (string): Custom inline prefix (default: `Also read:`).
+
+*Example:* `[mlpicks_inline heading="Also read:"]`
 
 == Screenshots ==
 
@@ -143,6 +151,13 @@ Displays side-by-side comparison cards for reviews and alternative guides.
 4. Click & Suggestion Report showing views, impressions, clicks, CTR, and index health.
 
 == Changelog ==
+
+= 1.0.2 =
+* Reorganized Display & Placement settings into Card Appearance, Fallbacks, and Placement & Inline sub-tabs, and moved Shortcode to the last tab with persistent type selection.
+* Decoupled Mid-article inline box from Automatic placement so both can be enabled independently, and updated the default inline heading to "Also read:".
+* Redesigned the `[mlpicks_inline]` callout card UI and unified category pill badge shapes across thumbnail and text-only cards.
+* Updated the "Latest posts" fallback so it only appears when a post has zero related matches.
+* Fixed shortcode `layout="horizontal"` / `layout="vertical"` overrides and unified top/bottom Save Changes buttons.
 
 = 1.0.1 =
 * Improved related-post accuracy with title/heading phrase matching, stopword filtering, and stricter relevance thresholds.
